@@ -36,7 +36,7 @@ dependencies = [
   "litellm>=1.93.2",
   "redis>=5.2.1",
   # Runtime dep so the frozen PyInstaller EXE can satisfy pkg_resources lookups.
-  "setuptools>=83.0.0",
+  "setuptools>=84.1.0",
 ]
 
 [dependency-groups]
