@@ -7,6 +7,7 @@ import logging
 from typing import Protocol
 
 from ekko.config.base import get_config
+from ekko.core.enums import StreamCommand, StreamReply
 from ekko.infrastructure.audio_streamer.audio_streamer import AudioStreamer
 from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
     FRAMES_PER_BUFFER,
@@ -98,27 +99,27 @@ async def _start_audio_sending(audio_streamer: AudioStreamer) -> None:
 
 async def _run_command(
     command: str, audio_streamer: AudioStreamer, stop_event: asyncio.Event
-) -> bytes:
+) -> StreamReply:
     """Apply one IPC command and build its reply."""
     match command:
-        case "start_stream":
+        case StreamCommand.START_STREAM:
             audio_streamer.start_stream()
             await _start_audio_sending(audio_streamer)
-            return b"started"
-        case "pause_stream":
+            return StreamReply.STARTED
+        case StreamCommand.PAUSE_STREAM:
             audio_streamer.pause_stream()
-            return b"paused"
-        case "stop":
+            return StreamReply.PAUSED
+        case StreamCommand.STOP:
             audio_streamer.pause_stream()
             stop_event.set()
-            return b"stopped"
+            return StreamReply.STOPPED
         case _:
-            return b"unknown command"
+            return StreamReply.UNKNOWN_COMMAND
 
 
-async def _reply(writer: asyncio.StreamWriter, message: bytes) -> None:
+async def _reply(writer: asyncio.StreamWriter, message: StreamReply) -> None:
     """Send one reply and close the IPC connection."""
-    writer.write(message)
+    writer.write(message.encode())
     await writer.drain()
     writer.close()
     await writer.wait_closed()
@@ -134,14 +135,14 @@ async def _ipc_handler(
     try:
         data = await reader.read(MAX_IPC_MESSAGE_BYTES)
         if not data:
-            await _reply(writer, b"no data")
+            await _reply(writer, StreamReply.NO_DATA)
             return
         command = data.decode().strip()
         await _reply(writer, await _run_command(command, audio_streamer, stop_event))
     except Exception:
         _logger.exception("IPC handler error")
         try:
-            await _reply(writer, b"error")
+            await _reply(writer, StreamReply.ERROR)
         except Exception as exc:  # noqa: BLE001  # best-effort error reply on a failed writer
             _logger.debug("Failed to close IPC writer", extra={"error": str(exc)})
 

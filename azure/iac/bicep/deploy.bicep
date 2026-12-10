@@ -42,6 +42,9 @@ param entraTenantId string = ''
 @description('Entra audience for API Management token validation.')
 param entraAudience string = ''
 
+@description('Email for HTTP 5xx alert notifications; leave empty to disable alerting.')
+param alertEmail string = ''
+
 @description('Langfuse public key for prompt management; leave empty to disable.')
 @secure()
 param langfusePublicKey string = ''
@@ -93,6 +96,7 @@ module main 'main.bicep' = {
     requestsPerMinute: requestsPerMinute
     entraTenantId: entraTenantId
     entraAudience: entraAudience
+    alertEmail: alertEmail
     langfusePublicKey: langfusePublicKey
     langfuseSecretKey: langfuseSecretKey
     langfuseBaseUrl: langfuseBaseUrl

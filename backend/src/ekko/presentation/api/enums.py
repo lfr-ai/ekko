@@ -50,6 +50,14 @@ _TAG_DESCRIPTIONS = {
 
 
 @unique
+class StreamStatus(StrEnum):
+    """Audio stream state reported by the stream-control endpoints."""
+
+    STARTED = "started"
+    PAUSED = "paused"
+
+
+@unique
 class StandardErrorDetail(StrEnum):
     """Client-facing API error details.
 

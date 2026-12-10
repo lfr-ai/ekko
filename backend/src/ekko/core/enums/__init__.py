@@ -7,7 +7,13 @@ PromptSource) live in ``ekko.config.enums`` and are imported from there.
 """
 
 from ekko.core.enums.ai import Prompt
-from ekko.core.enums.audio import AudioChannel, AudioQueueName, SampleRate
+from ekko.core.enums.audio import (
+    AudioChannel,
+    AudioQueueName,
+    SampleRate,
+    StreamCommand,
+    StreamReply,
+)
 from ekko.core.enums.messaging import RecognitionMode
 
 __all__ = [
@@ -16,4 +22,6 @@ __all__ = [
     "Prompt",
     "RecognitionMode",
     "SampleRate",
+    "StreamCommand",
+    "StreamReply",
 ]

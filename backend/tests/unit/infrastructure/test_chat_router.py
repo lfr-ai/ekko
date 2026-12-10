@@ -12,8 +12,11 @@ from ekko.infrastructure.clients.chat_router import ChatRouter
 
 
 class TestChatRouter:
+    """Tests for LiteLLM router construction."""
+
     @pytest.mark.unit
     def test_router_builds_lite_llm_fallback_groups(self) -> None:
+        """Verify router builds lite llm fallback groups."""
         settings = ChatSettings(
             default_deployment="gpt-4o-mini",
             fallback_deployments=["gpt-4o"],
@@ -27,6 +30,7 @@ class TestChatRouter:
 
     @pytest.mark.unit
     def test_no_fallbacks_returns_no_router(self) -> None:
+        """Verify no fallbacks returns no router."""
         settings = ChatSettings(fallback_deployments=None)
 
         with patch("ekko.infrastructure.clients.chat_router.litellm.Router") as factory:
@@ -37,6 +41,7 @@ class TestChatRouter:
 
     @pytest.mark.unit
     def test_primary_repeated_as_fallback_raises_configuration_error(self) -> None:
+        """Verify primary repeated as fallback raises configuration error."""
         settings = ChatSettings(
             default_deployment="gpt-4o",
             fallback_deployments=["openai/gpt-4o"],
@@ -47,6 +52,7 @@ class TestChatRouter:
 
     @pytest.mark.unit
     def test_fallbacks_configures_primary_and_ordered_fallbacks(self) -> None:
+        """Verify fallbacks configures primary and ordered fallbacks."""
         settings = ChatSettings(
             default_deployment="gpt-4o-mini",
             fallback_deployments=["gpt-4o", "gpt-4.1-mini"],

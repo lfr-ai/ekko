@@ -13,13 +13,13 @@ tool per environment; both provision:
 - A user-assigned managed identity with `AcrPull`, `Key Vault Secrets User`,
   and `Cognitive Services OpenAI User`, granted before the app's first
   revision, so there is no first-deploy race.
-- Azure Managed Redis (`Balanced_B0`, TLS, `EnterpriseCluster`) for rate
-  limiting and cross-replica transcript fan-out. It replaces Azure Cache for
-  Redis, which no longer accepts new customers.
 - Log Analytics and workspace-based Application Insights; the app exports
   requests, dependencies, logs, and exceptions through the Azure Monitor
   OpenTelemetry distro.
 - An optional API Management gateway, enabled in production.
+- Optional alerting: when `ALERT_EMAIL` (`alert_email` in Terraform) is set,
+  an action group emails that address if the app returns more than five HTTP
+  5xx responses in five minutes.
 
 GitHub remains the public source repository and GitHub Actions is the only
 CI/CD system; there is no Azure Pipelines mirror. The deployment workflow
@@ -31,14 +31,16 @@ Pick the tool with the workflow's `iac` input (pushes use Bicep). Direct
 deployments can pass `imageDigest` (Bicep) or `image_digest` (Terraform).
 
 Do not expose an unauthenticated instance to users or send real transcripts
-to it. Configure access control before opening ingress. The app is stateless:
-it stores nothing on disk, so replicas are interchangeable. See Microsoft Learn
+to it. Configure access control before opening ingress. The app is stateless
+and runs as a single replica (`maxReplicas: 1`, scale to zero outside
+production): live transcripts fan out in-process, so there is no shared broker
+to scale out. See Microsoft Learn
 on [Container Apps authentication](https://learn.microsoft.com/azure/container-apps/authentication).
 
 Data-plane resources use public endpoints protected by TLS and Entra ID RBAC;
-only Redis and optional Langfuse keys live in Key Vault. The next hardening step is a VNet-integrated Container
-Apps environment with private endpoints for ACR (Premium), Key Vault, Azure
-OpenAI, and Redis, plus a VNet-connected runner to push images. Static IaC
+only optional Langfuse keys live in Key Vault. The next hardening step is a VNet-integrated Container
+Apps environment with private endpoints for ACR (Premium), Key Vault, and Azure
+OpenAI, plus a VNet-connected runner to push images. Static IaC
 validation alone is not evidence that networking works.
 
 ## Entry points
@@ -112,8 +114,8 @@ an operator action; see `azure/iac/` for the source of truth.
 
 The image is environment-neutral. The IaC injects
 `EKKO_SERVER__HOST=0.0.0.0`, port `8000`, disabled desktop audio, stdout
-logging, and `APPLICATIONINSIGHTS_CONNECTION_STRING`. Startup/liveness use
-`/health`; readiness uses `/ready`.
+logging, and `APPLICATIONINSIGHTS_CONNECTION_STRING`. Startup, liveness, and
+readiness probes all use `/health`.
 
 Chat is keyless: the IaC sets `EKKO_CHAT__PROVIDER=azure_openai`, the endpoint,
 the deployment name, and `AZURE_CLIENT_ID` (the workload identity), and the app
@@ -122,15 +124,15 @@ requests Entra ID tokens through `DefaultAzureCredential`. Choose the model with
 deployment process; check
 [region availability](https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability)
 and the [retirement schedule](https://learn.microsoft.com/azure/foundry/openai/concepts/model-retirement-schedule)
-first. The deployment writes the Redis connection string to Key Vault; the
-Container App references it through its managed identity, so values never
+first. When Langfuse keys are supplied, the deployment writes them to Key Vault; the
+Container App references them through its managed identity, so values never
 appear in the app definition or the image. Optional Langfuse management needs both
 `EKKO_LANGFUSE__PUBLIC_KEY` and `EKKO_LANGFUSE__SECRET_KEY`; omit both for bundled
 prompts.
 
 The GitHub deployment workflow reads these same names from the selected
 `dev`/`prod` environment: both Langfuse keys are **secrets**; model and base URL
-values are **variables**. Both
+values and the optional `ALERT_EMAIL` are **variables**. Both
 jobs log in with OIDC through `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and
 `AZURE_SUBSCRIPTION_ID` secrets, with no stored Azure credentials. The `build`
 job binds no environment, so it reads **repository** secrets for an identity

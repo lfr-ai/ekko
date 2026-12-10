@@ -21,3 +21,11 @@ is stale (the cited file moved/deleted, or the underlying tool changed).
   test needed no changes. Prefer native labels for form controls. See
   [summarize-page.tsx](../frontend/src/presentation/pages/summarize-page.tsx)
   and `bunx playwright test --project=firefox`.
+- Copilot (CLI/Agent Host) also runs `.claude/settings.json` hooks, does not set
+  `CLAUDE_PROJECT_DIR`, and fails `preToolUse` closed on any non-zero exit, so a
+  Claude-format hook (`"command": "uv"` + `args`, `${CLAUDE_PROJECT_DIR}/...`)
+  denied every tool with "hook errored". Keep every hook a single repo-relative
+  command through the fail-open `.agents/guard/run_hook.py`, ending in `; exit 0`
+  so a missing `uv`/Python also exits `0` (decisions go via stdout JSON only);
+  the guard's `_check_hook_portability` enforces it. Source: the
+  [Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference).

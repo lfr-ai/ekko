@@ -46,6 +46,7 @@ def _langfuse_client(
 @pytest.mark.unit
 @pytest.mark.parametrize("prompt", list(Prompt))
 def test_filesystem_client_resolves_every_bundled_template(prompt: Prompt) -> None:
+    """Resolve all bundled prompt templates."""
     resolved = FilesystemPromptClient().resolve(prompt)
 
     assert resolved.text.strip()
@@ -54,12 +55,14 @@ def test_filesystem_client_resolves_every_bundled_template(prompt: Prompt) -> No
 
 @pytest.mark.unit
 def test_filesystem_client_missing_template_raises_prompt_error(tmp_path: Path) -> None:
+    """Raise PromptError when template is missing."""
     with pytest.raises(PromptError, match="summary_chunks"):
         FilesystemPromptClient(templates_dir=tmp_path).resolve(Prompt.SUMMARY_CHUNKS)
 
 
 @pytest.mark.unit
 def test_langfuse_client_resolves_by_label_when_no_version_is_pinned() -> None:
+    """Resolve by label when version is not pinned."""
     sdk = MagicMock(spec=Langfuse)
     sdk.get_prompt.return_value = _text_prompt(version=7, text="Summarize {{content}}")
 
@@ -72,11 +75,12 @@ def test_langfuse_client_resolves_by_label_when_no_version_is_pinned() -> None:
 
 @pytest.mark.unit
 def test_langfuse_client_pinned_version_overrides_label() -> None:
+    """Pinned version overrides label selection."""
     sdk = MagicMock(spec=Langfuse)
     sdk.get_prompt.return_value = _text_prompt(version=3, text="Be helpful.")
 
     client = _langfuse_client(sdk, version=3)
-    client.resolve(Prompt.CONVERSATIONAL_SYSTEM)
+    client.resolve(Prompt.SUMMARIZER_SYSTEM)
 
     kwargs = sdk.get_prompt.call_args.kwargs
     assert (kwargs["label"], kwargs["version"]) == (None, 3)
@@ -85,6 +89,7 @@ def test_langfuse_client_pinned_version_overrides_label() -> None:
 
 @pytest.mark.unit
 def test_langfuse_client_fetch_failure_fails_closed() -> None:
+    """Fail closed when fetch fails."""
     sdk = MagicMock(spec=Langfuse)
     sdk.get_prompt.side_effect = ApiError(
         status_code=_SERVER_ERROR_STATUS, body="unavailable"
@@ -96,6 +101,7 @@ def test_langfuse_client_fetch_failure_fails_closed() -> None:
 
 @pytest.mark.unit
 def test_langfuse_publish_unchanged_template_only_moves_labels() -> None:
+    """Move labels without publishing new version for unchanged template."""
     sdk = MagicMock(spec=Langfuse)
     sdk.get_prompt.return_value = _text_prompt(version=4, text="same")
 
@@ -112,6 +118,7 @@ def test_langfuse_publish_unchanged_template_only_moves_labels() -> None:
 
 @pytest.mark.unit
 def test_langfuse_publish_new_prompt_creates_first_version() -> None:
+    """Create first version when publishing new prompt."""
     sdk = MagicMock(spec=Langfuse)
     sdk.get_prompt.side_effect = NotFoundError(body="missing")
     sdk.create_prompt.return_value = _text_prompt(version=1, text="new")
@@ -136,6 +143,7 @@ def test_langfuse_publish_new_prompt_creates_first_version() -> None:
 @pytest.mark.unit
 @pytest.mark.parametrize("prompt", list(Prompt))
 def test_bundled_templates_use_only_langfuse_variables(prompt: Prompt) -> None:
+    """Bundled templates use only Langfuse-style variables."""
     text = FilesystemPromptClient().resolve(prompt).text
 
     assert not _SINGLE_BRACE_PLACEHOLDER.search(text), (

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Frontend Clean Architecture boundary checker.
 //
 // Mirrors the backend's backend/.importlinter contract: the

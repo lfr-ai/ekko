@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from ekko.core.enums import StreamCommand
 
 
 class AudioStreamerControllerPort(Protocol):
@@ -20,6 +23,6 @@ class AudioStreamerControllerPort(Protocol):
         """Restart the subprocess when audio devices change."""
         ...
 
-    async def send_command(self, cmd: str) -> str:
+    async def send_command(self, cmd: StreamCommand) -> str:
         """Send a control command and return the subprocess reply."""
         ...

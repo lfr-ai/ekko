@@ -5,6 +5,7 @@ src = ["src", "tests", "scripts"]
 exclude = [".venv", ".tox", "dist", "build"]
 
 [format]
+docstring-code-format = true
 quote-style = "double"
 indent-style = "space"
 line-ending = "lf"

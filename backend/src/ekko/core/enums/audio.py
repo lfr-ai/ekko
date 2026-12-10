@@ -33,4 +33,31 @@ class AudioQueueName(StrEnum):
     MICROPHONE = "mic-queue"
 
 
-__all__ = ["AudioChannel", "AudioQueueName", "SampleRate"]
+@unique
+class StreamCommand(StrEnum):
+    """Control commands accepted by the audio-streamer IPC server."""
+
+    START_STREAM = "start_stream"
+    PAUSE_STREAM = "pause_stream"
+    STOP = "stop"
+
+
+@unique
+class StreamReply(StrEnum):
+    """Replies sent by the audio-streamer IPC server."""
+
+    STARTED = "started"
+    PAUSED = "paused"
+    STOPPED = "stopped"
+    UNKNOWN_COMMAND = "unknown command"
+    NO_DATA = "no data"
+    ERROR = "error"
+
+
+__all__ = [
+    "AudioChannel",
+    "AudioQueueName",
+    "SampleRate",
+    "StreamCommand",
+    "StreamReply",
+]

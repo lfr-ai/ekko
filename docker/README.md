@@ -9,7 +9,7 @@ the Azure deployment workflow publishes the same image to Azure Container Regist
 | --- | --- |
 | `Containerfile` | Container build definition |
 | `Containerfile.dockerignore` | Build-context exclusions (BuildKit per-Dockerfile ignore) |
-| `compose.yaml` | App and Redis; no host ports |
+| `compose.yaml` | Single app container; no host ports |
 | `compose.override.yaml` | Local developer override (hot-reload, host port mappings) |
 
 ## Usage
@@ -38,7 +38,7 @@ stays safer for CI and non-local runtime scenarios. The local port binds to
 
 Compose reads optional root `.env` then `.env.local`; the latter wins.
 Container-specific values override those files: bind to `0.0.0.0:8000`,
-disable desktop audio capture, log to stdout/stderr, and use the Redis service.
+disable desktop audio capture, and log to stdout/stderr.
 Provider credentials and model deployments remain runtime environment values;
 see [`.env.example`](../.env.example). Never pass credentials as build arguments.
 

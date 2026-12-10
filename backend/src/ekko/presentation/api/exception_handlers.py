@@ -18,6 +18,7 @@ from ekko.core.exceptions import (
     ConfigurationError,
     EkkoError,
     LLMError,
+    PIIPolicyViolationError,
     PromptError,
     STTError,
 )
@@ -40,6 +41,7 @@ _EXCEPTION_ERRORS = {
     STTError: StandardErrorDetail.STT_SERVICE_ERROR,
     LLMError: StandardErrorDetail.LLM_SERVICE_ERROR,
     PromptError: StandardErrorDetail.PROMPT_SERVICE_ERROR,
+    PIIPolicyViolationError: StandardErrorDetail.PII_ANONYMIZER_UNAVAILABLE,
     EkkoError: StandardErrorDetail.REQUEST_NOT_PROCESSABLE,
     Exception: StandardErrorDetail.INTERNAL_ERROR,
 }

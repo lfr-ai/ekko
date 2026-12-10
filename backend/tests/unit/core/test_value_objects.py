@@ -7,8 +7,6 @@ from ekko.core.enums import Prompt
 from ekko.core.value_objects import (
     AnonymizedText,
     AudioChunk,
-    ConversationSummary,
-    IntentClassification,
     PIIMatch,
     ResolvedPrompt,
     TranscriptSegment,
@@ -17,6 +15,8 @@ from ekko.core.value_objects import (
 
 @pytest.mark.unit
 class TestResolvedPrompt:
+    """Test resolved prompt compilation."""
+
     @pytest.mark.parametrize(
         "text",
         [
@@ -30,6 +30,7 @@ class TestResolvedPrompt:
         ],
     )
     def test_compile_matches_langfuse(self, text: str) -> None:
+        """Compilation should match Langfuse."""
         prompt = ResolvedPrompt(prompt=Prompt.SUMMARY_CHUNKS, version="1", text=text)
 
         assert prompt.compile(name="Ada") == TemplateParser.compile_template(
@@ -37,6 +38,7 @@ class TestResolvedPrompt:
         )
 
     def test_compile_keeps_unknown_placeholders(self) -> None:
+        """Keep unknown placeholders in compiled output."""
         prompt = ResolvedPrompt(
             prompt=Prompt.SUMMARY_CHUNKS, version="1", text="{{missing}}"
         )
@@ -45,25 +47,33 @@ class TestResolvedPrompt:
 
 
 class TestAudioChunk:
+    """Test audio chunk value object."""
+
     def test_default_is_empty_stereo_chunk(self) -> None:
+        """Default audio chunk is empty stereo."""
         chunk = AudioChunk()
         assert chunk.data == b""
         assert chunk.sample_rate == 48000
         assert chunk.channels == 2
 
     def test_explicit_data_and_source_are_kept(self) -> None:
+        """Explicit data and source are preserved."""
         chunk = AudioChunk(data=b"\x00\x01", source="microphone")
         assert len(chunk.data) == 2
         assert chunk.source == "microphone"
 
 
 class TestTranscriptSegment:
+    """Test transcript segment value object."""
+
     def test_default_is_empty_zero_confidence(self) -> None:
+        """Default segment is empty with zero confidence."""
         seg = TranscriptSegment()
         assert seg.text == ""
         assert seg.confidence == 0.0
 
     def test_timing_yields_duration(self) -> None:
+        """Calculate segment duration from timing."""
         seg = TranscriptSegment(
             text="hello", start_seconds=1.0, end_seconds=2.5, confidence=0.95
         )
@@ -71,17 +81,24 @@ class TestTranscriptSegment:
 
 
 class TestPIIMatch:
+    """Test PII match value object."""
+
     def test_fields_are_preserved(self) -> None:
+        """PII match fields are preserved."""
         match = PIIMatch(entity_type="email", start=0, end=5, text="x@y.z", score=1.0)
         assert match.entity_type == "email"
 
 
 class TestAnonymizedText:
+    """Test anonymized text value object."""
+
     def test_clean_text_has_no_pii(self) -> None:
+        """Clean text should report no PII."""
         result = AnonymizedText(original_text="hello", anonymized_text="hello")
         assert not result.has_pii
 
     def test_matches_mark_text_as_pii(self) -> None:
+        """PII matches mark text as containing PII."""
         match = PIIMatch(
             entity_type="email", start=0, end=10, text="a@b.com", score=1.0
         )
@@ -92,31 +109,3 @@ class TestAnonymizedText:
         )
         assert result.has_pii
         assert len(result.pii_matches) == 1
-
-
-class TestConversationSummary:
-    def test_default_is_neutral_without_topics(self) -> None:
-        summary = ConversationSummary()
-        assert summary.sentiment == "neutral"
-        assert summary.key_topics == ()
-
-    def test_explicit_fields_are_kept(self) -> None:
-        summary = ConversationSummary(
-            text="Discussion about pensions",
-            key_topics=("pensions", "retirement"),
-            action_items=("Follow up on plan details",),
-        )
-        assert len(summary.key_topics) == 2
-
-
-class TestIntentClassification:
-    def test_default_is_unknown_zero_confidence(self) -> None:
-        intent = IntentClassification()
-        assert intent.intent == "unknown"
-        assert intent.confidence == 0.0
-
-    def test_explicit_entities_are_kept(self) -> None:
-        intent = IntentClassification(
-            intent="question", confidence=0.95, entities={"topic": "pension"}
-        )
-        assert intent.entities["topic"] == "pension"

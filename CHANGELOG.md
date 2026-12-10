@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- zizmor GitHub Actions security audit as a pre-commit hook
+  (`.github/zizmor.yml`), aligned with `lfr-ai/agent-kit`.
+- `GET /prompts?include_content=true` returns each prompt's resolved version
+  (Langfuse version number or `local-<sha8>` checksum); the prompt catalog page
+  shows it as a badge.
+- Startup resolves every managed prompt once, so a missing Langfuse or bundled
+  prompt fails startup instead of the first request.
+- Mocked Playwright browser suite (`frontend/tests/browser`, `task test:browser`)
+  and a full-stack Playwright suite (`frontend/e2e`, `task test:e2e`) that
+  boots the real backend; CI runs both as separate jobs.
+- Optional Azure Monitor alerting in Bicep and Terraform: an action group and an
+  HTTP 5xx metric alert on the Container App, enabled by `ALERT_EMAIL`.
+- `check-backend-architecture` pre-commit hook runs the import-linter Clean
+  Architecture contracts.
 - Azure OpenAI Bicep module (local auth disabled, parameterized model
   deployment) and keyless Entra ID chat auth via `DefaultAzureCredential`
   when no Azure OpenAI key is configured.
@@ -51,6 +65,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The summarizer sends the managed `summarizer_system` prompt instead of a
+  hard-coded placeholder and fails closed instead of using an inline fallback.
+- Agent hooks no longer block every Copilot tool call ("Denied by preToolUse hook
+  (hook errored)"). All hooks run through the fail-open launcher
+  `.agents/guard/run_hook.py` as portable single-string commands (no Claude-only
+  `args` or `${CLAUDE_PROJECT_DIR}`) ending in `; exit 0`, so even a missing `uv`
+  or Python cannot block tools; decisions travel as stdout JSON, and the
+  agent-config guard enforces this.
+  Copilot's JSON-string `toolArgs` are now decoded, and unreadable payloads are
+  audited and skipped instead of denied.
 - Root `.cz.toml` now owns the release version (`commitizen` provider), so `cz bump`
   runs from the repo root and bumps `backend/pyproject.toml`, `__version__`, and
   `frontend/package.json` together.
@@ -114,6 +138,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Pytest uses `--import-mode=importlib` and keeps only failed-test temp dirs; ruff formats code in docstrings; `.editorconfig` Python width matches ruff (88); pre-commit hooks default to the `pre-commit` stage; the transcript card title is an `h2` like the other cards.
+- `POST /summarize` now fails closed with the same 503
+  `PII anonymization unavailable` error as `POST /pii/anonymize` when the strict
+  PII policy rejects input (previously a generic 422).
+- Typed API contracts: `StreamResponse.status` is a `started`/`paused` enum and
+  `HealthResponse.details` is a typed `HealthDetails` object; the audio-streamer
+  IPC protocol uses `StreamCommand`/`StreamReply` enums instead of string literals.
+- Every workflow checkout sets `persist-credentials: false`; the release
+  workflow no longer restores uv/Bun caches.
+- Ekko is single-instance by design. `task build:exe` produces one onefile
+  `backend/dist/ekko.exe` with the API and UI bundled instead of a `dist/ekko/`
+  folder, and releases ship that executable directly. Launching it while an
+  instance is already listening reuses the running server (and opens the browser)
+  instead of starting a second one; the first launch opens the browser only once
+  the port is listening. Container Apps runs `maxReplicas: 1`; transcripts fan out
+  in-process, and cloud rate limiting stays at the API Management edge.
+- OpenAPI tags come from the `APITag` enum, the document version from
+  `ekko.__version__`, and the license uses its SPDX `identifier`.
+- Port modules renamed to `chat_port.py` and `metrics_port.py` per the
+  role-suffix naming rule.
+- `generate_openapi.py` serializes `create_app().openapi()` directly.
 - Bicep moved to `azure/iac/bicep/`; the APIM policies in `azure/iac/policies/`
   are shared with Terraform.
 - The OpenAPI document lists one relative server (`/`) and no longer claims
@@ -128,15 +173,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependencies are exact-pinned, CI uses `uv run --locked`, and pre-commit revs
   and the devcontainer feature are pinned by SHA or digest.
 - Azure deployment is Azure-OpenAI-only and keyless: the Container App's
-  managed identity holds `Cognitive Services OpenAI User`; `/ready` checks
-  Redis only and containers run stateless.
+  managed identity holds `Cognitive Services OpenAI User` and containers run
+  stateless.
 - Container Apps deployment follows build-once/deploy-by-digest: an
   environment-free `build` job pushes and attests the image, and the `deploy`
   job `needs` it and rolls forward to that digest without rebuilding. GitHub
   Actions is the only CI/CD system; CI guidance no longer refers to Azure
   Pipelines.
-- Azure IaC: Azure Managed Redis replaces the retired Azure Cache for Redis
-  tiers; API versions are current; the Container Apps environment uses a
+- Azure IaC: API versions are current; the Container Apps environment uses a
   Consumption workload profile; dev/prod parameter files extend a shared
   `base.bicepparam`; production no longer sets `publicNetworkAccess: Disabled`
   without the private networking needed to reach those resources.
@@ -252,6 +296,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Unused `conversational_system` prompt, `ConversationSummary` and
+  `IntentClassification` value objects, and the unused async/structured chat
+  methods (`achat`, `achat_structured`) on the chat port and client.
+- Redis and every multi-replica component: `EKKO_REDIS__URL`, the `redis` and
+  `slowapi` dependencies (the limiter was never applied to a route), the Redis
+  Pub/Sub transcript relay, the `GET /ready` endpoint and readiness service, the
+  Compose `redis` service, and Azure Managed Redis in Bicep and Terraform.
+  Remove `EKKO_REDIS__URL` from existing `.env` files. Container probes use
+  `/health`.
+- The unused `QueueManager` and its always-skipped transcript-bridge test.
+- Leftover Bandit `# nosec` comments.
 - The unused `TranscriptPort` and `TranscriptionInfo` Core symbols.
 - The unused SQLite/SQLAlchemy/Alembic persistence layer (`EKKO_DATABASE__PATH`,
   `db:*` tasks, ORM models, migrations, test factories) and the dormant entity,

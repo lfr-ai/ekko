@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from ekko.ai.pii.anonymizer import PIIAnonymizer
 from ekko.application.services import PIIService
 from ekko.presentation.api.enums import StandardErrorDetail
+from ekko.presentation.api.exception_handlers import register_exception_handlers
 from ekko.presentation.api.routes.pii import router
 
 if TYPE_CHECKING:
@@ -28,6 +29,7 @@ class _FailingAnonymizer:
 def _client(*, anonymizer: PIIAnonymizerPort | None = None) -> TestClient:
     app = FastAPI()
     app.include_router(router)
+    register_exception_handlers(app)
     app.state.pii_service = PIIService(
         anonymizer=anonymizer or PIIAnonymizer(), profile="strict"
     )

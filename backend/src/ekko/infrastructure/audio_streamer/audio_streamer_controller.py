@@ -10,6 +10,7 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING, Final, Protocol
 
+from ekko.core.enums import StreamCommand
 from ekko.infrastructure.metrics import AUDIO_STREAMS_ACTIVE
 
 if TYPE_CHECKING:
@@ -124,7 +125,7 @@ class AudioStreamerController:
         """Stop the audio streamer subprocess."""
         if self.subprocess and self.subprocess.returncode is None:
             try:
-                await self.send_command("stop")
+                await self.send_command(StreamCommand.STOP)
             except Exception as exc:  # noqa: BLE001  # best-effort stop before force-terminate
                 _logger.debug("Failed to send stop command", extra={"error": str(exc)})
             try:
@@ -150,7 +151,7 @@ class AudioStreamerController:
             self.subprocess = await self._launch_subprocess()
             self.previous_device_names = current_device_names
 
-    async def send_command(self, cmd: str) -> str:
+    async def send_command(self, cmd: StreamCommand) -> str:
         """Send a command to the audio-streamer subprocess via TCP."""
         reader, writer = await asyncio.open_connection(
             self.settings.server.host, self.settings.audio.streamer_tcp_port

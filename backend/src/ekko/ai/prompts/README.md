@@ -18,4 +18,6 @@ Ekko resolves prompts through one of two sources, chosen by `EKKO_PROMPTS__SOURC
   `uv run python -m ekko.cli.prompts push --label production --message "why"`, promote
   by moving a label, and roll back by moving it back or pinning `EKKO_PROMPTS__VERSION`.
 - Langfuse fails closed. A fetch error raises `PromptError`; there is no silent
-  fallback to the bundled templates.
+  fallback to the bundled templates or to hard-coded prompt strings.
+- Every `Prompt` is resolved once at startup, so a missing or unreachable prompt
+  stops the app before it serves traffic and warms the Langfuse cache.

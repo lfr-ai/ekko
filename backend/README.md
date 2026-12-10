@@ -4,15 +4,14 @@ Backend package for Ekko (FastAPI + Clean Architecture).
 
 ## Runtime state
 
-The backend is stateless: it stores no transcripts or summaries. Optional
-Redis (`EKKO_REDIS__URL`) shares rate-limit counters and transcript fan-out
-across replicas. Set `APPLICATIONINSIGHTS_CONNECTION_STRING` to export
+The backend is stateless: it stores no transcripts or summaries. It runs as a
+single instance, so live transcripts fan out in-process. Set `APPLICATIONINSIGHTS_CONNECTION_STRING` to export
 telemetry through the Azure Monitor OpenTelemetry distro.
 
 ## API surface
 
 - REST is the canonical transport for commands and health:
-  - `GET /health` reports liveness; `GET /ready` checks Redis when configured.
+  - `GET /health` reports process liveness.
   - `POST /stream/start` and `POST /stream/pause` control audio streaming.
   - `POST /pii/anonymize` redacts sensitive text.
   - `GET /transcripts/stream` streams live transcript segments over SSE.

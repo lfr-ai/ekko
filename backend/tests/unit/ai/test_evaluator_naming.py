@@ -13,12 +13,13 @@ from ekko.core.value_objects import ResolvedPrompt
 
 @pytest.mark.unit
 def test_build_backtest_run_name_with_prompt_versions_includes_version_tokens() -> None:
+    """Include prompt version tokens in backtest run name."""
     prompt_versions = {
         "summary_chunks": ResolvedPrompt(
             prompt=Prompt.SUMMARY_CHUNKS, version="2", text="Summarize {{content}}"
         ),
-        "conversational_system": ResolvedPrompt(
-            prompt=Prompt.CONVERSATIONAL_SYSTEM, version="1", text="Be helpful."
+        "summarizer_system": ResolvedPrompt(
+            prompt=Prompt.SUMMARIZER_SYSTEM, version="1", text="Be concise."
         ),
     }
 
@@ -30,7 +31,7 @@ def test_build_backtest_run_name_with_prompt_versions_includes_version_tokens() 
     )
 
     assert "sum2" in run_name
-    assert "conv1" in run_name
+    assert "sys1" in run_name
     assert run_name.endswith("20260203-040506")
 
 
@@ -38,6 +39,7 @@ def test_build_backtest_run_name_with_prompt_versions_includes_version_tokens() 
 def test_build_backtest_metadata_records_resolved_version_and_checksum(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Record resolved prompt version and checksum in metadata."""
     resolved = ResolvedPrompt(
         prompt=Prompt.SUMMARY_CHUNKS, version="3", text="Summarize {{content}}"
     )
@@ -61,6 +63,7 @@ def test_build_backtest_metadata_records_resolved_version_and_checksum(
 def test_build_backtest_run_name_with_no_prompt_versions_uses_placeholder_segment() -> (
     None
 ):
+    """Use placeholder segment when no prompt versions provided."""
     run_name = build_backtest_run_name(
         dataset_label="dataset",
         model_label="gpt-4o",

@@ -8,10 +8,9 @@ locals {
   resource_group_id = "${local.subscription_id}/resourceGroups/${local.resource_group_name}"
   unique_suffix     = provider::azapi::unique_string([local.resource_group_id])
 
-  key_vault_name    = substr("${local.base_name}-kv-${local.unique_suffix}", 0, 24)
-  openai_name       = "${local.base_name}-oai-${local.unique_suffix}"
-  acr_name          = lower(replace("${local.base_name}acr", "-", ""))
-  redis_secret_name = "redis-connection-string" # pragma: allowlist secret
+  key_vault_name = substr("${local.base_name}-kv-${local.unique_suffix}", 0, 24)
+  openai_name    = "${local.base_name}-oai-${local.unique_suffix}"
+  acr_name       = lower(replace("${local.base_name}acr", "-", ""))
   # nonsensitive: only the on/off decision is exposed, never the key values.
   use_langfuse = nonsensitive(var.langfuse_public_key != "" && var.langfuse_secret_key != "")
 

@@ -49,11 +49,6 @@ output "workload_identity_client_id" {
   value       = azapi_resource.workload_identity.output.properties.clientId
 }
 
-output "redis_host_name" {
-  description = "Azure Managed Redis host name."
-  value       = azapi_resource.redis.output.properties.hostName
-}
-
 output "azure_openai_endpoint" {
   description = "Azure OpenAI endpoint."
   value       = azapi_resource.openai.output.properties.endpoint

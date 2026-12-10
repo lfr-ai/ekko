@@ -11,6 +11,10 @@ class PromptItem(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     key: str = Field(description="Prompt catalog key")
+    version: str | None = Field(
+        default=None,
+        description="Resolved prompt version (Langfuse version or local checksum; included with content)",
+    )
     content: str | None = Field(
         default=None, description="Prompt template content (included if requested)"
     )

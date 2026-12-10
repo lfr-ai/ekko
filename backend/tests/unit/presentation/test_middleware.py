@@ -103,10 +103,11 @@ def test_access_log_records_route_template_not_raw_path(
         client.get("/items/secret-value?q=1")
 
     (record,) = [r for r in caplog.records if r.name == ACCESS_LOGGER_NAME]
-    assert record.http_method == "GET"
-    assert record.http_route == "/items/{item_id}"
-    assert record.http_status == status.HTTP_200_OK
-    assert record.duration_ms >= 0
+    fields = record.__dict__
+    assert fields["http_method"] == "GET"
+    assert fields["http_route"] == "/items/{item_id}"
+    assert fields["http_status"] == status.HTTP_200_OK
+    assert fields["duration_ms"] >= 0
     assert "secret-value" not in record.getMessage()
 
 
@@ -118,4 +119,4 @@ def test_access_log_records_500_for_unhandled_error(
         client.get("/boom")
 
     (record,) = [r for r in caplog.records if r.name == ACCESS_LOGGER_NAME]
-    assert record.http_status == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert record.__dict__["http_status"] == status.HTTP_500_INTERNAL_SERVER_ERROR

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import MagicMock, patch
 
 import litellm
 from pydantic import SecretStr
@@ -46,7 +46,10 @@ class TestChatClientSync:
 
     @pytest.mark.unit
     @patch("ekko.infrastructure.clients.chat.litellm.completion")
-    def test_chat_returns_response_text(self, mock_completion, openai_settings) -> None:
+    def test_chat_returns_response_text(
+        self, mock_completion: MagicMock, openai_settings: ChatSettings
+    ) -> None:
+        """Chat returns response text."""
         mock_completion.return_value = _response("Hello world")
 
         client = ChatClient(settings=openai_settings)
@@ -68,8 +71,9 @@ class TestChatClientSync:
     @pytest.mark.unit
     @patch("ekko.infrastructure.clients.chat.litellm.completion")
     def test_chat_raises_on_none_content(
-        self, mock_completion, openai_settings
+        self, mock_completion: MagicMock, openai_settings: ChatSettings
     ) -> None:
+        """Raise LLMError when response has no content."""
         mock_completion.return_value = _response(None)
 
         client = ChatClient(settings=openai_settings)
@@ -79,8 +83,9 @@ class TestChatClientSync:
     @pytest.mark.unit
     @patch("ekko.infrastructure.clients.chat.litellm.completion")
     def test_chat_passes_temperature_and_tokens(
-        self, mock_completion, openai_settings
+        self, mock_completion: MagicMock, openai_settings: ChatSettings
     ) -> None:
+        """Pass temperature and max tokens to LLM."""
         mock_completion.return_value = _response("ok")
 
         client = ChatClient(settings=openai_settings)
@@ -100,9 +105,10 @@ class TestChatClientSync:
     @patch("ekko.infrastructure.clients.chat.litellm.completion")
     def test_chat_uses_azure_settings_for_azure_deployment(
         self,
-        mock_completion,
-        azure_settings,
+        mock_completion: MagicMock,
+        azure_settings: ChatSettings,
     ) -> None:
+        """Use Azure settings when configured."""
         mock_completion.return_value = _response("ok")
 
         ChatClient(settings=azure_settings).chat(
@@ -123,10 +129,11 @@ class TestChatClientSync:
     @patch("ekko.infrastructure.clients.chat.litellm.completion")
     def test_chat_without_azure_key_uses_entra_token_provider(
         self,
-        mock_completion,
-        mock_token_provider,
-        azure_settings,
+        mock_completion: MagicMock,
+        mock_token_provider: MagicMock,
+        azure_settings: ChatSettings,
     ) -> None:
+        """Use Entra token provider when Azure key not configured."""
         mock_completion.return_value = _response("ok")
         keyless_settings = azure_settings.model_copy(update={"azure_openai_key": None})
 
@@ -141,27 +148,3 @@ class TestChatClientSync:
         )
         client = ChatClient.from_config(openai_settings)
         assert isinstance(client, ChatClient)
-
-
-class TestChatClientAsync:
-    """Test asynchronous chat method."""
-
-    @pytest.mark.unit
-    @pytest.mark.asyncio
-    @patch(
-        "ekko.infrastructure.clients.chat.litellm.acompletion", new_callable=AsyncMock
-    )
-    async def test_achat_returns_response_text(
-        self, mock_acompletion, openai_settings
-    ) -> None:
-        mock_acompletion.return_value = _response("Async hello")
-
-        client = ChatClient(settings=openai_settings)
-        result = await client.achat(
-            system_prompt="You are helpful.",
-            user_prompt="Say hello.",
-            model="gpt-4o",
-        )
-
-        assert result == "Async hello"
-        mock_acompletion.assert_called_once()

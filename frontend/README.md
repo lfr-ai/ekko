@@ -33,15 +33,23 @@ Run these before merging:
 - `bun run test:coverage`
 - `bun run arch:check`
 - `bun run build`
-- `bun run test:e2e` (Playwright starts the UI and real API)
+- `bun run test:e2e` (mocked browser journeys; Vite only, no backend)
+- `bun run test:e2e:fullstack` (Playwright against the real API)
 
-`vite.config.ts` owns the app build and development proxy;
-`vitest.config.ts` owns isolated component testing; `playwright.config.ts`
-owns browser journeys. Install browsers once with `bunx playwright install`.
-The backend's Python dependencies are required for browser tests.
-Browser tests reserve API port 8001 and UI port 4173. The development proxy
-uses `EKKO_SERVER__PORT` when explicitly set (default 8000); it is server-only
-and never exposed through Vite's public environment prefix.
+## Test suites
+
+| Suite | Location | Runner | Backend |
+| --- | --- | --- | --- |
+| Unit and component | `tests/unit/` | Vitest (`vitest.config.ts`) | none |
+| Browser (mocked) | `tests/browser/` | Playwright (`playwright.config.ts`) | routes mocked in `tests/browser/fixtures.ts` |
+| Full-stack E2E | `e2e/` | Playwright (`e2e/playwright.config.ts`) | real FastAPI app |
+
+Install browsers once with `bun run test:e2e:install`. The browser suite uses
+UI port 4173 (`PLAYWRIGHT_FRONTEND_PORT`); the full-stack suite uses API port
+8001 (`PLAYWRIGHT_BACKEND_PORT`) and UI port 4175 (`PLAYWRIGHT_FULLSTACK_PORT`)
+and needs the backend's Python dependencies (`task install`). The development
+proxy uses `EKKO_SERVER__PORT` when set (default 8000); it is server-only and
+never exposed through Vite's public environment prefix.
 
 ## Notes
 

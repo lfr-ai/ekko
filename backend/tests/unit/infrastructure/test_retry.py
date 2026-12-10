@@ -17,6 +17,7 @@ class TestHTTPRetry:
         self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        """Verify retryable status retries until success."""
         monkeypatch.setattr("tenacity.nap.time.sleep", lambda _seconds: None)
         call_count = 0
 
@@ -27,8 +28,9 @@ class TestHTTPRetry:
             if call_count < 3:
                 request = httpx.Request("GET", "https://example.com")
                 response = httpx.Response(503, request=request)
+                msg = "service unavailable"
                 raise httpx.HTTPStatusError(
-                    "service unavailable",
+                    msg,
                     request=request,
                     response=response,
                 )
@@ -41,6 +43,7 @@ class TestHTTPRetry:
 
     @pytest.mark.unit
     def test_non_retryable_status_raises_without_retry(self) -> None:
+        """Verify non retryable status raises without retry."""
         request = httpx.Request("GET", "https://example.com")
         response = httpx.Response(400, request=request)
         call_count = 0
@@ -49,8 +52,9 @@ class TestHTTPRetry:
         def invalid_request() -> str:
             nonlocal call_count
             call_count += 1
+            msg = "bad request"
             raise httpx.HTTPStatusError(
-                "bad request",
+                msg,
                 request=request,
                 response=response,
             )
@@ -65,6 +69,7 @@ class TestHTTPRetry:
         self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        """Verify timeout raises after max attempts."""
         monkeypatch.setattr("tenacity.nap.time.sleep", lambda _seconds: None)
 
         @http_retry
@@ -83,6 +88,7 @@ class TestAPIRetry:
         self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        """Verify transient provider error retries until success."""
         monkeypatch.setattr("tenacity.nap.time.sleep", lambda _seconds: None)
         call_count = 0
 
@@ -105,13 +111,15 @@ class TestAPIRetry:
 
     @pytest.mark.unit
     def test_non_transient_error_is_not_retried(self) -> None:
+        """Verify non transient error is not retried."""
         call_count = 0
 
         @api_retry
         def invalid_request() -> str:
             nonlocal call_count
             call_count += 1
-            raise ValueError("invalid input")
+            msg = "invalid input"
+            raise ValueError(msg)
 
         with pytest.raises(ValueError, match="invalid input"):
             invalid_request()

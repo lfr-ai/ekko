@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 from fastapi import status
 import pytest
 
+from ekko.core.enums import Prompt
+
 if TYPE_CHECKING:
     from fastapi.testclient import TestClient
 
@@ -32,11 +34,12 @@ def test_prompts_catalog_returns_bundled_prompts(
     assert response.status_code == status.HTTP_200_OK
     payload = response.json()
     assert payload["selector"] == "filesystem"
-    assert len(payload["prompts"]) == 3
+    assert len(payload["prompts"]) == len(Prompt)
     # Content is null by default
     for prompt in payload["prompts"]:
         assert isinstance(prompt["key"], str)
         assert prompt["content"] is None
+        assert prompt["version"] is None
 
 
 def test_prompts_catalog_with_include_content_returns_full_templates(
@@ -48,9 +51,10 @@ def test_prompts_catalog_with_include_content_returns_full_templates(
     assert response.status_code == status.HTTP_200_OK
     payload = response.json()
     assert payload["selector"] == "filesystem"
-    assert len(payload["prompts"]) == 3
+    assert len(payload["prompts"]) == len(Prompt)
     # Content is populated when included
     for prompt in payload["prompts"]:
         assert isinstance(prompt["key"], str)
         assert isinstance(prompt["content"], str)
         assert len(prompt["content"]) > 0
+        assert prompt["version"].startswith("local-")

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
 import os
 from typing import TYPE_CHECKING
 
 import pytest
 
 if TYPE_CHECKING:
+    from collections.abc import Generator, Iterator
+
+    from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
     from ekko.config.base import AppConfig
@@ -55,7 +57,7 @@ def integration_settings() -> AppConfig:
 
 
 @pytest.fixture
-def integration_app() -> object:  # type: ignore[name-defined]
+def integration_app() -> FastAPI:
     """Create an app instance configured for integration API tests."""
     from ekko.composition import create_app
 
@@ -63,7 +65,7 @@ def integration_app() -> object:  # type: ignore[name-defined]
 
 
 @pytest.fixture
-def integration_client(integration_app: object) -> TestClient:  # type: ignore[name-defined]
+def integration_client(integration_app: FastAPI) -> Iterator[TestClient]:
     """Create test client that runs app lifespan handlers."""
     from fastapi.testclient import TestClient
 

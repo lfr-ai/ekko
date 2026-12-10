@@ -91,6 +91,40 @@ def _read_frontmatter(path: Path) -> tuple[dict[str, object] | None, str | None]
     return {key: value for key, value in raw.items() if isinstance(key, str)}, None
 
 
+def _validate_mcp_server(
+    path: Path, server_name: str, server_config: dict[str, object], *, is_vscode: bool
+) -> list[Violation]:
+    """Validate one MCP server configuration.
+
+    Args:
+        path (Path): Manifest file path.
+        server_name (str): Server identifier.
+        server_config (dict[str, object]): Server configuration object.
+        is_vscode (bool): True when validating VS Code manifest.
+
+    Returns:
+        list[Violation]: Configuration violations.
+    """
+    violations: list[Violation] = []
+    url = server_config.get("url")
+    if isinstance(url, str) and server_config.get("type") != "http":
+        violations.append(
+            Violation(
+                path=path,
+                message=f"HTTP MCP server {server_name!r} requires type 'http'",
+            )
+        )
+    cwd_value = server_config.get("cwd")
+    if cwd_value == "${workspaceFolder}" and not is_vscode:
+        violations.append(
+            Violation(
+                path=path,
+                message="non-VS Code MCP manifest uses ${workspaceFolder}",
+            )
+        )
+    return violations
+
+
 def _load_mcp_servers(path: Path, *, key: str) -> tuple[set[str], list[Violation]]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -100,26 +134,14 @@ def _load_mcp_servers(path: Path, *, key: str) -> tuple[set[str], list[Violation
     if not isinstance(raw, dict) or not isinstance(raw.get(key), dict):
         return set(), [Violation(path=path, message=f"missing {key!r} server mapping")]
     servers = raw[key]
+    is_vscode = path.parent.name == ".vscode" and path.name == "mcp.json"
     violations: list[Violation] = []
     for server_name, server_config in servers.items():
         if not isinstance(server_name, str) or not isinstance(server_config, dict):
             continue
-        url = server_config.get("url")
-        if isinstance(url, str) and server_config.get("type") != "http":
-            violations.append(
-                Violation(
-                    path=path,
-                    message=f"HTTP MCP server {server_name!r} requires type 'http'",
-                )
-            )
-        is_vscode_manifest = path.parent.name == ".vscode" and path.name == "mcp.json"
-        if server_config.get("cwd") == "${workspaceFolder}" and not is_vscode_manifest:
-            violations.append(
-                Violation(
-                    path=path,
-                    message="non-VS Code MCP manifest uses ${workspaceFolder}",
-                )
-            )
+        violations.extend(
+            _validate_mcp_server(path, server_name, server_config, is_vscode=is_vscode)
+        )
     return {name for name in servers if isinstance(name, str)}, violations
 
 
@@ -288,6 +310,28 @@ def _validate_profile_capabilities(
     return violations
 
 
+def _validate_uncategorized_capabilities(
+    path: Path,
+    inventory: dict[str, set[str]],
+    declared: dict[str, set[str]],
+) -> list[Violation]:
+    """Validate that all capabilities in inventory are categorized in profiles.
+
+    Args:
+        path (Path): Profiles file path.
+        inventory (dict[str, set[str]]): Available capabilities by type.
+        declared (dict[str, set[str]]): Declared capabilities by type.
+
+    Returns:
+        list[Violation]: Uncategorized capability violations.
+    """
+    return [
+        Violation(path=path, message=f"uncategorized {capability} capability {value!r}")
+        for capability in PROFILE_CAPABILITIES
+        for value in sorted(inventory[capability] - declared[capability])
+    ]
+
+
 def _validate_profiles(*, root: Path) -> list[Violation]:
     """Validate setup profile inheritance and capability references."""
     path = root / ".agents/agentic-setup/profiles.json"
@@ -325,14 +369,7 @@ def _validate_profiles(*, root: Path) -> list[Violation]:
                 declared=declared,
             )
         )
-    for capability in PROFILE_CAPABILITIES:
-        for value in sorted(inventory[capability] - declared[capability]):
-            violations.append(
-                Violation(
-                    path=path,
-                    message=f"uncategorized {capability} capability {value!r}",
-                )
-            )
+    violations.extend(_validate_uncategorized_capabilities(path, inventory, declared))
     violations.extend(_validate_asset_paths(root=root))
     return violations
 
@@ -393,42 +430,66 @@ def _validate_skill(path: Path) -> list[Violation]:
     return violations
 
 
+def _validate_claude_agent(path: Path, metadata: dict[str, object]) -> list[Violation]:
+    """Validate Claude agent customization.
+
+    Args:
+        path (Path): Agent file path.
+        metadata (dict[str, object]): Frontmatter metadata.
+
+    Returns:
+        list[Violation]: Customization violations.
+    """
+    violations: list[Violation] = []
+    expected_id = path.stem
+    name = metadata.get("name")
+    normalized_name = name.lower().replace(" ", "-") if isinstance(name, str) else ""
+    invalid_name = normalized_name != expected_id
+    invalid_identifier = AGENT_NAME_PATTERN.fullmatch(expected_id) is None
+    if invalid_name or invalid_identifier:
+        violations.append(
+            Violation(
+                path=path,
+                message=f"Claude agent name must normalize to file identifier {expected_id!r}",
+            )
+        )
+    tools = metadata.get("tools")
+    if tools is not None and not isinstance(tools, str):
+        violations.append(
+            Violation(
+                path=path,
+                message="Claude agent tools must be a comma-separated string",
+            )
+        )
+    return violations
+
+
+def _validate_prompt(path: Path, metadata: dict[str, object]) -> list[Violation]:
+    """Validate prompt customization.
+
+    Args:
+        path (Path): Prompt file path.
+        metadata (dict[str, object]): Frontmatter metadata.
+
+    Returns:
+        list[Violation]: Customization violations.
+    """
+    description = metadata.get("description")
+    if not isinstance(description, str) or not description.strip():
+        return [Violation(path=path, message="prompt description is required")]
+    return []
+
+
 def _validate_customization(path: Path, *, kind: str) -> list[Violation]:
     metadata, error = _read_frontmatter(path)
     if error is not None or metadata is None:
         return [Violation(path=path, message=error or "missing metadata")]
 
-    violations: list[Violation] = []
     if kind == "claude-agent":
-        name = metadata.get("name")
-        tools = metadata.get("tools")
-        expected_id = path.stem
-        normalized_name = (
-            name.lower().replace(" ", "-") if isinstance(name, str) else ""
-        )
-        invalid_name = normalized_name != expected_id
-        invalid_identifier = AGENT_NAME_PATTERN.fullmatch(expected_id) is None
-        if invalid_name or invalid_identifier:
-            violations.append(
-                Violation(
-                    path=path,
-                    message=f"Claude agent name must normalize to file identifier {expected_id!r}",
-                )
-            )
-        if tools is not None and not isinstance(tools, str):
-            violations.append(
-                Violation(
-                    path=path,
-                    message="Claude agent tools must be a comma-separated string",
-                )
-            )
-    elif kind == "prompt":
-        description = metadata.get("description")
-        if not isinstance(description, str) or not description.strip():
-            violations.append(
-                Violation(path=path, message="prompt description is required")
-            )
-    return violations
+        return _validate_claude_agent(path, metadata)
+    if kind == "prompt":
+        return _validate_prompt(path, metadata)
+    return []
 
 
 def _validate_guidance(path: Path) -> list[Violation]:
@@ -490,6 +551,57 @@ def _validate_portable_skills(*, root: Path) -> list[Violation]:
     return violations
 
 
+def _check_mcp_parity(
+    root: Path,
+    server_sets: list[set[str]],
+) -> list[Violation]:
+    """Validate MCP server consistency across manifests.
+
+    Args:
+        root (Path): Repository root.
+        server_sets (list[set[str]]): Server name sets per manifest.
+
+    Returns:
+        list[Violation]: Parity violations.
+    """
+    if not server_sets or all(servers == server_sets[0] for servers in server_sets[1:]):
+        return []
+    return [
+        Violation(
+            path=root / MCP_MANIFESTS[0][0],
+            message="MCP server keys differ across manifests",
+        )
+    ]
+
+
+def _check_server_references(
+    root: Path, configured_servers: set[str]
+) -> list[Violation]:
+    """Validate that GitHub agents reference only configured MCP servers.
+
+    Args:
+        root (Path): Repository root.
+        configured_servers (set[str]): Known MCP server names.
+
+    Returns:
+        list[Violation]: Reference violations.
+    """
+    violations: list[Violation] = []
+    for path in sorted((root / GITHUB_AGENTS_DIR).rglob(GITHUB_AGENT_PATTERN)):
+        referenced_servers = MCP_TOOL_PATTERN.findall(
+            path.read_text(encoding="utf-8-sig")
+        )
+        violations.extend(
+            Violation(
+                path=path, message=f"references unconfigured MCP server {server_name!r}"
+            )
+            for server_name in referenced_servers
+            if server_name not in configured_servers
+            and server_name not in EXTENSION_TOOL_NAMESPACES
+        )
+    return violations
+
+
 def validate(*, root: Path = ROOT) -> list[Violation]:
     """Validate customization metadata, MCP parity, and skill mirrors."""
     violations: list[Violation] = []
@@ -511,35 +623,29 @@ def validate(*, root: Path = ROOT) -> list[Violation]:
 
     violations.extend(_validate_portable_skills(root=root))
     violations.extend(_validate_profiles(root=root))
+    violations.extend(_validate_mcp(root=root))
+    violations.extend(_validate_skill_parity(root=root))
+    return violations
 
+
+def _validate_mcp(*, root: Path) -> list[Violation]:
+    """Validate MCP manifests, their parity, and server references in guidance.
+
+    Args:
+        root (Path): Repository root.
+
+    Returns:
+        list[Violation]: MCP-related violations; empty when consistent.
+    """
+    violations: list[Violation] = []
     server_sets: list[set[str]] = []
     for relative_path, key in MCP_MANIFESTS:
         servers, manifest_violations = _load_mcp_servers(root / relative_path, key=key)
         server_sets.append(servers)
         violations.extend(manifest_violations)
-    if server_sets and any(servers != server_sets[0] for servers in server_sets[1:]):
-        violations.append(
-            Violation(
-                path=root / MCP_MANIFESTS[0][0],
-                message="MCP server keys differ across manifests",
-            )
-        )
-
+    violations.extend(_check_mcp_parity(root, server_sets))
     configured_servers = server_sets[0] if server_sets else set()
-    for path in sorted((root / GITHUB_AGENTS_DIR).rglob(GITHUB_AGENT_PATTERN)):
-        referenced_servers = MCP_TOOL_PATTERN.findall(
-            path.read_text(encoding="utf-8-sig")
-        )
-        violations.extend(
-            Violation(
-                path=path, message=f"references unconfigured MCP server {server_name!r}"
-            )
-            for server_name in referenced_servers
-            if server_name not in configured_servers
-            and server_name not in EXTENSION_TOOL_NAMESPACES
-        )
-
-    violations.extend(_validate_skill_parity(root=root))
+    violations.extend(_check_server_references(root, configured_servers))
     return violations
 
 

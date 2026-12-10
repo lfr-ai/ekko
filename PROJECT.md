@@ -41,7 +41,9 @@ Project-specific overlay for the portable agent configuration.
   config). Python tool config (`ruff.toml`, `ty.toml`, `pytest.ini`,
   `.python-version`) lives in `backend/`; `.agents/guard/` validates agent config.
 - `task test` is the fast unit gate; `task test:all` runs every Python and
-  frontend component test; `task test:e2e` runs the Playwright browser journeys.
+  frontend component test; `task test:browser` runs mocked Playwright journeys
+  (`frontend/tests/browser/`) and `task test:e2e` runs full-stack journeys
+  against the real backend (`frontend/e2e/`).
 - Architecture and decisions live in `docs/`; executable tests describe behavior.
 
 ## Agent packages (APM)
@@ -69,8 +71,8 @@ Project-specific overlay for the portable agent configuration.
 ## Data and persistence
 
 - None: the app is stateless. Transcripts and summaries live only in the
-  request and browser; Redis (optional) holds rate-limit counters and
-  transcript fan-out.
+  request and browser. It runs as a single instance (one onefile `ekko.exe`
+  locally, one Container Apps replica), so transcript fan-out stays in-process.
 
 ## CI and deployment
 
@@ -78,7 +80,7 @@ Project-specific overlay for the portable agent configuration.
 - Deployment: Azure Container Apps defined twice under `azure/iac/` — Bicep in
   `bicep/` and an equivalent azapi Terraform module in `terraform/`, sharing the
   APIM policies in `policies/` (keyless Azure OpenAI, Application Insights, Key
-  Vault, Managed Redis). Change both together; local desktop packaging uses
+  Vault, single replica). Change both together; local desktop packaging uses
   PyInstaller
 
 Keep procedures in skills, behavior in specs, operational detail in focused docs,

@@ -17,6 +17,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:e2e:fullstack": "playwright test --config e2e/playwright.config.ts",
+    "test:e2e:install": "playwright install",
     "shadcn": "shadcn",
     "ui:add": "shadcn add",
     "ui:diff": "shadcn add --diff --"
@@ -31,6 +33,7 @@
     "radix-ui": "1.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-error-boundary": "6.1.7",
     "sonner": "2.0.8",
     "tailwind-merge": "3.7.3"
   },

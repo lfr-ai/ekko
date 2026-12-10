@@ -21,6 +21,8 @@ from ekko.config.settings import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     import respx
 
 pytestmark = pytest.mark.e2e
@@ -29,7 +31,7 @@ _PROVIDER_URL = "https://provider.test/v1"
 
 
 @pytest.fixture
-def api_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def api_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """Create a test client with provider mocking support."""
     settings = AppConfig(
         environment=Environment.TEST,
@@ -98,7 +100,7 @@ def test_summary_flow_redacts_pii_before_provider_http_request(
 def test_summary_flow_returns_safe_error_when_provider_rejects_request(
     api_client: TestClient, respx_mock: respx.Router
 ) -> None:
-    """Return generic error when provider rejects request."""
+    """Provider rejection yields the generic LLM error."""
     provider = respx_mock.post(f"{_PROVIDER_URL}/chat/completions").respond(
         status.HTTP_401_UNAUTHORIZED,
         json={

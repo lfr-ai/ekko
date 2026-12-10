@@ -1,6 +1,7 @@
 """Tool Guardian: deterministic PreToolUse policy shared by every agent runtime.
 
-Wired from ``.claude/settings.json`` and ``.github/hooks/tool-guardian.json``.
+Wired through ``.agents/guard/run_hook.py`` from ``.claude/settings.json`` and
+``.github/hooks/tool-guardian.json``.
 Agents may read, edit, and delete workspace files as long as targets stay inside
 the workspace (never ``.git``, a drive/home root, or a path outside it).
 Database, Azure, Git, and other external-resource mutations stay denied.
@@ -10,9 +11,9 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import re
 import sys
+from typing import TYPE_CHECKING
 
 from hook_io import (
     append_audit_log,
@@ -23,7 +24,9 @@ from hook_io import (
     tool_input_from,
 )
 
-_BLOCKING_EXIT_CODE = 2
+if TYPE_CHECKING:
+    from pathlib import Path
+
 _DEFAULT_LOG_DIR = "logs/copilot/tool-guardian"
 
 _DATABASE_MARKERS = ("database", "mssql", "mysql", "pgsql", "postgres")
@@ -166,7 +169,9 @@ def _cypher_denial(tool_name: str, tool_input: object) -> str | None:
         return None
     query = "\n".join(_strings(tool_input))
     if _has_word(query, _MUTATING_CYPHER_WORDS):
-        return "Mutating Cypher is disabled; agents may run read-only graph queries only."
+        return (
+            "Mutating Cypher is disabled; agents may run read-only graph queries only."
+        )
     if not _CYPHER_READ_START.match(query):
         return "The Cypher query could not be proven read-only and was denied."
     return None
@@ -191,7 +196,7 @@ def _azure_denial(tool_name: str, tool_input: object) -> str | None:
 
 
 def _is_read_only_az(tokens: list[str]) -> bool:
-    if any(token in _AZURE_MUTATION_WORDS and token != "set" for token in tokens):
+    if any(word in _AZURE_MUTATION_WORDS and word != "set" for word in tokens):
         return False
     is_account_set = tokens[1:3] == ["account", "set"]
     is_login = tokens[1:2] == ["login"]
@@ -214,7 +219,9 @@ def _is_protected_target(target: str) -> bool:
     while len(normalized) > 1 and normalized.endswith("/"):
         normalized = normalized[:-1]
     is_git_path = normalized.endswith("/.git") or "/.git/" in normalized
-    return normalized in _HOME_TOKENS or is_git_path or bool(_DRIVE_ROOT.match(normalized))
+    return (
+        normalized in _HOME_TOKENS or is_git_path or bool(_DRIVE_ROOT.match(normalized))
+    )
 
 
 def _is_within(target: str, cwd: Path) -> bool:
@@ -253,7 +260,9 @@ def _destroys_docker_state(command: str) -> bool:
             continue
         operation_index = 2 if tokens[1:2] == ["compose"] else 1
         operation = tokens[operation_index] if len(tokens) > operation_index else ""
-        removes_volumes = operation != "down" or bool(_DOCKER_VOLUME_FLAGS & set(tokens))
+        removes_volumes = operation != "down" or bool(
+            _DOCKER_VOLUME_FLAGS & set(tokens)
+        )
         if operation in _DOCKER_DESTRUCTIVE_OPERATIONS and removes_volumes:
             return True
     return False
@@ -273,16 +282,23 @@ def _invokes_git(command: str) -> bool:
 
 def _shell_denial(command: str, cwd: Path) -> str | None:
     checks = (
-        (_invokes_git(command), "Git commands are disabled for agents in this repository."),
+        (
+            _invokes_git(command),
+            "Git commands are disabled for agents in this repository.",
+        ),
         (
             bool(_INLINE_DELETE.search(command)),
-            "Deletions via inline code (fs/os/shutil/.NET APIs) are disabled; use a "
-            "direct shell delete command scoped to the workspace instead.",
+            (
+                "Deletions via inline code (fs/os/shutil/.NET APIs) are disabled; use a "
+                "direct shell delete command scoped to the workspace instead."
+            ),
         ),
         (
             _deletes_outside_workspace(command, cwd),
-            "Deletion targets must resolve inside the current workspace; refusing "
-            "paths outside it, '.git', or drive/home roots.",
+            (
+                "Deletion targets must resolve inside the current workspace; refusing "
+                "paths outside it, '.git', or drive/home roots."
+            ),
         ),
         (
             _uses_database_shell(command),
@@ -315,8 +331,10 @@ def evaluate(payload: object) -> tuple[bool, str | None]:
         return True, "Tool Guardian received a non-object payload."
     tool_name = _normalize_tool_name(payload.get("tool_name", payload.get("toolName")))
     tool_input = tool_input_from(payload)
-    if not tool_name or tool_input is None:
-        return True, "Tool Guardian payload is missing tool name or tool input."
+    if not tool_name:
+        return True, "Tool Guardian payload is missing a tool name."
+    if tool_input is None:
+        tool_input = {}
     command = command_from(tool_input)
     reason = (
         _database_denial(tool_name, tool_input)
@@ -335,28 +353,33 @@ def _audit(tool_name: str, outcome: str, reason: str) -> None:
 def _deny_output(reason: str) -> str:
     decision = {"permissionDecision": "deny", "permissionDecisionReason": reason}
     hook_output = {"hookEventName": "PreToolUse", **decision}
-    return json.dumps({**decision, "hookSpecificOutput": hook_output}, separators=(",", ":"))
+    return json.dumps(
+        {**decision, "hookSpecificOutput": hook_output}, separators=(",", ":")
+    )
 
 
 def main() -> int:
     """Run the guardian over the stdin payload.
 
+    Unreadable or unrecognized payloads are audited and skipped rather than
+    denied: Copilot fails ``preToolUse`` closed, so treating an unexpected
+    payload shape as a denial would block every tool call.
+
     Returns:
-        int: Process exit code; ``2`` blocks malformed or unreadable payloads.
+        int: Always ``0``; denials are reported through the stdout JSON.
     """
     payload = read_stdin_json()
-    if payload is None:
-        sys.stderr.write(
-            "Tool Guardian denied the operation because its input was not valid JSON.\n"
-        )
-        return _BLOCKING_EXIT_CODE
     malformed, reason = evaluate(payload)
-    raw_name = payload.get("tool_name", payload.get("toolName")) if is_object(payload) else None
+    raw_name = (
+        payload.get("tool_name", payload.get("toolName"))
+        if is_object(payload)
+        else None
+    )
     tool_name = _normalize_tool_name(raw_name) or "unknown"
     if malformed:
-        _audit(tool_name, "denied", reason or "malformed payload")
+        _audit(tool_name, "skipped", reason or "malformed payload")
         sys.stderr.write(f"{reason}\n")
-        return _BLOCKING_EXIT_CODE
+        return 0
     if reason:
         _audit(tool_name, "denied", reason)
         sys.stdout.write(_deny_output(reason) + "\n")

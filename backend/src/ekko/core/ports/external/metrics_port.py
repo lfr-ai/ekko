@@ -21,7 +21,7 @@ class MetricsPort(Protocol):
         """Record successful chat telemetry.
 
         Args:
-            operation (str): Operation name (chat, achat, achat_structured).
+            operation (str): Operation name (e.g. chat).
             duration_seconds (float): Elapsed time in seconds.
         """
         ...

@@ -16,6 +16,11 @@ import { Skeleton } from "@/presentation/components/ui/skeleton";
 import { Switch } from "@/presentation/components/ui/switch";
 
 const _SKELETON_ROW_COUNT = 3;
+const _NUMERIC_VERSION = /^\d+$/;
+
+function formatVersion(version: string): string {
+  return _NUMERIC_VERSION.test(version) ? `v${version}` : version;
+}
 
 interface PromptCatalogPageProps {
   readonly loadCatalog: LoadPromptCatalog;
@@ -69,7 +74,14 @@ export function PromptCatalogPage({ loadCatalog }: PromptCatalogPageProps): Reac
           <ul aria-label="Prompts" className="divide-y rounded-lg border">
             {catalog.data.prompts.map((prompt) => (
               <li className="space-y-3 p-4" key={prompt.key}>
-                <h3 className="font-mono text-sm font-medium">{prompt.key}</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-mono text-sm font-medium">{prompt.key}</h3>
+                  {prompt.version !== undefined && (
+                    <Badge className="font-mono" variant="outline">
+                      {formatVersion(prompt.version)}
+                    </Badge>
+                  )}
+                </div>
                 {prompt.content !== undefined && (
                   <pre className="max-h-72 overflow-auto rounded-md bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">
                     {prompt.content}

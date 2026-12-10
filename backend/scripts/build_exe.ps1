@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    Build Ekko as a standalone Windows EXE (onedir).
+    Build Ekko as a single self-contained Windows EXE (onefile).
 .DESCRIPTION
     1. Builds the frontend (bun run build)
     2. Runs PyInstaller via the ekko.spec file
@@ -46,7 +46,8 @@ if (-not $SkipFrontend) {
 }
 
 # ── Clean previous build ─────────────────────────────────
-$distDir = "$Root\backend\dist\ekko"
+$distDir = "$Root\backend\dist"
+$exePath = "$distDir\ekko.exe"
 if (Test-Path $distDir) {
     Write-Host "`n>> Cleaning previous build..." -ForegroundColor Yellow
     Remove-Item -Recurse -Force $distDir
@@ -62,7 +63,7 @@ try {
         "--no-sync",
         "pyinstaller",
         "--noconfirm",
-        "--distpath=$Root\backend\dist",
+        "--distpath=$distDir",
         "--workpath=$Root\backend\build"
     )
     if ($PyInstallerDebug) {
@@ -79,11 +80,9 @@ try {
 }
 
 # ── Verify ────────────────────────────────────────────────
-$exePath = "$distDir\ekko.exe"
 if (-not (Test-Path $exePath)) {
     throw "EXE not found at $exePath"
 }
-Copy-Item -LiteralPath "$Root\LICENSE" -Destination "$distDir\LICENSE"
 
 Write-Host "`n>> Build successful: $exePath" -ForegroundColor Green
 Write-Host "   Size: $([math]::Round((Get-Item $exePath).Length / 1MB, 1)) MB" -ForegroundColor Green
@@ -148,10 +147,6 @@ try {
     if ($null -eq $healthResponse -or $healthResponse.StatusCode -ne 200) {
         throw "Executable did not become healthy within $SmokeTimeoutSeconds seconds"
     }
-    $ready = Invoke-RestMethod -Uri "http://127.0.0.1:$smokePort/ready" -TimeoutSec 5
-    if ($ready.status -ne "healthy") {
-        throw "Executable readiness check failed"
-    }
     $health = Invoke-RestMethod -Uri "http://127.0.0.1:$smokePort/health" -TimeoutSec 5
     if (-not $health.ok) {
         throw "Executable health check reported unhealthy dependencies"
@@ -171,7 +166,21 @@ try {
         throw "Bundled frontend returned HTTP $($frontendResponse.StatusCode)"
     }
 
-    Write-Host "   Health, readiness, bundled prompts, and frontend verified" -ForegroundColor Green
+    $secondInstance = Start-Process `
+        -FilePath $exePath `
+        -WorkingDirectory $smokeDirectory `
+        -PassThru `
+        -RedirectStandardOutput "$stdoutPath.second" `
+        -RedirectStandardError "$stderrPath.second"
+    if (-not $secondInstance.WaitForExit($SmokeTimeoutSeconds * 1000)) {
+        Stop-Process -Id $secondInstance.Id -Force
+        throw "Second launch started another server instead of reusing the running one"
+    }
+    if ($secondInstance.ExitCode -ne 0 -or $process.HasExited) {
+        throw "Second launch failed (exit $($secondInstance.ExitCode)) or stopped the running instance"
+    }
+
+    Write-Host "   Health, bundled prompts, frontend, and single-instance reuse verified" -ForegroundColor Green
 } catch {
     if (Test-Path $stdoutPath) {
         Write-Host "`n--- executable stdout ---" -ForegroundColor DarkYellow
@@ -190,9 +199,8 @@ try {
     foreach ($name in $previousEnvironment.Keys) {
         [System.Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], "Process")
     }
-    Remove-Item $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+    Remove-Item $stdoutPath, $stderrPath, "$stdoutPath.second", "$stderrPath.second" -Force -ErrorAction SilentlyContinue
     Remove-Item $smokeDirectory -Recurse -Force
 }
 
 Write-Host "`n=== Done ===" -ForegroundColor Cyan
-

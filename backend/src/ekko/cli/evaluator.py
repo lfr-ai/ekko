@@ -24,7 +24,7 @@ _INVALID_SLUG_PATTERN = re.compile(r"[^a-z0-9]+")
 
 PROMPT_KEY_ALIASES: Final[dict[str, str]] = {
     "summary_chunks": "sum",
-    "conversational_system": "conv",
+    "summarizer_system": "sys",
 }
 NO_PROMPTS_SEGMENT: Final[str] = "noprompts"
 

@@ -15,8 +15,9 @@ from ekko.presentation.api.schemas.summarize import SummarizeRequest, SummarizeR
 router = APIRouter(
     tags=[APITag.SUMMARIZE],
     responses=error_responses(
-        StandardErrorDetail.REQUEST_NOT_PROCESSABLE,
+        StandardErrorDetail.PII_ANONYMIZER_UNAVAILABLE,
         StandardErrorDetail.LLM_SERVICE_ERROR,
+        StandardErrorDetail.PROMPT_SERVICE_ERROR,
     ),
 )
 
@@ -34,7 +35,7 @@ def summarize(
     """Summarize submitted transcript chunks.
 
     Every chunk passes through the PII policy before reaching the LLM gateway;
-    a policy violation surfaces as a domain error (HTTP 422).
+    a policy failure fails closed with HTTP 503.
 
     Args:
         request (SummarizeRequest): Submitted transcript chunks.

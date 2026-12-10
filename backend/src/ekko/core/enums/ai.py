@@ -12,12 +12,10 @@ class Prompt(StrEnum):
     Members:
         SUMMARY_CHUNKS (str): Chunked transcript summarization prompt.
         SUMMARIZER_SYSTEM (str): System prompt for the summarizer.
-        CONVERSATIONAL_SYSTEM (str): Conversational assistant system prompt.
     """
 
     SUMMARY_CHUNKS = auto()
     SUMMARIZER_SYSTEM = auto()
-    CONVERSATIONAL_SYSTEM = auto()
 
 
 __all__ = ["Prompt"]

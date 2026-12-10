@@ -7,9 +7,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from ekko.application.services import PIIService
+from ekko.core.exceptions import PIIPolicyViolationError
 from ekko.presentation.api.dependencies import get_pii_service
 from ekko.presentation.api.enums import APIRoute, APITag, StandardErrorDetail
-from ekko.presentation.api.responses import api_error, error_responses
+from ekko.presentation.api.responses import error_responses
 from ekko.presentation.api.schemas.pii import PIIAnonymizeRequest, PIIAnonymizeResponse
 
 router = APIRouter(
@@ -27,7 +28,9 @@ async def anonymize_pii(
     """Anonymize PII in submitted text."""
     outcome = service.anonymize(request.text)
     if outcome.errors:
-        raise api_error(StandardErrorDetail.PII_ANONYMIZER_UNAVAILABLE)
+        raise PIIPolicyViolationError(
+            "; ".join(error.message for error in outcome.errors)
+        )
 
     return PIIAnonymizeResponse(
         anonymized_text=outcome.anonymized_text,

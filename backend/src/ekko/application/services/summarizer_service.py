@@ -7,9 +7,8 @@ import logging
 from typing import TYPE_CHECKING, Protocol, final
 
 from ekko.core.enums import Prompt
-from ekko.core.exceptions import PIIPolicyViolationError, PromptError
+from ekko.core.exceptions import PIIPolicyViolationError
 from ekko.core.types import MaxTokens, ModelDeploymentName, Temperature
-from ekko.core.value_objects import ResolvedPrompt
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -19,12 +18,6 @@ if TYPE_CHECKING:
 
 
 _logger = logging.getLogger(__name__)
-_FALLBACK_SUMMARY_PROMPT = ResolvedPrompt(
-    prompt=Prompt.SUMMARY_CHUNKS,
-    version="fallback",
-    text="Summarize the following content concisely:\n{{content}}",
-)
-_SUMMARIZER_SYSTEM_PROMPT = "Summarizer"
 
 _SUMMARIZER_MAX_TOKENS = MaxTokens(512)
 _SUMMARIZER_TEMPERATURE = Temperature(0.0)
@@ -53,25 +46,29 @@ class SummarizerService:
 
         Every chunk is passed through the PII policy first; raw text never
         reaches the ChatPort gateway. Keeps orchestration at application
-        level (PII enforcement, chunking, prompt assembly).
+        level (PII enforcement, chunking, prompt assembly). Prompt resolution
+        fails closed: a missing prompt raises ``PromptError`` instead of
+        falling back to unversioned text.
+
+        Args:
+            chunks (Iterable[str]): Raw text chunks to summarize.
+
+        Returns:
+            str: Summary produced by the chat gateway.
+
+        Raises:
+            PIIPolicyViolationError: If the PII policy rejects a chunk.
+            PromptError: If a prompt cannot be resolved from the active source.
         """
         materialized_chunks = tuple(chunks)
         safe_chunks = tuple(self._anonymize(chunk) for chunk in materialized_chunks)
 
-        system_prompt = _SUMMARIZER_SYSTEM_PROMPT
-        try:
-            prompt = self.prompt_client.resolve(Prompt.SUMMARY_CHUNKS)
-        except PromptError as exc:
-            _logger.warning(
-                "Summary prompt unavailable; using fallback",
-                extra={"prompt_key": Prompt.SUMMARY_CHUNKS, "error": str(exc)},
-            )
-            prompt = _FALLBACK_SUMMARY_PROMPT
-
+        system_prompt = self.prompt_client.resolve(Prompt.SUMMARIZER_SYSTEM)
+        prompt = self.prompt_client.resolve(Prompt.SUMMARY_CHUNKS)
         user_prompt = prompt.compile(content="\n\n".join(safe_chunks))
 
         summary = self.gateway.chat(
-            system_prompt=system_prompt,
+            system_prompt=system_prompt.compile(),
             user_prompt=user_prompt,
             model=self.model,
             temperature=_SUMMARIZER_TEMPERATURE,
@@ -83,6 +80,7 @@ class SummarizerService:
                 "chunk_count": len(materialized_chunks),
                 "summary_length": len(summary),
                 "prompt_version": prompt.version,
+                "system_prompt_version": system_prompt.version,
             },
         )
         return summary

@@ -40,12 +40,9 @@ def list_prompts(
     Returns:
         PromptsResponse: Catalog metadata and prompt inventory.
     """
-    catalog = service.get_catalog()
+    catalog = service.get_catalog(include_content=include_content)
     items = [
-        PromptItem(
-            key=prompt.key,
-            content=service.get_content(prompt.key) if include_content else None,
-        )
+        PromptItem(key=prompt.key, version=prompt.version, content=prompt.content)
         for prompt in catalog.prompts
     ]
     return PromptsResponse(selector=catalog.selector, prompts=items)

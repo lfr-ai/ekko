@@ -50,8 +50,15 @@
       "presentation": { "panel": "dedicated", "clear": true }
     },
     {
+      "label": "test: browser",
+      "detail": "Mocked Playwright browser journeys, no backend (task test:browser).",
+      "args": ["test:browser"],
+      "group": "test",
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
       "label": "test: e2e",
-      "detail": "Playwright journeys against the real backend (task test:e2e).",
+      "detail": "Full-stack Playwright journeys against the real backend (task test:e2e).",
       "args": ["test:e2e"],
       "group": "test",
       "presentation": { "panel": "dedicated", "clear": true }

@@ -88,16 +88,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--no-project",
-              "--quiet",
-              "--python",
-              "3.14",
-              "python",
-              "${CLAUDE_PROJECT_DIR}/.agents/guard/tool_guardian.py"
-            ],
+            "command": "uv run --no-project --quiet --python 3.14 python .agents/guard/run_hook.py tool_guardian; exit 0",
             "timeout": 30,
             "statusMessage": "Tool Guardian: enforcing read-only external resources..."
           }
@@ -110,16 +101,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--no-project",
-              "--quiet",
-              "--python",
-              "3.14",
-              "python",
-              "${CLAUDE_PROJECT_DIR}/.agents/guard/license_guardian.py"
-            ],
+            "command": "uv run --no-project --quiet --python 3.14 python .agents/guard/run_hook.py license_guardian; exit 0",
             "timeout": 45,
             "statusMessage": "License Guardian: checking dependency license policy..."
           }
@@ -132,16 +114,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--no-project",
-              "--quiet",
-              "--python",
-              "3.14",
-              "python",
-              "${CLAUDE_PROJECT_DIR}/.agents/guard/session_context.py"
-            ],
+            "command": "uv run --no-project --quiet --python 3.14 python .agents/guard/run_hook.py session_context; exit 0",
             "timeout": 30,
             "statusMessage": "Validating agent context entry files..."
           }

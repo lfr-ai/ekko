@@ -2,24 +2,31 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
 from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
 
 from ekko.presentation.api.routes.stream import router
 
+if TYPE_CHECKING:
+    from ekko.core.enums import StreamCommand
 
+
+@dataclass(kw_only=True, slots=True)
 class _FakeStreamController:
     """Async-compatible stream controller test double."""
 
-    def __init__(self) -> None:
-        self.commands: list[str] = []
-        self.device_check_calls = 0
+    commands: list[StreamCommand] = field(default_factory=list)
+    device_check_calls: int = 0
 
     async def device_check(self) -> None:
         self.device_check_calls += 1
 
-    async def send_command(self, command: str) -> None:
-        self.commands.append(command)
+    async def send_command(self, cmd: StreamCommand) -> str:
+        self.commands.append(cmd)
+        return cmd
 
 
 def _build_stream_client() -> tuple[TestClient, _FakeStreamController]:

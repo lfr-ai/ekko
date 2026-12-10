@@ -64,13 +64,10 @@ locals {
   )
 
   # Env var name -> Key Vault secret name.
-  key_vault_references = merge(
-    { EKKO_REDIS__URL = local.redis_secret_name },
-    local.use_langfuse ? {
-      EKKO_LANGFUSE__PUBLIC_KEY = "langfuse-public-key"
-      EKKO_LANGFUSE__SECRET_KEY = "langfuse-secret-key" # pragma: allowlist secret
-    } : {},
-  )
+  key_vault_references = local.use_langfuse ? {
+    EKKO_LANGFUSE__PUBLIC_KEY = "langfuse-public-key"
+    EKKO_LANGFUSE__SECRET_KEY = "langfuse-secret-key" # pragma: allowlist secret
+  } : {}
 }
 
 resource "azapi_resource" "container_app" {
@@ -116,12 +113,13 @@ resource "azapi_resource" "container_app" {
           probes = [
             { type = "Startup", httpGet = { path = "/health", port = local.target_port }, periodSeconds = 5, failureThreshold = 60 },
             { type = "Liveness", httpGet = { path = "/health", port = local.target_port }, periodSeconds = 30 },
-            { type = "Readiness", httpGet = { path = "/ready", port = local.target_port }, periodSeconds = 15 },
+            { type = "Readiness", httpGet = { path = "/health", port = local.target_port }, periodSeconds = 15 },
           ]
         }]
+        # Single instance by design: transcripts fan out in-process to this replica's clients.
         scale = {
           minReplicas = local.is_prod ? 1 : 0
-          maxReplicas = local.is_prod ? 5 : 3
+          maxReplicas = 1
           rules       = [{ name = "http-concurrency", http = { metadata = { concurrentRequests = "50" } } }]
         }
       }
@@ -130,6 +128,6 @@ resource "azapi_resource" "container_app" {
 
   response_export_values = ["properties.configuration.ingress.fqdn"]
 
-  # Roles and the Redis secret must exist before the first revision pulls the image and reads secrets.
-  depends_on = [azapi_resource.role_assignment, azapi_resource.redis_secret, azapi_resource.langfuse_secret]
+  # Roles and secrets must exist before the first revision pulls the image and reads secrets.
+  depends_on = [azapi_resource.role_assignment, azapi_resource.langfuse_secret]
 }

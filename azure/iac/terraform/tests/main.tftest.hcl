@@ -19,6 +19,24 @@ run "dev_defaults" {
     condition     = length(azapi_resource.api_management) == 0
     error_message = "API Management must be disabled by default."
   }
+
+  assert {
+    condition     = length(azapi_resource.server_error_alert) == 0
+    error_message = "Alerting must be disabled without alert_email."
+  }
+}
+
+run "alerts_with_email" {
+  command = plan
+
+  variables {
+    alert_email = "ops@example.com"
+  }
+
+  assert {
+    condition     = length(azapi_resource.action_group) == 1 && length(azapi_resource.server_error_alert) == 1
+    error_message = "Action group and 5xx alert must be created when alert_email is set."
+  }
 }
 
 run "prod_with_api_management" {

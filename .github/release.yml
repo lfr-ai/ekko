@@ -11,6 +11,8 @@ changelog:
       labels: [dependencies]
     - title: Features
       labels: [enhancement, feature]
+    - title: Verification and delivery
+      labels: [ci]
     - title: Fixes
       labels: [bug]
     - title: Documentation

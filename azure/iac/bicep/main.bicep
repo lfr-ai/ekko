@@ -39,6 +39,9 @@ param entraTenantId string = ''
 @description('Entra audience for API Management token validation.')
 param entraAudience string = ''
 
+@description('Email for HTTP 5xx alert notifications; leave empty to disable alerting.')
+param alertEmail string = ''
+
 @description('Langfuse public key for prompt management; leave empty to disable.')
 @secure()
 param langfusePublicKey string = ''
@@ -197,9 +200,16 @@ module containerApp 'modules/containerApp.bicep' = {
     targetPort: targetPort
     minReplicas: isProd ? 1 : 0
   }
-  dependsOn: [
-    keyVault
-  ]
+}
+
+module alerts 'modules/alerts.bicep' = if (!empty(alertEmail)) {
+  name: 'deploy-alerts'
+  params: {
+    baseName: baseName
+    tags: tags
+    alertEmail: alertEmail
+    containerAppId: containerApp.outputs.containerAppId
+  }
 }
 
 module apiManagement 'modules/apiManagement.bicep' = if (enableApiManagement) {

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import override
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import litellm
 import litellm.types.utils
-from pydantic import BaseModel, SecretStr
+from pydantic import SecretStr
 import pytest
 
 from ekko.config.enums import ChatProvider
@@ -21,6 +21,8 @@ from ekko.infrastructure.clients.chat_router import ChatRouter
 
 @dataclass(kw_only=True, slots=True)
 class _MetricsRecorder(MetricsPort):
+    """Record metrics for testing."""
+
     successes: list[tuple[str, float]] = field(default_factory=list)
     failures: list[tuple[str, float]] = field(default_factory=list)
     token_usage: list[tuple[str, int, int]] = field(default_factory=list)
@@ -30,12 +32,14 @@ class _MetricsRecorder(MetricsPort):
     def record_request_success(
         self, *, operation: str, duration_seconds: float
     ) -> None:
+        """Record successful request."""
         self.successes.append((operation, duration_seconds))
 
     @override
     def record_request_failure(
         self, *, operation: str, duration_seconds: float
     ) -> None:
+        """Record failed request."""
         self.failures.append((operation, duration_seconds))
 
     @override
@@ -46,20 +50,19 @@ class _MetricsRecorder(MetricsPort):
         input_tokens: int,
         output_tokens: int,
     ) -> None:
+        """Record token usage."""
         self.token_usage.append((operation, input_tokens, output_tokens))
 
     @override
     def record_cost(self, *, operation: str, cost_usd: float) -> None:
+        """Record operation cost."""
         self.costs.append((operation, cost_usd))
-
-
-class _Summary(BaseModel):
-    summary: str
 
 
 def _response(
     content: str, *, usage: litellm.types.utils.Usage | None = None
 ) -> litellm.ModelResponse:
+    """Create a mock LLM response."""
     return litellm.ModelResponse(
         choices=[{"message": {"role": "assistant", "content": content}}],
         usage=usage,
@@ -68,6 +71,7 @@ def _response(
 
 @pytest.mark.unit
 def test_chat_rejects_unexpected_provider_result() -> None:
+    """Reject unexpected provider response type."""
     client = ChatClient(settings=ChatSettings())
 
     with (
@@ -79,26 +83,12 @@ def test_chat_rejects_unexpected_provider_result() -> None:
         client.chat(system_prompt="system", user_prompt="user", model="gpt-4o-mini")
 
 
-@pytest.mark.unit
-@pytest.mark.asyncio
-async def test_achat_rejects_unexpected_provider_result() -> None:
-    client = ChatClient(settings=ChatSettings())
-
-    with (
-        patch(
-            "ekko.infrastructure.clients.chat.litellm.acompletion",
-            new=AsyncMock(return_value=object()),
-        ),
-        pytest.raises(LLMError, match="non-streaming request"),
-    ):
-        await client.achat(
-            system_prompt="system", user_prompt="user", model="gpt-4o-mini"
-        )
-
-
 class TestRouterFallbackBehavior:
+    """Test chat router fallback behavior."""
+
     @pytest.mark.unit
     def test_configured_fallbacks_create_ordered_model_mapping(self) -> None:
+        """Create ordered model mapping with configured fallbacks."""
         settings = ChatSettings(
             default_deployment="gpt-4o-mini",
             fallback_deployments=["gpt-4o"],
@@ -120,7 +110,10 @@ class TestRouterFallbackBehavior:
         )
 
     @pytest.mark.unit
-    def test_default_model_uses_router_and_non_default_uses_direct_client(self) -> None:
+    def test_default_model_uses_router_and_non_default_uses_direct_client(
+        self,
+    ) -> None:
+        """Default model routes through router, non-default through direct client."""
         settings = ChatSettings(default_deployment="gpt-4o-mini")
         router_client = MagicMock()
         router_client.completion.return_value = _response("routed")
@@ -151,56 +144,16 @@ class TestRouterFallbackBehavior:
         router_client.completion.assert_called_once()
         direct_completion.assert_called_once()
 
-    @pytest.mark.unit
-    @pytest.mark.asyncio
-    async def test_async_default_model_uses_router(self) -> None:
-        settings = ChatSettings(default_deployment="gpt-4o-mini")
-        router_client = MagicMock()
-        router_client.acompletion = AsyncMock(return_value=_response("routed"))
-        router = MagicMock(spec=ChatRouter)
-        router.router = router_client
-        router.should_route.return_value = True
-        client = ChatClient(settings=settings, router=router)
-
-        result = await client.achat(
-            system_prompt="system",
-            user_prompt="user",
-            model="gpt-4o-mini",
-        )
-
-        assert result == "routed"
-        router_client.acompletion.assert_awaited_once()
-
-    @pytest.mark.unit
-    @pytest.mark.asyncio
-    async def test_structured_default_model_uses_router(self) -> None:
-        settings = ChatSettings(default_deployment="gpt-4o-mini")
-        router_client = MagicMock()
-        router_client.acompletion = AsyncMock(
-            return_value=_response('{"summary":"routed"}')
-        )
-        router = MagicMock(spec=ChatRouter)
-        router.router = router_client
-        router.should_route.return_value = True
-        client = ChatClient(settings=settings, router=router)
-
-        result = await client.achat_structured(
-            system_prompt="system",
-            user_prompt="user",
-            model="gpt-4o-mini",
-            response_model=_Summary,
-        )
-
-        assert result == _Summary(summary="routed")
-        router_client.acompletion.assert_awaited_once()
-
 
 class TestRetryExceptionHandling:
+    """Test exception handling and retries."""
+
     @pytest.mark.unit
     def test_transient_error_retries_before_translation(
         self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        """Verify transient error retries before translation."""
         monkeypatch.setattr("tenacity.nap.time.sleep", lambda _seconds: None)
         settings = ChatSettings()
         client = ChatClient(settings=settings)
@@ -229,6 +182,7 @@ class TestRetryExceptionHandling:
         self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        """Verify exhausted transient error raises core error after retries."""
         monkeypatch.setattr("tenacity.nap.time.sleep", lambda _seconds: None)
         settings = ChatSettings()
         client = ChatClient(settings=settings)
@@ -256,8 +210,11 @@ class TestRetryExceptionHandling:
 
 
 class TestProviderCredentialResolution:
+    """Tests for provider-specific model and credential resolution."""
+
     @pytest.mark.unit
     def test_anthropic_provider_prefixes_unqualified_model(self) -> None:
+        """Verify anthropic provider prefixes unqualified model."""
         settings = ChatSettings(
             provider=ChatProvider.ANTHROPIC,
             litellm_api_key=SecretStr("anthropic-key"),
@@ -279,6 +236,7 @@ class TestProviderCredentialResolution:
 
     @pytest.mark.unit
     def test_prefixed_provider_uses_generic_credentials(self) -> None:
+        """Verify prefixed provider uses generic credentials."""
         settings = ChatSettings(
             provider=ChatProvider.OPENAI,
             openai_api_key=SecretStr("openai-key"),
@@ -303,6 +261,7 @@ class TestProviderCredentialResolution:
 
     @pytest.mark.unit
     def test_azure_prefix_uses_azure_credentials(self) -> None:
+        """Verify azure prefix uses azure credentials."""
         settings = ChatSettings(
             provider=ChatProvider.OPENAI,
             openai_api_key=SecretStr("openai-key"),
@@ -327,8 +286,11 @@ class TestProviderCredentialResolution:
 
 
 class TestMetricsPortIntegration:
+    """Tests for chat-client usage and cost metrics recording."""
+
     @pytest.mark.unit
     def test_successful_request_records_usage_and_cost_only_when_enabled(self) -> None:
+        """Verify successful request records usage and cost only when enabled."""
         response = _response(
             "response",
             usage=litellm.types.utils.Usage(
@@ -363,6 +325,7 @@ class TestMetricsPortIntegration:
 
     @pytest.mark.unit
     def test_failed_request_records_failure_without_content(self) -> None:
+        """Verify failed request records failure without content."""
         metrics = _MetricsRecorder()
         failure = litellm.APIError(
             message="provider unavailable",

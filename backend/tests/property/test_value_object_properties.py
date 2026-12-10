@@ -6,7 +6,6 @@ from hypothesis import strategies as st
 from ekko.core.value_objects import (
     AnonymizedText,
     AudioChunk,
-    IntentClassification,
     PIIMatch,
     TranscriptSegment,
 )
@@ -68,20 +67,3 @@ class TestAnonymizedTextProperties:
             original_text=text, anonymized_text=text, pii_matches=(match,)
         )
         assert result.has_pii
-
-
-class TestIntentClassificationProperties:
-    """Property-based tests for IntentClassification."""
-
-    @given(
-        intent=st.sampled_from(["question", "request", "greeting", "unknown"]),
-        confidence=st.floats(min_value=0, max_value=1),
-    )
-    @settings(max_examples=50)
-    def test_classification_construction_preserves_fields(
-        self, intent: str, confidence: float
-    ) -> None:
-        """IntentClassification should preserve field values."""
-        ic = IntentClassification(intent=intent, confidence=confidence)
-        assert ic.intent == intent
-        assert 0 <= ic.confidence <= 1

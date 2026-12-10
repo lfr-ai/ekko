@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """OpenAPI specification generator for Ekko.
 
 Writes the FastAPI app's OpenAPI 3.1 document to ``docs/api`` as JSON, YAML,

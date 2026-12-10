@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for Ekko — local-only Windows EXE (onedir)."""
+"""PyInstaller spec for Ekko — single-file Windows EXE (onefile)."""
 
 import os
 from pathlib import Path
@@ -16,6 +16,7 @@ datas = [
     (str(PKG / "ai" / "prompts"), os.path.join("ekko", "ai", "prompts")),
     # Built frontend (produced by `bun run build` before PyInstaller)
     (str(ROOT / "frontend" / "dist"), "frontend"),
+    (str(ROOT / "LICENSE"), "."),
 ]
 datas += collect_data_files("litellm", excludes=["proxy/**", "**/tests/**"])
 binaries = collect_dynamic_libs("azure.cognitiveservices.speech")
@@ -60,27 +61,19 @@ a = Analysis(
 
 pyz = PYZ(a.pure)
 
+# Onefile: frontend, prompts, and native libraries all ship inside ekko.exe and
+# unpack to a per-run temp directory (sys._MEIPASS). UPX stays off: compressed
+# DLLs trigger antivirus false positives and break some native extensions.
 exe = EXE(
     pyz,
     a.scripts,
+    a.binaries,
+    a.datas,
     [],
-    exclude_binaries=True,
     name="ekko",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=True,
 )
-
-coll = COLLECT(
-    exe,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    name="ekko",
-)
-

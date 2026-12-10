@@ -7,6 +7,7 @@ interface PromptCatalogResponse {
   readonly prompts: ReadonlyArray<{
     readonly key: string;
     readonly content: string | null;
+    readonly version: string | null;
   }>;
 }
 
@@ -25,7 +26,9 @@ function isPromptCatalogResponse(value: unknown): value is PromptCatalogResponse
         "key" in prompt &&
         typeof prompt.key === "string" &&
         "content" in prompt &&
-        (prompt.content === null || typeof prompt.content === "string"),
+        (prompt.content === null || typeof prompt.content === "string") &&
+        "version" in prompt &&
+        (prompt.version === null || typeof prompt.version === "string"),
     )
   );
 }
@@ -55,17 +58,13 @@ export const loadPromptCatalog: LoadPromptCatalog = async (includeContent) => {
     throw new Error("Prompt catalog response is invalid.");
   }
 
-  const prompts: Array<{ readonly key: string; readonly content?: string }> = data.prompts.map(
-    (p) => ({
-      key: p.key,
-      ...(p.content !== null ? { content: p.content } : {}),
-    }),
-  );
-
-  const result: PromptCatalog = {
-    prompts,
+  const catalog: PromptCatalog = {
+    prompts: data.prompts.map((prompt) => ({
+      key: prompt.key,
+      ...(prompt.content !== null ? { content: prompt.content } : {}),
+      ...(prompt.version !== null ? { version: prompt.version } : {}),
+    })),
     selector: data.selector,
   };
-
-  return result;
+  return catalog;
 };

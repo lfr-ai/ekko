@@ -19,8 +19,7 @@ export function App(): React.JSX.Element {
           Conversation summaries
         </h1>
         <p className="max-w-2xl text-muted-foreground text-pretty sm:text-lg">
-          Paste a transcript and get a concise summary. Personal data is anonymized before the text
-          reaches the language model.
+          Paste a meeting transcript and get a concise, readable summary in seconds.
         </p>
       </div>
       <Tabs className="gap-6" defaultValue="summarize">

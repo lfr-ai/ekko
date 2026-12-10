@@ -19,7 +19,7 @@ describe("PromptCatalogPage", () => {
     const loadCatalog = vi.fn<LoadPromptCatalog>().mockImplementation(async (includeContent) => ({
       prompts: [
         {
-          ...(includeContent ? { content: "Summarize this content" } : {}),
+          ...(includeContent ? { content: "Summarize this content", version: "7" } : {}),
           key: "summary_chunks",
         },
       ],
@@ -32,10 +32,12 @@ describe("PromptCatalogPage", () => {
     expect(screen.getByText("Source: filesystem")).toBeInTheDocument();
     expect(loadCatalog).toHaveBeenCalledWith(false);
     expect(screen.queryByText("Summarize this content")).not.toBeInTheDocument();
+    expect(screen.queryByText("v7")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("switch", { name: "Show content" }));
 
     expect(await screen.findByText("Summarize this content")).toBeInTheDocument();
+    expect(screen.getByText("v7")).toBeInTheDocument();
     expect(loadCatalog).toHaveBeenLastCalledWith(true);
   });
 

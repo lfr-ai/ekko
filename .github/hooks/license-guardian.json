@@ -4,7 +4,7 @@
     "PostToolUse": [
       {
         "type": "command",
-        "command": "uv run --no-project --quiet --python 3.14 python .agents/guard/license_guardian.py",
+        "command": "uv run --no-project --quiet --python 3.14 python .agents/guard/run_hook.py license_guardian; exit 0",
         "timeout": 45,
         "env": {
           "LICENSE_GUARD_LOG_DIR": "logs/copilot/tool-guardian"

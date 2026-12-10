@@ -91,10 +91,10 @@ def create_azure_speech_stt(
     on_transcript: Callable[[TranscriptSegment], object] | None = None,
     emit_interim: bool = False,
 ) -> STTPort:
-    """Factory to create an STTPort.
+    """Create the speech-to-text adapter.
 
-    Prefers Azure Speech Services for production transcription. Falls back to
-    stub implementation if Azure SDK is unavailable or credentials are missing.
+    Uses Azure Speech when its SDK is installed and credentials are configured;
+    otherwise logs a warning and falls back to a stub implementation.
 
     Args:
         settings (_STTConfig): Application configuration with Azure credentials.
@@ -103,17 +103,7 @@ def create_azure_speech_stt(
         emit_interim (bool): Whether to emit interim recognition results.
 
     Returns:
-        STTPort: STT implementation (Azure or stub).
-
-    **Behavior:**
-    - If Azure SDK available + credentials configured → AzureSpeechSTT
-    - Otherwise → _StubSTT (logs warning)
-
-    **Example:**
-    ::
-
-        stt = create_azure_speech_stt(settings, on_transcript=callback)
-        await stt.start()
+        STTPort: Azure Speech adapter or stub.
     """
     try:
         # Imported lazily so test collection does not require the Azure SDK.

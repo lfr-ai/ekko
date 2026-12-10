@@ -6,9 +6,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
+from ekko.core.enums import StreamCommand
 from ekko.core.ports import AudioStreamerControllerPort
 from ekko.presentation.api.dependencies import get_stream_controller
-from ekko.presentation.api.enums import APIRoute, APITag, StandardErrorDetail
+from ekko.presentation.api.enums import (
+    APIRoute,
+    APITag,
+    StandardErrorDetail,
+    StreamStatus,
+)
 from ekko.presentation.api.responses import error_responses
 from ekko.presentation.api.schemas.responses import StreamResponse
 
@@ -30,12 +36,12 @@ type StreamControllerDependency = Annotated[
 async def start_stream(controller: StreamControllerDependency) -> StreamResponse:
     """Start audio streaming."""
     await controller.device_check()
-    await controller.send_command("start_stream")
-    return StreamResponse(status="started")
+    await controller.send_command(StreamCommand.START_STREAM)
+    return StreamResponse(status=StreamStatus.STARTED)
 
 
 @router.post(APIRoute.PAUSE_STREAM)
 async def pause_stream(controller: StreamControllerDependency) -> StreamResponse:
     """Pause audio streaming."""
-    await controller.send_command("pause_stream")
-    return StreamResponse(status="paused")
+    await controller.send_command(StreamCommand.PAUSE_STREAM)
+    return StreamResponse(status=StreamStatus.PAUSED)

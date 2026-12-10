@@ -5,8 +5,11 @@
 
 minimum_pre_commit_version: '4.4'
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
 default_language_version:
   python: python3.14
+  # Pinned so nodeenv never resolves an unparsable pre-release (e.g. 27.0.0-alpha).
+  node: 26.15.0
 
 repos:
   # ---------------------------------------------------------------
@@ -122,6 +125,19 @@ repos:
   # ---------------------------------------------------------------
   # GitHub Actions Validation
   # ---------------------------------------------------------------
+  # GitHub Actions security audit; zizmor picks the files to scan.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: 06a39750ec31860bb44f2acf67182c40016cd1e7  # frozen: v1.32.0
+    hooks:
+      - id: zizmor
+        pass_filenames: false
+        args: [--no-progress, .]
+        files: |
+          (?x)(^|/)(
+            \.github/(workflows/[^/]+|dependabot|zizmor)\.ya?ml|
+            action\.ya?ml|zizmor\.ya?ml
+          )$
+
   - repo: https://github.com/rhysd/actionlint
     rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12
     hooks:
@@ -173,6 +189,17 @@ repos:
         language: system
         pass_filenames: false
         files: ^frontend/src/.*\.(ts|tsx)$
+        stages: [pre-commit]
+
+      # Runs from src/ so the unpackaged `ekko` root is importable.
+      - id: check-backend-architecture
+        name: check backend architecture boundaries
+        entry: >-
+          uv --directory backend/src run --locked --no-sync lint-imports
+          --config ../.importlinter --no-cache
+        language: system
+        pass_filenames: false
+        files: ^backend/(src/.*\.py|\.importlinter)$
         stages: [pre-commit]
 
       - id: ty-check

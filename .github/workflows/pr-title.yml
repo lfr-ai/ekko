@@ -5,7 +5,7 @@ name: PR title
 
 on:
   # Metadata only: never check out or execute code from the pull request.
-  pull_request_target:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] metadata only; no checkout or PR code.
     types: [opened, edited, synchronize, reopened]
 
 permissions: {}

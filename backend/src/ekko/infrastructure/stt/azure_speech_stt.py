@@ -56,45 +56,10 @@ def _source_name(*, queue_name: str) -> str:
 
 
 class AzureSpeechSTT:
-    """Azure Cognitive Services streaming STT service.
+    """Azure Speech continuous-recognition adapter implementing ``STTPort``.
 
-    Provides real-time continuous speech recognition with low latency using
-    Azure Speech Services. Each audio queue gets its own recognizer instance
-    with dedicated push audio input stream.
-
-    **Architecture:**
-    - Implements the ``STTPort`` protocol from core.ports
-    - Zero outward dependencies (infrastructure layer)
-    - Uses asyncio for concurrency, azure.cognitiveservices.speech for recognition
-
-    **Usage:**
-    ::
-
-        stt = AzureSpeechSTT(settings=config, on_transcript=callback)
-        await stt.start()
-        await stt.ensure_queue("mic")
-        await stt.accept_bytes("mic", audio_chunk)
-        # ... continuous recognition happens in background
-        await stt.stop()
-
-    **Configuration:**
-    Requires EKKO_SPEECH__KEY and EKKO_SPEECH__REGION.
-
-    **Audio Format:**
-    - Sample rate: 16 kHz (Azure recommendation for speech)
-    - Channels: Mono (Azure requires mono)
-    - Sample width: 16-bit PCM
-    - If source audio is different, must be converted before passing to ``accept_bytes``
-
-    **Performance:**
-    - Latency: ~300ms from speech to recognized text
-    - Interim results: Partial transcriptions available (recognizing event)
-    - Continuous recognition: Automatic endpointing and segmentation
-
-    **Error Handling:**
-    - Missing credentials: Raises ConfigurationError on start()
-    - Network failures: Logged, recognition continues when connection restored
-    - SDK errors: Logged via error callbacks
+    Each audio queue gets its own recognizer fed by a push stream of 16 kHz,
+    16-bit mono PCM. Requires ``EKKO_SPEECH__KEY`` and ``EKKO_SPEECH__REGION``.
     """
 
     _SAMPLE_RATE_HZ = 16000

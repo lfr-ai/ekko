@@ -12,4 +12,5 @@ _IMPORTLINTER = Path(__file__).resolve().parents[2] / ".importlinter"
 
 @pytest.mark.unit
 def test_import_linter_contracts_hold() -> None:
+    """Verify import-linter contracts hold."""
     assert lint_imports(config_filename=str(_IMPORTLINTER), no_cache=True) == 0

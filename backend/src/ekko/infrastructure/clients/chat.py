@@ -12,7 +12,6 @@ import litellm
 import litellm.types.llms.openai
 import litellm.types.utils
 import openai
-from pydantic import BaseModel, ValidationError
 
 from ekko.config.enums import ChatProvider
 from ekko.core.exceptions import LLMError
@@ -281,63 +280,6 @@ class ChatClient:
         )
         return _require_model_response(response)
 
-    async def achat(
-        self,
-        *,
-        system_prompt: str,
-        user_prompt: str,
-        model: ModelDeploymentName,
-        max_completion_tokens: MaxTokens = _DEFAULT_MAX_TOKENS,
-        temperature: Temperature = _DEFAULT_TEMPERATURE,
-    ) -> str:
-        """Complete a chat prompt asynchronously."""
-        with self._observe("achat"):
-            response = await self._acomplete(
-                model_name=_build_model_name(model=model, settings=self._settings),
-                messages=_build_messages(
-                    system_prompt=system_prompt, user_prompt=user_prompt
-                ),
-                max_completion_tokens=max_completion_tokens,
-                temperature=temperature,
-                provider_kwargs=_build_provider_kwargs(
-                    model=model, settings=self._settings
-                ),
-            )
-            self._record_usage(operation="achat", response=response)
-            return _extract_content(response)
-
-    async def achat_structured[T: BaseModel](
-        self,
-        *,
-        system_prompt: str,
-        user_prompt: str,
-        model: ModelDeploymentName,
-        response_model: type[T],
-        max_completion_tokens: MaxTokens = _DEFAULT_MAX_TOKENS,
-        temperature: Temperature = _DEFAULT_TEMPERATURE,
-    ) -> T:
-        """Complete a chat prompt into a validated response model."""
-        with self._observe("achat_structured"):
-            response = await self._acomplete(
-                model_name=_build_model_name(model=model, settings=self._settings),
-                messages=_build_messages(
-                    system_prompt=system_prompt, user_prompt=user_prompt
-                ),
-                max_completion_tokens=max_completion_tokens,
-                temperature=temperature,
-                provider_kwargs=_build_provider_kwargs(
-                    model=model, settings=self._settings
-                ),
-                response_format=response_model,
-            )
-            try:
-                result = response_model.model_validate_json(_extract_content(response))
-            except ValidationError as exc:
-                msg = f"LLM response does not match {response_model.__name__}."
-                raise LLMError(msg) from exc
-            self._record_usage(operation="achat_structured", response=response)
-            return result
-
     @contextlib.contextmanager
     def _observe(self, operation: str) -> Iterator[None]:
         """Time one provider call, translate LiteLLM errors, and record the outcome."""
@@ -355,64 +297,6 @@ class ChatClient:
                 duration_seconds=time.perf_counter() - start,
                 succeeded=succeeded,
             )
-
-    async def _acomplete(
-        self,
-        *,
-        model_name: str,
-        messages: list[dict[str, str]],
-        max_completion_tokens: MaxTokens,
-        temperature: Temperature,
-        provider_kwargs: ProviderKwargs,
-        response_format: type[BaseModel] | None = None,
-    ) -> litellm.ModelResponse:
-        if self._router is not None and self._router.should_route(model_name):
-            router_messages: list[litellm.types.llms.openai.AllMessageValues] = [
-                {"role": "system", "content": messages[0]["content"]},
-                {"role": "user", "content": messages[1]["content"]},
-            ]
-            return await self._router.router.acompletion(
-                model=model_name,
-                messages=router_messages,
-                stream=False,
-                timeout=_LLM_TIMEOUT_SECONDS,
-                max_tokens=int(max_completion_tokens),
-                temperature=float(temperature),
-                response_format=response_format,
-            )
-
-        return await self._acomplete_direct(
-            model_name=model_name,
-            messages=messages,
-            max_completion_tokens=max_completion_tokens,
-            temperature=temperature,
-            provider_kwargs=provider_kwargs,
-            response_format=response_format,
-        )
-
-    @api_retry
-    async def _acomplete_direct(
-        self,
-        *,
-        model_name: str,
-        messages: list[dict[str, str]],
-        max_completion_tokens: MaxTokens,
-        temperature: Temperature,
-        provider_kwargs: ProviderKwargs,
-        response_format: type[BaseModel] | None,
-    ) -> litellm.ModelResponse:
-        response = await litellm.acompletion(
-            model=model_name,
-            messages=messages,
-            stream=False,
-            timeout=_LLM_TIMEOUT_SECONDS,
-            num_retries=0,
-            max_tokens=int(max_completion_tokens),
-            temperature=float(temperature),
-            response_format=response_format,
-            **provider_kwargs,
-        )
-        return _require_model_response(response)
 
     def _record_outcome(
         self,

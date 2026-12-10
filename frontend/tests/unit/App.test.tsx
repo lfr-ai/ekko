@@ -16,7 +16,7 @@ describe("App", () => {
       "fetch",
       vi.fn().mockResolvedValue(
         Response.json({
-          prompts: [{ content: null, key: "summary_chunks" }],
+          prompts: [{ content: null, key: "summary_chunks", version: null }],
           selector: "filesystem",
         }),
       ),

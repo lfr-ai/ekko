@@ -16,7 +16,27 @@ from ekko.composition.lifespan import (
 )
 from ekko.config.base import AppConfig
 from ekko.config.settings.audio import AudioSettings
-from ekko.core.enums import AudioQueueName
+from ekko.core.enums import AudioQueueName, Prompt
+from ekko.core.exceptions import PromptError
+from ekko.core.value_objects import ResolvedPrompt
+
+
+@final
+@dataclass(kw_only=True, slots=True)
+class _RecordingPromptClient:
+    """Prompt client stub recording resolved prompts, optionally failing."""
+
+    selector: str = "stub"
+    fail: bool = False
+    resolved: list[Prompt] = field(default_factory=list)
+
+    def resolve(self, prompt: Prompt) -> ResolvedPrompt:
+        """Record and resolve *prompt*, or raise when configured to fail."""
+        if self.fail:
+            msg = f"{prompt.value} unavailable"
+            raise PromptError(msg)
+        self.resolved.append(prompt)
+        return ResolvedPrompt(prompt=prompt, version="1", text=prompt.value)
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -24,6 +44,7 @@ class DisabledAudioContainer:
     """Container stub that exposes only disabled-audio settings."""
 
     settings: AppConfig
+    prompt_client: _RecordingPromptClient
 
     @property
     def audio_controller(self) -> object:
@@ -32,11 +53,13 @@ class DisabledAudioContainer:
         raise AssertionError(msg)
 
 
-def _disabled_audio_app() -> FastAPI:
+def _disabled_audio_app(prompt_client: _RecordingPromptClient | None = None) -> FastAPI:
     """Build an app whose container serves disabled-audio settings."""
     settings = AppConfig(audio=AudioSettings(disabled=True), _env_file=None)
     app = FastAPI()
-    app.state.container = DisabledAudioContainer(settings=settings)
+    app.state.container = DisabledAudioContainer(
+        settings=settings, prompt_client=prompt_client or _RecordingPromptClient()
+    )
     return app
 
 
@@ -51,6 +74,28 @@ async def test_create_lifespan_when_audio_disabled_skips_audio_and_stt_construct
     async with create_lifespan(app):
         assert not hasattr(app.state, "controller")
         assert not hasattr(app.state, "stt")
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_create_lifespan_prefetches_every_prompt() -> None:
+    """Resolve every managed prompt during startup to warm the cache."""
+    prompt_client = _RecordingPromptClient()
+    app = _disabled_audio_app(prompt_client)
+
+    async with create_lifespan(app):
+        assert set(prompt_client.resolved) == set(Prompt)
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_create_lifespan_fails_startup_when_prompt_unavailable() -> None:
+    """Fail startup closed when the prompt source cannot serve a prompt."""
+    app = _disabled_audio_app(_RecordingPromptClient(fail=True))
+
+    with pytest.raises(PromptError):
+        async with create_lifespan(app):
+            pass
 
 
 @final

@@ -1,4 +1,4 @@
-# Serve the app with Redis locally.
+# Serve the app locally as a single stateless container.
 name: ekko
 
 x-ekko-env-files: &ekko_env_files # Later files override earlier ones.
@@ -20,7 +20,6 @@ services:
       EKKO_SERVER__PORT: "8000"
       EKKO_AUDIO__DISABLED: "true"
       EKKO_LOG_TO_FILE: "false"
-      EKKO_REDIS__URL: "redis://redis:6379/0"
     read_only: true # Block writes to the image filesystem.
     tmpfs: # Keep temporary files writable without changing the image.
       - /tmp # Clear temporary files when the container stops.
@@ -30,26 +29,3 @@ services:
       - no-new-privileges # Prevent processes from gaining extra privileges.
     stop_grace_period: 30s
     restart: unless-stopped
-    depends_on:
-      redis:
-        condition: service_healthy
-    networks:
-      - backend
-
-  # Shared store for rate limiting and cross-replica transcript fan-out.
-  # Required for correctness once the app scales beyond one replica.
-  redis:
-    image: redis:8.8-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"] # Keep data in memory only.
-    restart: unless-stopped
-    networks:
-      - backend
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
-
-networks:
-  backend:

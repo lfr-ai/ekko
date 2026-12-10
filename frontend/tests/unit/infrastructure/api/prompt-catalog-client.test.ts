@@ -12,7 +12,7 @@ describe("loadPromptCatalog (REST)", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          prompts: [{ content: "Template", key: "summary_chunks" }],
+          prompts: [{ content: "Template", key: "summary_chunks", version: "3" }],
           selector: "filesystem",
         }),
         { headers: { "Content-Type": "application/json" }, status: 200 },
@@ -27,15 +27,15 @@ describe("loadPromptCatalog (REST)", () => {
     expect(String(url)).toContain("include_content=true");
   });
 
-  it("maps null content to undefined", async () => {
+  it("maps null content and version to undefined", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
             prompts: [
-              { content: "Template", key: "with_content" },
-              { content: null, key: "without_content" },
+              { content: "Template", key: "with_content", version: "local-1a2b3c4d" },
+              { content: null, key: "without_content", version: null },
             ],
             selector: "filesystem",
           }),
@@ -47,7 +47,9 @@ describe("loadPromptCatalog (REST)", () => {
     const catalog = await loadPromptCatalog(false);
 
     expect(catalog.prompts[0]?.content).toBe("Template");
+    expect(catalog.prompts[0]?.version).toBe("local-1a2b3c4d");
     expect(catalog.prompts[1]?.content).toBeUndefined();
+    expect(catalog.prompts[1]?.version).toBeUndefined();
   });
 
   it("surfaces error details from response", async () => {
@@ -80,7 +82,8 @@ describe("loadPromptCatalog (REST)", () => {
 
   it.each([
     { data: { promptCatalog: { prompts: [], selector: "filesystem" } } },
-    { prompts: [{ content: 42, key: "invalid" }], selector: "filesystem" },
+    { prompts: [{ content: 42, key: "invalid", version: null }], selector: "filesystem" },
+    { prompts: [{ content: null, key: "no_version" }], selector: "filesystem" },
     { prompts: [], selector: null },
   ])("rejects malformed catalog responses: %j", async (body) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body))));

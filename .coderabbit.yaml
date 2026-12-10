@@ -28,7 +28,7 @@ reviews:
       instructions: |
         Infrastructure: concrete adapters implementing core/ports protocols. No imports
         from application/ or presentation/. External clients (LiteLLM, speech, Langfuse,
-        Redis) live here; Azure auth prefers Entra ID (DefaultAzureCredential) over keys.
+        telemetry) live here; Azure auth prefers Entra ID (DefaultAzureCredential) over keys.
 
     - path: "backend/src/ekko/ai/**"
       instructions: |

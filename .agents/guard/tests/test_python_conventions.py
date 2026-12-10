@@ -22,6 +22,7 @@ from check_conventions import _internal_constant_annotation_violations
 
 @pytest.mark.unit
 def test_internal_constant_annotation_reports_private_constant() -> None:
+    """Flag an annotated private module constant."""
     tree = ast.parse("_MAX_RETRIES: int = 3")
 
     violations = list(
@@ -37,6 +38,7 @@ def test_internal_constant_annotation_reports_private_constant() -> None:
 def test_internal_constant_annotation_ignores_private_state_and_dunder_exports() -> (
     None
 ):
+    """Ignore private mutable state and dunder exports."""
     tree = ast.parse(
         "_request_id_var: ContextVar[str | None] = ContextVar('request_id')\n__all__: list[str] = []"
     )

@@ -23,6 +23,7 @@ const _CHUNK_SEPARATOR = /\n{2,}/;
 const _SKELETON_LINE_WIDTHS = ["w-full", "w-11/12", "w-4/5", "w-2/3"];
 const _COPIED_RESET_MS = 2000;
 const _NUMBER_FORMAT = new Intl.NumberFormat();
+const _MODIFIER_KEY = /mac|iphone|ipad/i.test(navigator.userAgent) ? "⌘" : "Ctrl";
 
 interface SummarizePageProps {
   readonly summarize: SummarizeChunks;
@@ -99,7 +100,9 @@ export function SummarizePage({ summarize }: SummarizePageProps): React.JSX.Elem
         <Card className="flex-1">
           <CardHeader>
             <CardTitle>
-              <Label htmlFor={transcriptId}>Transcript</Label>
+              <h2>
+                <Label htmlFor={transcriptId}>Transcript</Label>
+              </h2>
             </CardTitle>
             <CardDescription>
               Separate topics with a blank line; each paragraph is summarized as one chunk.
@@ -122,7 +125,7 @@ export function SummarizePage({ summarize }: SummarizePageProps): React.JSX.Elem
             <div className="flex items-center gap-2">
               <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
                 <KbdGroup>
-                  <Kbd>Ctrl</Kbd>
+                  <Kbd>{_MODIFIER_KEY}</Kbd>
                   <Kbd>Enter</Kbd>
                 </KbdGroup>
                 to submit

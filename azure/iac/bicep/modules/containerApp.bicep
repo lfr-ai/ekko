@@ -140,5 +140,6 @@ resource containerApp 'Microsoft.App/containerApps@2025-07-01' = {
   }
 }
 
+output containerAppId string = containerApp.id
 output containerAppName string = containerApp.name
 output containerAppFqdn string = containerApp.properties.configuration.ingress.fqdn

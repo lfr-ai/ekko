@@ -57,7 +57,7 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
         {children}
       </main>
       <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-        Open source · Personal data is anonymized before any text reaches a language model.
+        Ekko is open source under the MIT License.
       </footer>
     </div>
   );

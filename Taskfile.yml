@@ -71,6 +71,7 @@ tasks:
       - task: lint:api
       - task: security
       - task: test:all
+      - task: test:browser
       - task: test:e2e
       - bun run --cwd frontend build
 
@@ -143,10 +144,15 @@ tasks:
     dir: frontend
     cmd: bun run test {{.CLI_ARGS}}
 
-  test:e2e:
-    desc: "Playwright browser journeys against the real backend, e.g. -- --project=chromium"
+  test:browser:
+    desc: "Mocked Playwright browser journeys (Vite only, API mocked), e.g. -- --project=chromium"
     dir: frontend
     cmd: bun run test:e2e {{.CLI_ARGS}}
+
+  test:e2e:
+    desc: "Full-stack Playwright journeys against the real backend"
+    dir: frontend
+    cmd: bun run test:e2e:fullstack {{.CLI_ARGS}}
 
   # Packaging
 

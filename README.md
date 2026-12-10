@@ -63,7 +63,7 @@ flowchart LR
 - Cloud-ready: one stateless container image on Azure Container Apps, provisioned
   with your choice of Bicep or Terraform, and keyless Azure OpenAI through
   managed identity
-- Optional Redis for multi-replica rate limiting and transcript fan-out
+- Single-instance by design: one `ekko.exe` on the desktop, one replica in the cloud
 
 ## Quick start
 
@@ -89,12 +89,13 @@ not application debug/reload flags.
 
 ### Windows executable
 
-After `task install`, run `task build:exe`. Keep the entire
-`backend/dist/ekko/` folder together and launch `ekko.exe` from that folder.
+After `task install`, run `task build:exe`. It produces one self-contained
+file, `backend/dist/ekko.exe`, that bundles the API and the built UI. Launching it
+again while it runs opens the existing instance instead of starting a second server.
 Configure providers with the same `EKKO_*` process environment variables;
 credentials are not bundled. Set `EKKO_AUDIO__DISABLED=true` for transcript-only use.
 
-The build checks executable health, readiness, bundled prompts, and UI.
+The build checks executable health, bundled prompts, the UI, and single-instance reuse.
 Binaries are unsigned; clean-machine validation and a published release are
 still required before recommending them for deployment.
 
@@ -104,27 +105,25 @@ Interactive docs are served at `/docs` (Swagger UI) and `/redoc`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/health`, `/ready` | Liveness and readiness |
+| `GET` | `/health` | Liveness probe |
 | `POST` | `/summarize` | Anonymize transcript chunks, then summarize them |
 | `POST` | `/pii/anonymize` | Redact personal data from text |
 | `POST` | `/stream/start`, `/stream/pause` | Control audio capture |
 | `GET` | `/transcripts/stream` | Live transcripts (SSE) |
 | `GET` | `/prompts?include_content=false` | Active prompt catalog; opt in to template content |
 
-`/health` reports process liveness. `/ready` checks Redis connectivity when
-Redis is configured and returns HTTP 503 when it is unavailable.
-
 ## Containers and Azure
 
 The same image serves the built UI and API. Run `task docker:up` for a local,
-loopback-only Compose stack with Redis; the app container is stateless.
+loopback-only Compose stack; the app container is stateless.
 [Kiri](https://github.com/libracoder/kiri) can provide the container engine;
 Docker Desktop is not required.
 
 Azure Container Apps injects configuration and secret references at runtime;
 no production dotenv file or environment-specific Python class is needed.
 The Bicep and Terraform deployments both provision Azure OpenAI with keyless
-managed-identity auth, Application Insights, Key Vault, and Azure Managed Redis.
+managed-identity auth, Application Insights, and Key Vault, and run exactly one
+replica (scale-to-zero in dev).
 See [container configuration](docker/README.md) and
 [Azure deployment](azure/README.md).
 Container audio capture is disabled; the pasted-transcript flow remains usable.
@@ -142,9 +141,10 @@ Prompt publishing and rollback are described in the
 | `task test` | Fast backend, repository, and frontend tests |
 | `task test:all` | Backend unit, integration, property, API E2E, and frontend unit tests |
 | `task check` | Lint, architecture, types, complexity, unit tests |
-| `task verify` | Full gate including browser journeys and the production build |
+| `task verify` | Full gate including browser and full-stack journeys and the production build |
 | `task lint:api` | Regenerate and lint the OpenAPI contract |
-| `task test:e2e` | Run Playwright journeys against the real backend |
+| `task test:browser` | Run mocked Playwright browser journeys (no backend) |
+| `task test:e2e` | Run full-stack Playwright journeys against the real backend |
 | `task --list` | Every available task |
 
 **Stack:** FastAPI, LiteLLM, Langfuse, Azure Monitor OpenTelemetry, React 19,

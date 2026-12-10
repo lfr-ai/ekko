@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.describe("App shell", () => {
   test("renders core layout and metadata", async ({ page }) => {

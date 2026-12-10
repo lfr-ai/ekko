@@ -1,7 +1,8 @@
 """FastAPI application lifespan management.
 
 Extracted from app_factory to keep composition concerns separated.
-Manages startup/shutdown of audio, STT, and background services.
+Manages startup/shutdown of audio, STT, and background services, and
+pre-fetches managed prompts so a misconfigured prompt source fails startup.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from contextlib import asynccontextmanager
 import logging
 from typing import TYPE_CHECKING
 
-from ekko.core.enums import AudioQueueName
+from ekko.core.enums import AudioQueueName, Prompt
 from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
     FRAMES_PER_BUFFER,
 )
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from ekko.config.base import AppConfig
+    from ekko.core.ports import PromptPort
 
 _logger = logging.getLogger(__name__)
 
@@ -128,6 +130,17 @@ async def _start_audio_runtime(*, app: FastAPI, settings: AppConfig) -> None:
         )
 
 
+def _prefetch_prompts(prompt_client: PromptPort) -> None:
+    """Resolve every prompt once so startup fails closed and the cache is warm."""
+    versions = {
+        prompt.value: prompt_client.resolve(prompt).version for prompt in Prompt
+    }
+    _logger.info(
+        "Prompts loaded",
+        extra={"prompt_selector": prompt_client.selector, "prompt_versions": versions},
+    )
+
+
 # ── Lifespan ─────────────────────────────────────────────────
 
 
@@ -136,6 +149,7 @@ async def create_lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Composition root lifespan. Uses Container for DI."""
     container = app.state.container
     settings = container.settings
+    await asyncio.to_thread(_prefetch_prompts, container.prompt_client)
 
     if settings.audio.disabled:
         yield

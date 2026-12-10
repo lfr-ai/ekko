@@ -77,7 +77,6 @@ configuration facets, and Clean Architecture boundaries.
 - `main.py`/app factory assembles FastAPI, lifespan, middleware, exception handlers,
   routers, metrics, and request-state dependencies.
 - `infrastructure/logging.py` owns idempotent stdlib logging and context filters.
-- `presentation/api/middleware/rate_limiter.py` owns rate-limit policy and limiter.
 - Configuration uses typed `*Settings` facets and consumer-owned `_XConfig`
   protocols; infrastructure never imports the aggregate app config.
 - Postman MCP (minimal tool set) covers a project that owns a maintained
@@ -93,8 +92,19 @@ that skill if the procedure changes.
 ## Hook model
 
 - Shared hook logic is stdlib-only Python run through `uv run --no-project`.
+- Every hook command is one repo-relative shell string that runs the fail-open
+  launcher `.agents/guard/run_hook.py <hook>`: no `args` array and no
+  `${CLAUDE_PROJECT_DIR}`. The Copilot CLI/Agent Host also loads
+  `.claude/settings.json` hooks, does not set that variable, and denies every
+  tool call when a `preToolUse` command errors, so a Claude-only command or a
+  crashing guard script would block all tools. The launcher turns crashes into
+  exit `0`, and every command ends in `; exit 0` (valid in PowerShell and bash)
+  so a missing `uv` or Python also exits `0`. Decisions travel only as stdout
+  JSON: a `preToolUse` deny via `permissionDecision`, `license_guardian`
+  feedback via `additionalContext`.
 - `.github/hooks/*.json` and `.claude/settings.json` mirror event-to-script
-  wiring; the guard compares them and checks every target exists.
+  wiring; the guard compares them, checks every target exists, and enforces
+  the portable launcher command.
 - VS Code loads only `.github/hooks`. Its default Claude-settings hook discovery
   is disabled because VS Code currently ignores Claude matchers and would run
   mirrored policies twice.

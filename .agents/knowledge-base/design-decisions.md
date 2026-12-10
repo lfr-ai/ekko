@@ -2,9 +2,9 @@
 
 ## Stateless backend
 
-There is no database. Shared runtime state (rate limits, transcript fan-out)
-lives in Redis when `EKKO_REDIS__URL` is set. Adding persistence requires a
-separate deliberate datastore decision.
+There is no database and no shared broker. Ekko runs as a single instance (one
+onefile `ekko.exe`, one Container Apps replica), so transcript fan-out stays
+in-process. Adding persistence or scale-out requires a separate deliberate decision.
 
 ## One HTTP contract
 

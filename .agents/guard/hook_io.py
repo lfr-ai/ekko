@@ -35,7 +35,7 @@ def read_stdin_json() -> object | None:
     """
     try:
         return json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except UnicodeDecodeError, json.JSONDecodeError:
         return None
 
 
@@ -55,6 +55,9 @@ def cwd_from(payload: object) -> Path:
 def tool_input_from(payload: object) -> object:
     """Extract the tool input across Claude and Copilot payload shapes.
 
+    Copilot sends ``toolArgs`` as a JSON-encoded string; it is decoded so
+    policy checks see the same object shape as Claude's ``tool_input``.
+
     Args:
         payload (object): Decoded hook payload.
 
@@ -63,7 +66,14 @@ def tool_input_from(payload: object) -> object:
     """
     if not is_object(payload):
         return None
-    return payload.get("tool_input", payload.get("toolArgs"))
+    tool_input = payload.get("tool_input", payload.get("toolArgs"))
+    if not isinstance(tool_input, str):
+        return tool_input
+    try:
+        decoded: object = json.loads(tool_input)
+    except ValueError:
+        return tool_input
+    return decoded if is_object(decoded) else tool_input
 
 
 def command_from(tool_input: object) -> str:

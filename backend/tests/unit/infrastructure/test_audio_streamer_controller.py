@@ -1,3 +1,5 @@
+"""Tests for audio streamer controller."""
+
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -12,6 +14,7 @@ from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
 
 
 def test_send_command_tcp() -> None:
+    """Send command over TCP."""
     settings = AppConfig(
         _env_file=None,
     ).model_copy(

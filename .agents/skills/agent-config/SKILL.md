@@ -210,7 +210,14 @@ can silently grow past what a session should load.
 - Runtime hooks are mirrored across runtimes: `.github/hooks/*.json` and the
   `hooks` block in `.claude/settings.json` wire the same uv-run Python guard scripts
   in `.agents/guard/*.py` (`tool_guardian`, `license_guardian`,
-  `session_context`). Change both together. VS Code must load only
+  `session_context`) through the fail-open launcher
+  `.agents/guard/run_hook.py <hook>`. Each command is a single repo-relative
+  shell string with no `args` array or `${CLAUDE_PROJECT_DIR}`, ending in
+  `; exit 0` so a missing `uv`/Python cannot fail closed, because the
+  Copilot CLI/Agent Host also runs `.claude/settings.json` hooks and denies every
+  tool when a `preToolUse` command exits non-zero (guard-enforced). Decisions go
+  via stdout JSON only. Change both
+  together. VS Code must load only
   `.github/hooks`; `.vscode/settings.json` disables its default discovery of
   `.claude/settings.json` so mirrored hooks do not execute twice. Every shared
   hook self-filters because VS Code currently ignores Claude matcher values.

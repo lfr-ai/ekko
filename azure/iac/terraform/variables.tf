@@ -117,6 +117,13 @@ variable "entra_audience" {
   }
 }
 
+variable "alert_email" {
+  description = "Email for HTTP 5xx alert notifications; leave empty to disable alerting."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
 variable "langfuse_public_key" {
   description = "Langfuse public key for prompt management; leave empty to disable."
   type        = string

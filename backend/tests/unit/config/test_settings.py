@@ -13,11 +13,12 @@ from ekko.config.enums import Environment, LogLevel, PromptSource
 from ekko.config.settings.server import ServerSettings
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 
 @pytest.fixture(autouse=True)
-def _clean_env(monkeypatch):
+def _clean_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Clear cache and clean environment for deterministic test execution."""
     get_config.cache_clear()
     # Remove all EKKO_ vars to test defaults
@@ -68,21 +69,21 @@ class TestServerSettings:
         assert cfg.server.open_browser is True
 
     @pytest.mark.unit
-    def test_server_host_env_var(self, monkeypatch) -> None:
+    def test_server_host_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_SERVER__HOST sets server host."""
         monkeypatch.setenv("EKKO_SERVER__HOST", "0.0.0.0")  # noqa: S104
         cfg = AppConfig(_env_file=None)
         assert cfg.server.host == "0.0.0.0"  # noqa: S104
 
     @pytest.mark.unit
-    def test_server_port_env_var(self, monkeypatch) -> None:
+    def test_server_port_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_SERVER__PORT sets server port."""
         monkeypatch.setenv("EKKO_SERVER__PORT", "9000")
         cfg = AppConfig(_env_file=None)
         assert cfg.server.port == 9000
 
     @pytest.mark.unit
-    def test_server_open_browser_env_var(self, monkeypatch) -> None:
+    def test_server_open_browser_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_SERVER__OPEN_BROWSER controls browser launch."""
         monkeypatch.setenv("EKKO_SERVER__OPEN_BROWSER", "false")
         cfg = AppConfig(_env_file=None)
@@ -101,14 +102,16 @@ class TestAudioSettings:
         assert cfg.audio.channels == 2
 
     @pytest.mark.unit
-    def test_audio_disabled_env_var(self, monkeypatch) -> None:
+    def test_audio_disabled_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_AUDIO__DISABLED disables audio."""
         monkeypatch.setenv("EKKO_AUDIO__DISABLED", "true")
         cfg = AppConfig(_env_file=None)
         assert cfg.audio.disabled is True
 
     @pytest.mark.unit
-    def test_audio_streamer_tcp_port_env_var(self, monkeypatch) -> None:
+    def test_audio_streamer_tcp_port_env_var(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """EKKO_AUDIO__STREAMER_TCP_PORT sets TCP port."""
         monkeypatch.setenv("EKKO_AUDIO__STREAMER_TCP_PORT", "7000")
         cfg = AppConfig(_env_file=None)
@@ -127,14 +130,14 @@ class TestSpeechSettings:
         assert cfg.speech.language == "da-DK"
 
     @pytest.mark.unit
-    def test_speech_key_env_var(self, monkeypatch) -> None:
+    def test_speech_key_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_SPEECH__KEY sets Azure Speech key."""
         monkeypatch.setenv("EKKO_SPEECH__KEY", "test-key")
         cfg = AppConfig(_env_file=None)
         assert cfg.speech.key.get_secret_value() == "test-key"
 
     @pytest.mark.unit
-    def test_speech_region_env_var(self, monkeypatch) -> None:
+    def test_speech_region_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_SPEECH__REGION sets Azure Speech region."""
         monkeypatch.setenv("EKKO_SPEECH__REGION", "westeurope")
         cfg = AppConfig(_env_file=None)
@@ -154,21 +157,23 @@ class TestChatSettings:
         assert cfg.chat.openai_api_key is None
 
     @pytest.mark.unit
-    def test_chat_provider_env_var(self, monkeypatch) -> None:
+    def test_chat_provider_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_CHAT__PROVIDER sets the chat provider."""
         monkeypatch.setenv("EKKO_CHAT__PROVIDER", "azure_openai")
         cfg = AppConfig(_env_file=None)
         assert cfg.chat.provider.value == "azure_openai"
 
     @pytest.mark.unit
-    def test_chat_default_deployment_env_var(self, monkeypatch) -> None:
+    def test_chat_default_deployment_env_var(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """EKKO_CHAT__DEFAULT_DEPLOYMENT sets default model."""
         monkeypatch.setenv("EKKO_CHAT__DEFAULT_DEPLOYMENT", "gpt-4o")
         cfg = AppConfig(_env_file=None)
         assert cfg.chat.default_deployment == "gpt-4o"
 
     @pytest.mark.unit
-    def test_chat_openai_api_key_env_var(self, monkeypatch) -> None:
+    def test_chat_openai_api_key_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_CHAT__OPENAI_API_KEY sets OpenAI key."""
         monkeypatch.setenv("EKKO_CHAT__OPENAI_API_KEY", "sk-test-key")
         cfg = AppConfig(_env_file=None)
@@ -179,7 +184,9 @@ class TestPromptSettings:
     """Test prompt and Langfuse facet settings."""
 
     @pytest.mark.unit
-    def test_langfuse_source_without_credentials_fails_fast(self, monkeypatch) -> None:
+    def test_langfuse_source_without_credentials_fails_fast(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Selecting Langfuse without an API key pair is rejected at startup."""
         monkeypatch.setenv("EKKO_PROMPTS__SOURCE", "langfuse")
         with pytest.raises(ValidationError, match="EKKO_LANGFUSE__PUBLIC_KEY"):
@@ -187,7 +194,7 @@ class TestPromptSettings:
 
     @pytest.mark.unit
     def test_langfuse_source_with_credentials_and_pinned_version(
-        self, monkeypatch
+        self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Langfuse credentials and a numeric version pin load from the environment."""
         monkeypatch.setenv("EKKO_PROMPTS__SOURCE", "langfuse")
@@ -201,7 +208,9 @@ class TestPromptSettings:
         assert cfg.langfuse.secret_key.get_secret_value() == "sk-lf-test"
 
     @pytest.mark.unit
-    def test_non_numeric_prompt_version_is_rejected(self, monkeypatch) -> None:
+    def test_non_numeric_prompt_version_is_rejected(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Langfuse versions are positive integers."""
         monkeypatch.setenv("EKKO_PROMPTS__VERSION", "v1.0")
         with pytest.raises(ValidationError):
@@ -247,6 +256,7 @@ class TestExtraFieldsRejected:
     def test_internal_policy_overrides_are_rejected(
         self, values: dict[str, object]
     ) -> None:
+        """Verify internal policy overrides are rejected."""
         with pytest.raises(ValidationError, match="extra_forbidden"):
             AppConfig.model_validate(values)
 
@@ -263,6 +273,7 @@ class TestExtraFieldsRejected:
     def test_removed_dotenv_settings_fail_startup(
         self, tmp_path: Path, entry: str
     ) -> None:
+        """Verify removed dotenv settings fail startup."""
         env_file = tmp_path / ".env"
         env_file.write_text(entry, encoding="utf-8")
 
@@ -295,7 +306,7 @@ class TestGetConfigCaching:
         assert cfg1 is cfg2
 
     @pytest.mark.unit
-    def test_cache_clear_reloads_config(self, monkeypatch) -> None:
+    def test_cache_clear_reloads_config(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """get_config.cache_clear() forces reload on next call."""
         get_config.cache_clear()
         cfg1 = get_config()
@@ -310,14 +321,14 @@ class TestPortValidation:
     """Test port number bounds validation."""
 
     @pytest.mark.unit
-    def test_port_min_bound(self, monkeypatch) -> None:
+    def test_port_min_bound(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Port must be >= 1."""
         monkeypatch.setenv("EKKO_SERVER__PORT", "0")
         with pytest.raises(ValidationError):
             AppConfig(_env_file=None)
 
     @pytest.mark.unit
-    def test_port_max_bound(self, monkeypatch) -> None:
+    def test_port_max_bound(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Port must be <= 65535."""
         monkeypatch.setenv("EKKO_SERVER__PORT", "65536")
         with pytest.raises(ValidationError):
@@ -328,14 +339,14 @@ class TestLogLevel:
     """Test LogLevel StrEnum parsing."""
 
     @pytest.mark.unit
-    def test_log_level_env_var(self, monkeypatch) -> None:
+    def test_log_level_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_LOG_LEVEL sets root logger level."""
         monkeypatch.setenv("EKKO_LOG_LEVEL", "DEBUG")
         cfg = AppConfig(_env_file=None)
         assert cfg.log_level == LogLevel.DEBUG
 
     @pytest.mark.unit
-    def test_log_level_case_sensitive(self, monkeypatch) -> None:
+    def test_log_level_case_sensitive(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Log levels are case-sensitive."""
         monkeypatch.setenv("EKKO_LOG_LEVEL", "debug")
         with pytest.raises(ValidationError):
@@ -346,7 +357,7 @@ class TestEnvironment:
     """Test Environment StrEnum parsing."""
 
     @pytest.mark.unit
-    def test_environment_env_var(self, monkeypatch) -> None:
+    def test_environment_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_ENVIRONMENT sets deployment context."""
         monkeypatch.setenv("EKKO_ENVIRONMENT", "prod")
         cfg = AppConfig(_env_file=None)

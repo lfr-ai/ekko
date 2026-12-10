@@ -48,10 +48,12 @@ See [docs/architecture.md](docs/architecture.md) for the full layer breakdown.
 ### Testing
 
 - `backend/tests/`: unit, integration, property, performance, and API E2E
-- `frontend/tests/`: Vitest component/client tests and Playwright browser journeys
+- `frontend/tests/`: Vitest component/client tests (`unit/`) and mocked Playwright browser journeys (`browser/`)
+- `frontend/e2e/`: Playwright full-stack journeys against the real backend
 - `.agents/guard/tests/`: agent-configuration validators
 - `task test:backend -- tests/unit` or `task test:frontend` for focused feedback
-- `task test:backend -- tests/e2e` for composed API flows; `task test:e2e` for browser journeys against the real API
+- `task test:backend -- tests/e2e` for composed API flows
+- `task test:browser` for mocked browser journeys; `task test:e2e` for full-stack journeys against the real API
 - `task install` installs the Playwright browsers
 - Provider calls are mocked at the external boundary; tests need no paid credentials
 

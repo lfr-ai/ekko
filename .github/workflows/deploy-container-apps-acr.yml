@@ -145,6 +145,7 @@ jobs:
       APIM_PUBLISHER_EMAIL: ${{ vars.APIM_PUBLISHER_EMAIL }}
       ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
       ENTRA_AUDIENCE: ${{ vars.ENTRA_AUDIENCE }}
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -220,6 +221,7 @@ jobs:
           TF_VAR_publisher_email: ${{ env.APIM_PUBLISHER_EMAIL }}
           TF_VAR_entra_tenant_id: ${{ env.ENTRA_TENANT_ID }}
           TF_VAR_entra_audience: ${{ env.ENTRA_AUDIENCE }}
+          TF_VAR_alert_email: ${{ env.ALERT_EMAIL }}
         run: |
           terraform init -input=false -lockfile=readonly -backend-config="environments/$DEPLOY_ENV/backend.hcl"
           terraform plan -input=false -var-file="environments/$DEPLOY_ENV/terraform.tfvars" -out=tfplan

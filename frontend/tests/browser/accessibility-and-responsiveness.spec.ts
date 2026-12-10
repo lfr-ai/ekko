@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const _MOBILE_VIEWPORT = { width: 375, height: 812 };
 const _DESKTOP_VIEWPORT = { width: 1920, height: 1080 };

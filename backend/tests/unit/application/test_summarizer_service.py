@@ -1,20 +1,18 @@
 """Unit tests for the summarizer application service."""
 
-from typing import TYPE_CHECKING
-
 import pytest
 
 from ekko.application.services.summarizer_service import SummarizerService
+from ekko.core.enums import Prompt
 from ekko.core.exceptions import PIIPolicyViolationError, PromptError
 from ekko.core.policies.pii_policy import PIIPolicyError, PIIPolicyOutcome
 from ekko.core.value_objects import ResolvedPrompt
 
-if TYPE_CHECKING:
-    from ekko.core.enums import Prompt
-
 
 class DummyGateway:
     """LLM gateway test double returning a prompt-derived summary."""
+
+    system_prompt = ""
 
     def chat(
         self,
@@ -26,7 +24,8 @@ class DummyGateway:
         max_completion_tokens: int,
     ) -> str:
         """Summarize the beginning of the submitted user prompt."""
-        _ = (system_prompt, model, temperature, max_completion_tokens)
+        _ = (model, temperature, max_completion_tokens)
+        self.system_prompt = system_prompt
         return "summary:" + user_prompt[:20]
 
 
@@ -36,11 +35,13 @@ class DummyPromptPort:
     selector = "dummy"
 
     def __init__(self, text: str = "Summarize:\n{{content}}"):
+        """Initialize the test double."""
         self._text = text
 
     def resolve(self, prompt: Prompt) -> ResolvedPrompt:
-        """Resolve the configured prompt text."""
-        return ResolvedPrompt(prompt=prompt, version="1", text=self._text)
+        """Resolve the configured prompt text, or the name for system prompts."""
+        text = self._text if prompt is Prompt.SUMMARY_CHUNKS else prompt.value
+        return ResolvedPrompt(prompt=prompt, version="1", text=text)
 
 
 class FailingPromptPort:
@@ -50,7 +51,8 @@ class FailingPromptPort:
 
     def resolve(self, prompt: Prompt) -> ResolvedPrompt:
         """Raise a prompt client lookup error."""
-        raise PromptError(f"{prompt.value} not found")
+        msg = f"{prompt.value} not found"
+        raise PromptError(msg)
 
 
 class PassthroughPIIService:
@@ -101,20 +103,33 @@ def test_summarizer_returns_summary_with_default_doubles() -> None:
 
 
 @pytest.mark.unit
-def test_summarizer_file_not_found_uses_fallback() -> None:
-    """Missing prompt lookup falls back to the default template."""
+def test_summarizer_sends_resolved_system_prompt() -> None:
+    """The managed summarizer system prompt reaches the gateway."""
     gateway = DummyGateway()
     svc = SummarizerService(
         gateway=gateway,
+        prompt_client=DummyPromptPort(),
+        pii_service=PassthroughPIIService(),
+        model="test-model",
+    )
+
+    svc.summarize(["Test chunk"])
+
+    assert gateway.system_prompt == Prompt.SUMMARIZER_SYSTEM.value
+
+
+@pytest.mark.unit
+def test_summarizer_fails_closed_when_prompt_missing() -> None:
+    """Missing prompts raise instead of falling back to unversioned text."""
+    svc = SummarizerService(
+        gateway=DummyGateway(),
         prompt_client=FailingPromptPort(),
         pii_service=PassthroughPIIService(),
         model="test-model",
     )
-    chunks = ["Test chunk"]
 
-    result = svc.summarize(chunks)
-
-    assert result.startswith("summary:")
+    with pytest.raises(PromptError):
+        svc.summarize(["Test chunk"])
 
 
 @pytest.mark.unit

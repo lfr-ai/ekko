@@ -38,10 +38,22 @@ def test_get_catalog_returns_every_active_prompt() -> None:
 
 
 @pytest.mark.unit
-def test_get_content_loads_only_requested_prompt() -> None:
-    """Load template content through the selected catalog entry."""
+def test_get_catalog_omits_content_and_version_by_default() -> None:
+    """Skip prompt resolution unless content is requested."""
     service = PromptCatalogService(prompt_client=_PromptClient())
 
-    content = service.get_content(Prompt.SUMMARY_CHUNKS)
+    catalog = service.get_catalog()
 
-    assert content == "content:summary_chunks"
+    assert all(p.content is None and p.version is None for p in catalog.prompts)
+
+
+@pytest.mark.unit
+def test_get_catalog_includes_resolved_version_and_content() -> None:
+    """Expose each prompt's resolved version alongside its template text."""
+    service = PromptCatalogService(prompt_client=_PromptClient())
+
+    catalog = service.get_catalog(include_content=True)
+
+    entry = next(p for p in catalog.prompts if p.key == Prompt.SUMMARY_CHUNKS.value)
+    assert entry.version == "1"
+    assert entry.content == "content:summary_chunks"

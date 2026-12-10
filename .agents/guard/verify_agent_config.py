@@ -164,7 +164,12 @@ _PROFILE_CAPABILITIES = (
     "assets",
 )
 _TOOL_GUARD_FILE = ".agents/guard/tool_guardian.py"
-_HOOK_SCRIPT_PATTERN = re.compile(r"([a-z0-9_]+)\.(?:py|ps1)", re.IGNORECASE)
+_HOOK_LAUNCHER = ".agents/guard/run_hook.py"
+_HOOK_FAIL_OPEN_SUFFIX = "; exit 0"
+_HOOK_OVERRIDE_KEYS = frozenset(
+    {"args", "bash", "exec", "linux", "osx", "powershell", "windows"}
+)
+_HOOK_SCRIPT_PATTERN = re.compile(r"run_hook\.py\s+([a-z0-9_]+)", re.IGNORECASE)
 _MCP_FILES = {
     ".mcp.json": "mcpServers",
     ".vscode/mcp.json": "servers",
@@ -403,8 +408,23 @@ def _split_globs(value: str) -> set[str]:
     Returns:
         set[str]: Normalized glob patterns.
     """
-    value = _unquote(value)
     patterns: set[str] = set()
+    for part in _top_level_parts(_unquote(value)):
+        if pattern := _unquote(part.strip()):
+            patterns.update(_expand_braces(pattern))
+    return patterns
+
+
+def _top_level_parts(value: str) -> list[str]:
+    """Split a string on commas that sit outside brace expressions.
+
+    Args:
+        value (str): Comma-delimited text that may contain ``{a,b}`` groups.
+
+    Returns:
+        list[str]: Raw, unstripped parts.
+    """
+    parts: list[str] = []
     current: list[str] = []
     brace_depth = 0
     for character in value:
@@ -413,14 +433,12 @@ def _split_globs(value: str) -> set[str]:
         elif character == "}":
             brace_depth = max(0, brace_depth - 1)
         if character == "," and brace_depth == 0:
-            if pattern := _unquote("".join(current).strip()):
-                patterns.update(_expand_braces(pattern))
+            parts.append("".join(current))
             current = []
             continue
         current.append(character)
-    if pattern := _unquote("".join(current).strip()):
-        patterns.update(_expand_braces(pattern))
-    return patterns
+    parts.append("".join(current))
+    return parts
 
 
 def _expand_braces(pattern: str) -> set[str]:
@@ -764,13 +782,7 @@ def _check_template_syntax() -> list[str]:
         skill_id = skill.parent.relative_to(canonical).as_posix()
         for path in _skill_resource_paths(skill.parent, "assets"):
             try:
-                content = path.read_text(encoding="utf-8")
-                if path.name.endswith((".py.template", ".spec.template")):
-                    ast.parse(content)
-                elif path.name.endswith(".json.template"):
-                    json.loads(content)
-                elif path.name.endswith(".toml.template"):
-                    tomllib.loads(content)
+                _parse_template(path)
             except (
                 SyntaxError,
                 json.JSONDecodeError,
@@ -780,6 +792,26 @@ def _check_template_syntax() -> list[str]:
                     f"{skill_id}: {path.name} has invalid template syntax ({error})"
                 )
     return violations
+
+
+def _parse_template(path: Path) -> None:
+    """Parse one template asset with the parser matching its suffix.
+
+    Args:
+        path (Path): Template asset; unknown suffixes are ignored.
+
+    Raises:
+        SyntaxError: Python template is invalid.
+        json.JSONDecodeError: JSON template is invalid.
+        tomllib.TOMLDecodeError: TOML template is invalid.
+    """
+    content = path.read_text(encoding="utf-8")
+    if path.name.endswith((".py.template", ".spec.template")):
+        ast.parse(content)
+    elif path.name.endswith(".json.template"):
+        json.loads(content)
+    elif path.name.endswith(".toml.template"):
+        tomllib.loads(content)
 
 
 def _check_skill_resource_references() -> list[str]:
@@ -1347,18 +1379,30 @@ def _worker_invocation_violations(path: Path, *, agent_id: str) -> list[str]:
         violations.append(f"{relative}: worker must prefer a small model")
     if _agent_has_tool(path, "agent"):
         violations.append(f"{relative}: worker must not include the agent tool")
+    violations.extend(_worker_tool_violations(path, agent_id=agent_id))
+    return violations
+
+
+def _worker_tool_violations(path: Path, *, agent_id: str) -> list[str]:
+    """Validate that a worker's edit/execute tools match its tier.
+
+    Args:
+        path (Path): Worker agent definition.
+        agent_id (str): Canonical worker identifier.
+
+    Returns:
+        list[str]: Human-readable violation messages; empty when valid.
+    """
+    relative = path.relative_to(_REPO_ROOT).as_posix()
     can_edit = _agent_has_any_tool(path, {"edit", "write"})
     can_execute = _agent_has_any_tool(path, {"execute", "bash", "powershell"})
     if agent_id in _EDITING_WORKER_AGENT_IDS:
-        if not can_edit or not can_execute:
-            violations.append(
-                f"{relative}: bounded implementer must include edit and execute tools"
-            )
-    elif can_edit or can_execute:
-        violations.append(
-            f"{relative}: read-only worker must not include edit/execute tools"
-        )
-    return violations
+        if can_edit and can_execute:
+            return []
+        return [f"{relative}: bounded implementer must include edit and execute tools"]
+    if can_edit or can_execute:
+        return [f"{relative}: read-only worker must not include edit/execute tools"]
+    return []
 
 
 def _primary_invocation_violations(
@@ -1415,6 +1459,36 @@ def _primary_invocation_violations(
     return violations
 
 
+def _agent_placement_violations(
+    directory: Path,
+    paths: dict[str, Path],
+) -> list[str]:
+    """Validate that workers live in the worker subfolder and primaries stay flat.
+
+    Args:
+        directory (Path): Agent definition root for one runtime.
+        paths (dict[str, Path]): Agent definitions by canonical identifier.
+
+    Returns:
+        list[str]: Human-readable violation messages; empty when aligned.
+    """
+    worker_subfolder = directory / _WORKER_SUBFOLDER
+    violations: list[str] = []
+    for agent_id, path in paths.items():
+        relative = path.relative_to(_REPO_ROOT).as_posix()
+        is_worker = agent_id in _WORKER_AGENT_IDS
+        if is_worker and path.parent != worker_subfolder:
+            violations.append(
+                f"{relative}: worker must live in the {_WORKER_SUBFOLDER}/ subfolder"
+            )
+        elif not is_worker and path.parent != directory:
+            violations.append(
+                f"{relative}: primary agent must stay flat (only workers live in "
+                f"the {_WORKER_SUBFOLDER}/ subfolder)"
+            )
+    return violations
+
+
 def _check_agent_invocation_policy() -> list[str]:
     """Enforce the top-level coordinator and hidden-worker tier contract.
 
@@ -1430,20 +1504,7 @@ def _check_agent_invocation_policy() -> list[str]:
             for agent_id, path in paths.items()
             if agent_id in _WORKER_AGENT_IDS
         }
-        worker_subfolder = directory / _WORKER_SUBFOLDER
-        for agent_id, path in paths.items():
-            if agent_id in _WORKER_AGENT_IDS:
-                if path.parent != worker_subfolder:
-                    violations.append(
-                        f"{path.relative_to(_REPO_ROOT).as_posix()}: worker must "
-                        f"live in the {_WORKER_SUBFOLDER}/ subfolder"
-                    )
-            elif path.parent != directory:
-                violations.append(
-                    f"{path.relative_to(_REPO_ROOT).as_posix()}: primary agent must "
-                    f"stay flat (only workers live in the {_WORKER_SUBFOLDER}/ "
-                    "subfolder)"
-                )
+        violations.extend(_agent_placement_violations(directory, paths))
         worker_ids = set(workers)
         for agent_id, path in workers.items():
             violations.extend(_worker_invocation_violations(path, agent_id=agent_id))
@@ -1853,6 +1914,18 @@ def _script_ids(value: object) -> set[str]:
     return set()
 
 
+_GITHUB_HOOK_COMMAND_KEYS = (
+    "args",
+    "bash",
+    "command",
+    "exec",
+    "linux",
+    "osx",
+    "powershell",
+    "windows",
+)
+
+
 def _github_manifest_targets(path: Path) -> dict[str, set[str]]:
     """Collect event targets from one hook manifest.
 
@@ -1873,20 +1946,25 @@ def _github_manifest_targets(path: Path) -> dict[str, set[str]]:
             continue
         event_targets = targets.setdefault(event, set())
         for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            for key in (
-                "args",
-                "bash",
-                "command",
-                "exec",
-                "linux",
-                "osx",
-                "powershell",
-                "windows",
-            ):
-                event_targets.update(_script_ids(entry.get(key)))
+            event_targets.update(_entry_script_ids(entry))
     return targets
+
+
+def _entry_script_ids(entry: object) -> set[str]:
+    """Collect logical script identifiers from one GitHub hook entry.
+
+    Args:
+        entry (object): Parsed hook entry; non-objects yield nothing.
+
+    Returns:
+        set[str]: Script identifiers referenced by any command field.
+    """
+    if not isinstance(entry, dict):
+        return set()
+    script_ids: set[str] = set()
+    for key in _GITHUB_HOOK_COMMAND_KEYS:
+        script_ids.update(_script_ids(entry.get(key)))
+    return script_ids
 
 
 def _github_hook_targets() -> dict[str, set[str]]:
@@ -1923,7 +2001,6 @@ def _claude_group_details(group: object) -> tuple[set[str], set[str]]:
         if object_handler is None:
             continue
         targets.update(_script_ids(object_handler.get("command")))
-        targets.update(_script_ids(object_handler.get("args")))
     matcher = object_group.get("matcher")
     if "tool_guardian" not in targets or not isinstance(matcher, str):
         return targets, set()
@@ -1957,6 +2034,87 @@ def _claude_hook_targets() -> tuple[dict[str, set[str]], set[str]]:
     return targets, guardian_matchers
 
 
+def _hook_handlers(groups: object) -> list[dict[str, object]]:
+    """Flatten GitHub handler lists and Claude matcher groups into handlers.
+
+    Args:
+        groups (object): Value of one event key in a ``hooks`` block.
+
+    Returns:
+        list[dict[str, object]]: Command handler objects.
+    """
+    if not isinstance(groups, list):
+        return []
+    handlers: list[dict[str, object]] = []
+    for group in groups:
+        object_group = _as_object_dict(group)
+        if object_group is None:
+            continue
+        nested = object_group.get("hooks")
+        if isinstance(nested, list):
+            handlers.extend(
+                h for item in nested if (h := _as_object_dict(item)) is not None
+            )
+        else:
+            handlers.append(object_group)
+    return handlers
+
+
+def _check_hook_portability() -> list[str]:
+    """Detect hook commands that error when another runtime loads them.
+
+    Copilot also loads ``.claude/settings.json`` hooks, does not set
+    ``CLAUDE_PROJECT_DIR``, and denies every tool call when a ``preToolUse``
+    command exits non-zero (including a missing ``uv`` or Python). Every
+    handler must therefore be one shell string (no per-shell or ``args``
+    overrides) that runs the fail-open launcher with a repo-relative path and
+    ends in ``; exit 0`` so the shell itself always exits zero; decisions
+    travel as stdout JSON.
+
+    Returns:
+        list[str]: Human-readable violation messages; empty when portable.
+    """
+    sources = [_REPO_ROOT / _CLAUDE_SETTINGS_FILE]
+    sources.extend(sorted((_REPO_ROOT / _GITHUB_HOOKS_DIR).glob("*.json")))
+    violations: list[str] = []
+    for path in sources:
+        root = _load_json_object(path)
+        hooks = _as_object_dict(root.get("hooks")) if root is not None else None
+        relative = path.relative_to(_REPO_ROOT).as_posix()
+        for event, groups in (hooks or {}).items():
+            for handler in _hook_handlers(groups):
+                command = handler.get("command")
+                portable = (
+                    _HOOK_OVERRIDE_KEYS.isdisjoint(handler)
+                    and isinstance(command, str)
+                    and _HOOK_LAUNCHER in command
+                    and command.endswith(_HOOK_FAIL_OPEN_SUFFIX)
+                    and "$" not in command
+                )
+                if not portable:
+                    violations.append(
+                        f"{relative}: {event} hook must be a single command string running "
+                        f"{_HOOK_LAUNCHER} and ending in '{_HOOK_FAIL_OPEN_SUFFIX}', "
+                        "without per-shell/'args' overrides or environment variables"
+                    )
+    return violations
+
+
+def _github_manifest_version_violations() -> list[str]:
+    """Validate that every GitHub hook manifest declares schema version 1.
+
+    Returns:
+        list[str]: Human-readable violation messages; empty when aligned.
+    """
+    violations: list[str] = []
+    for github_manifest in sorted((_REPO_ROOT / _GITHUB_HOOKS_DIR).glob("*.json")):
+        raw: object = json.loads(github_manifest.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict) or raw.get("version") != 1:
+            relative = github_manifest.relative_to(_REPO_ROOT).as_posix()
+            violations.append(f"{relative}: version must be 1")
+    return violations
+
+
 def _check_hook_parity() -> list[str]:
     """Detect hook engine, wiring, and matcher divergence.
 
@@ -1966,12 +2124,7 @@ def _check_hook_parity() -> list[str]:
     violations: list[str] = []
     if not (_REPO_ROOT / _TOOL_GUARD_FILE).is_file():
         violations.append(f"{_TOOL_GUARD_FILE}: shared hook policy engine is missing")
-
-    for github_manifest in sorted((_REPO_ROOT / _GITHUB_HOOKS_DIR).glob("*.json")):
-        raw: object = json.loads(github_manifest.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict) or raw.get("version") != 1:
-            relative = github_manifest.relative_to(_REPO_ROOT).as_posix()
-            violations.append(f"{relative}: version must be 1")
+    violations.extend(_github_manifest_version_violations())
 
     github_targets = _github_hook_targets()
     claude_targets, guardian_matchers = _claude_hook_targets()
@@ -2128,6 +2281,7 @@ def main() -> None:
         + _check_instruction_rule_content_parity()
         + _check_agentic_config_scope_coverage()
         + _check_hook_parity()
+        + _check_hook_portability()
         + _check_mcp_parity()
     )
     if violations:

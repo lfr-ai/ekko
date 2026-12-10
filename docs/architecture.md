@@ -13,7 +13,7 @@ cli -> composition -> presentation -> application -> core -> config
 | --- | --- |
 | `core/` | Value objects, policies, ports |
 | `application/` | Use cases, DTOs |
-| `infrastructure/` | External clients (LLM, speech, Langfuse, Redis) |
+| `infrastructure/` | External clients (LLM, speech, Langfuse, telemetry) |
 | `ai/` | PII anonymization, prompt adapters |
 | `presentation/` | FastAPI REST routes |
 | `composition/` | DI container, app factory |
@@ -35,17 +35,18 @@ OpenTelemetry API. Setting `APPLICATIONINSIGHTS_CONNECTION_STRING` exports
 requests, dependencies, logs, metrics, and exceptions to Application Insights;
 the Azure deployment sets it.
 
-Rate limiting and live-transcript fan-out keep their state in-process by
-default, which is only correct with one replica. Set `EKKO_REDIS__URL` to share
-that state across replicas (`slowapi` counters plus a Redis Pub/Sub relay in
-`composition/lifespan.py`); Container Apps scales past one replica in
-production, so production deployments should always set it.
+Ekko runs as a single instance: one `ekko.exe` on the desktop (a second launch
+reuses the running server) and `maxReplicas: 1` on Container Apps. Live
+transcripts fan out in-process through `TranscriptBroadcaster`, so no shared
+broker is needed. Cloud rate limiting is enforced at the API Management edge
+(`azure/iac/policies/api.xml`), not in the app.
 
 ## Testing
 
 ```text
 backend/tests/       # unit (incl. import-linter contracts), integration, property, performance, API e2e
-frontend/tests/      # Vitest unit + Playwright full-stack e2e
+frontend/tests/      # Vitest unit (tests/unit) + mocked Playwright browser journeys (tests/browser)
+frontend/e2e/        # Playwright full-stack journeys against the real backend
 .agents/guard/tests/ # agent-configuration validators
 ```
 

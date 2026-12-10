@@ -36,6 +36,6 @@ task test:backend -- tests/unit/core/test_types.py
 
 - One behavior per test, named after it (`test_chat_without_azure_key_uses_entra_token_provider`).
 - Arrange, act, assert; no inter-test dependencies.
-- Mock external services (LLM providers, Azure Speech, Langfuse, Redis); tests
+- Mock external services (LLM providers, Azure Speech, Langfuse); tests
   never make paid model calls.
 - Mark every test so selective runs stay accurate.

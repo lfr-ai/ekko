@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
+    from ekko.config.base import AppConfig
+
 pytestmark = pytest.mark.unit
 
 _CPR = "010190-1234"
@@ -30,6 +32,7 @@ _LOGGER_NAMES = ("uvicorn", "uvicorn.error", "uvicorn.access", "LiteLLM", "litel
 
 @pytest.fixture
 def isolated_logging(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Reset root and noisy loggers so each test configures logging from scratch."""
     root = logging.getLogger()
     root_level = root.level
     for logger in (root, *(logging.getLogger(name) for name in _LOGGER_NAMES)):
@@ -51,7 +54,8 @@ def _redact(text: str) -> str:
 
 
 def _stop_composition(**_kwargs: object) -> Never:
-    raise RuntimeError("Logging configured")
+    msg = "Logging configured"
+    raise RuntimeError(msg)
 
 
 @pytest.mark.usefixtures("isolated_logging")
@@ -59,8 +63,9 @@ def test_create_app_logging_masks_cpr_preserves_numeric_metadata_and_caps_noisy_
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    settings,
+    settings: AppConfig,
 ) -> None:
+    """Verify create app logging masks cpr preserves numeric metadata and caps noisy loggers."""
     import ekko.composition.app_factory as app_factory_module
 
     settings = settings.model_copy(update={"logs_dir": tmp_path, "log_level": "DEBUG"})
@@ -96,6 +101,7 @@ def test_create_app_logging_masks_cpr_preserves_numeric_metadata_and_caps_noisy_
 def test_configure_logging_redacts_messages_arguments_and_nested_extras_in_both_sinks(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], with_extras: bool
 ) -> None:
+    """Verify configure logging redacts messages arguments and nested extras in both sinks."""
     configure_logging(
         log_dir_path=tmp_path,
         log_filename="ekko.log",
@@ -140,6 +146,7 @@ def test_configure_logging_redacts_messages_arguments_and_nested_extras_in_both_
 def test_configure_logging_redacts_exception_and_stack_text_in_both_sinks(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], cached_exception: bool
 ) -> None:
+    """Verify configure logging redacts exception and stack text in both sinks."""
     configure_logging(
         log_dir_path=tmp_path,
         log_filename="ekko.log",
@@ -176,6 +183,7 @@ def test_configure_logging_redacts_exception_and_stack_text_in_both_sinks(
 def test_configure_logging_routes_server_logs_once_and_preserves_disabled_access(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], access_enabled: bool
 ) -> None:
+    """Verify configure logging routes server logs once and preserves disabled access."""
     bypass = io.StringIO()
     for name in _LOGGER_NAMES[:3]:
         logger = logging.getLogger(name)
@@ -228,6 +236,7 @@ def test_configure_logging_with_no_log_dir_path_disables_file_handler(
 def test_configure_logging_file_only_keeps_rotation_without_console_output(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Verify configure logging file only keeps rotation without console output."""
     configure_logging(
         log_dir_path=tmp_path,
         log_filename="ekko.log",
@@ -247,6 +256,7 @@ def test_configure_logging_file_only_keeps_rotation_without_console_output(
 def test_json_formatter_emits_one_redacted_object_per_line_with_extras(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Verify json formatter emits one redacted object per line with extras."""
     configure_logging(
         log_dir_path=None,
         log_filename="ekko.log",
