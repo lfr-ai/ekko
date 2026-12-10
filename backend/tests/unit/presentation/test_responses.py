@@ -1,95 +1,71 @@
-"""Unit tests for API response models and constants."""
+"""Unit tests for API error response builders."""
 
 from __future__ import annotations
 
+from fastapi import FastAPI, status
 import pytest
-from fastapi import status
-from pydantic import ValidationError
 
+from ekko.presentation.api.enums import StandardErrorDetail
 from ekko.presentation.api.responses import (
-    BAD_REQUEST_RESPONSE,
-    INTERNAL_SERVER_ERROR_RESPONSE,
-    JSON_OK_RESPONSE,
-    NOT_FOUND_RESPONSE,
-    SERVICE_UNAVAILABLE_RESPONSE,
-    STANDARD_ERROR_RESPONSES,
-    TOO_MANY_REQUESTS_RESPONSE,
-    UNPROCESSABLE_CONTENT_RESPONSE,
-    ErrorResponse,
+    GLOBAL_ERROR_RESPONSES,
+    api_error,
+    error_responses,
 )
 
 
-@pytest.mark.unit
-class TestErrorResponse:
-    """Test ErrorResponse model."""
+def _documented_examples(*errors: StandardErrorDetail, status_code: int) -> list[str]:
+    """Collect the OpenAPI example names documented for one route status, in order."""
+    app = FastAPI(responses=GLOBAL_ERROR_RESPONSES)
 
-    def test_construction(self) -> None:
-        """Construct error response with detail."""
-        resp = ErrorResponse(detail="Something went wrong")
-        assert resp.detail == "Something went wrong"
+    @app.get("/test", responses=error_responses(*errors))
+    async def _endpoint() -> None:
+        return None
 
-    def test_immutable(self) -> None:
-        """Reject mutation on frozen model."""
-        resp = ErrorResponse(detail="test")
-        with pytest.raises(ValidationError):
-            resp.detail = "changed"  # type: ignore[misc]
-
-    def test_serialization(self) -> None:
-        """Serialize to dict with detail key."""
-        resp = ErrorResponse(detail="Not found")
-        data = resp.model_dump()
-        assert data == {"detail": "Not found"}
+    route_responses = app.openapi()["paths"]["/test"]["get"]["responses"]
+    return list(
+        route_responses[str(status_code)]["content"]["application/json"]["examples"]
+    )
 
 
 @pytest.mark.unit
-class TestResponseConstants:
-    """Test response constant dictionaries."""
+class TestErrorResponses:
+    """Test OpenAPI error response grouping."""
 
-    def test_json_ok_has_description(self) -> None:
-        """JSON_OK_RESPONSE has description key."""
-        assert "description" in JSON_OK_RESPONSE
+    def test_groups_errors_by_status(self) -> None:
+        """Errors sharing a status become examples of one response."""
+        examples = _documented_examples(
+            StandardErrorDetail.STREAM_CONTROLLER_UNAVAILABLE,
+            StandardErrorDetail.AUDIO_DEVICE_UNAVAILABLE,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
 
-    def test_bad_request_has_model(self) -> None:
-        """BAD_REQUEST_RESPONSE references ErrorResponse model."""
-        assert BAD_REQUEST_RESPONSE["model"] is ErrorResponse
+        assert examples == ["STREAM_CONTROLLER_UNAVAILABLE", "AUDIO_DEVICE_UNAVAILABLE"]
 
-    def test_not_found_has_model(self) -> None:
-        """NOT_FOUND_RESPONSE references ErrorResponse model."""
-        assert NOT_FOUND_RESPONSE["model"] is ErrorResponse
+    def test_keeps_global_error_sharing_the_status(self) -> None:
+        """A route-level 422 still documents the app-wide validation error first."""
+        examples = _documented_examples(
+            StandardErrorDetail.REQUEST_NOT_PROCESSABLE,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
 
-    def test_unprocessable_content_has_model(self) -> None:
-        """UNPROCESSABLE_CONTENT_RESPONSE references ErrorResponse model."""
-        assert UNPROCESSABLE_CONTENT_RESPONSE["model"] is ErrorResponse
+        assert examples == ["REQUEST_VALIDATION_FAILURE", "REQUEST_NOT_PROCESSABLE"]
 
-    def test_too_many_requests_has_model(self) -> None:
-        """TOO_MANY_REQUESTS_RESPONSE references ErrorResponse model."""
-        assert TOO_MANY_REQUESTS_RESPONSE["model"] is ErrorResponse
+    def test_documents_global_errors_on_every_route(self) -> None:
+        """Routes without their own errors still document the app-wide 500."""
+        examples = _documented_examples(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
-    def test_service_unavailable_has_model(self) -> None:
-        """SERVICE_UNAVAILABLE_RESPONSE references ErrorResponse model."""
-        assert SERVICE_UNAVAILABLE_RESPONSE["model"] is ErrorResponse
-
-    def test_internal_server_error_has_model(self) -> None:
-        """INTERNAL_SERVER_ERROR_RESPONSE references ErrorResponse model."""
-        assert INTERNAL_SERVER_ERROR_RESPONSE["model"] is ErrorResponse
+        assert examples == ["INTERNAL_ERROR"]
 
 
 @pytest.mark.unit
-class TestStandardErrorResponses:
-    """Test STANDARD_ERROR_RESPONSES mapping."""
+class TestAPIError:
+    """Test HTTP exceptions built from standard error details."""
 
-    def test_contains_422(self) -> None:
-        """Map includes 422 status."""
-        assert status.HTTP_422_UNPROCESSABLE_CONTENT in STANDARD_ERROR_RESPONSES
+    def test_uses_mapped_status_and_detail(self) -> None:
+        """The exception carries the detail's mapped status and text."""
+        exc = api_error(StandardErrorDetail.STREAM_CONTROLLER_UNAVAILABLE)
 
-    def test_contains_429(self) -> None:
-        """Map includes 429 status."""
-        assert status.HTTP_429_TOO_MANY_REQUESTS in STANDARD_ERROR_RESPONSES
-
-    def test_contains_500(self) -> None:
-        """Map includes 500 status."""
-        assert status.HTTP_500_INTERNAL_SERVER_ERROR in STANDARD_ERROR_RESPONSES
-
-    def test_count(self) -> None:
-        """Map has exactly 3 entries."""
-        assert len(STANDARD_ERROR_RESPONSES) == 3
+        assert exc.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert exc.detail == "Stream controller unavailable"

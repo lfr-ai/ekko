@@ -1,0 +1,19 @@
+# Generated release notes. Each pull request lands in the first matching category, so
+# Dependencies precedes the categories that Dependabot's secondary labels would match.
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+  categories:
+    - title: Breaking changes
+      labels: [breaking]
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Features
+      labels: [enhancement, feature]
+    - title: Fixes
+      labels: [bug]
+    - title: Documentation
+      labels: [documentation]
+    - title: Other changes
+      labels: ["*"]

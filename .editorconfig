@@ -1,3 +1,4 @@
+# Stop searching parent directories so formatting is consistent across machines.
 root = true
 
 [*]
@@ -6,30 +7,22 @@ end_of_line = lf
 insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
-indent_size = 4
+indent_size = 2
 
-[*.py]
+# Matches the ruff line length in backend/pyproject.toml.
+[*.{py,spec}]
+indent_size = 4
 max_line_length = 120
 
-[*.{ts,tsx,js,jsx,css,html}]
-indent_size = 2
-
-[*.{yml,yaml,toml,json,jsonc}]
-indent_size = 2
-
-[*.md]
-trim_trailing_whitespace = false
-
-[Makefile]
-indent_style = tab
-
-[Dockerfile*]
+[*.{ps1,sql}]
 indent_size = 4
 
-[*.sh]
-indent_size = 2
-end_of_line = lf
+[{Dockerfile,Dockerfile.*,Containerfile}]
+indent_size = 4
 
-[*.zsh]
-indent_size = 2
-end_of_line = lf
+[*.{md,yaml,yml}]
+max_line_length = 120
+
+# Trailing double spaces are hard line breaks in Markdown.
+[*.md]
+trim_trailing_whitespace = false

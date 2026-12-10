@@ -11,7 +11,7 @@ from ekko.presentation.api.routes.stream import router
 class _FakeStreamController:
     """Async-compatible stream controller test double."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.commands: list[str] = []
         self.device_check_calls = 0
 

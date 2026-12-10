@@ -1,34 +1,49 @@
-"""Nested settings facet template — copy into configs/settings/<concern>.py
-(intrinsic app concern) or configs/settings/integrations/<provider>.py
-(vendor/provider concern), rename.
+"""Nested settings facet template — copy into backend/src/replace_me/config/settings/[integrations/]<facet>.py.
 
-Every settings concern — intrinsic (database, server) or vendor/provider (an
-OAuth2 client, an AI model provider) — takes this identical shape: composed as
-a *field* on the aggregate config, never via multiple inheritance. Assumes a
-shared `NestedSettings` base (defined once per project,
-`configs/settings/_shared.py`) that sets `extra="forbid"` and `frozen=True`.
-The aggregate's `env_nested_delimiter="__"` sources each field from
-`<PREFIX>_REPLACE_ME_FACET__<FIELD>` — this class declares no `env_prefix` of
-its own. If the aggregate gives this facet a default instance, its
-`ConfiguredSettings` base should also set `nested_model_default_partial_update=True`
-so one env override preserves the facet's other defaults.
+One cohesive group of related configuration fields, composed as a nested field on
+AppConfig. Use this structure for both intrinsic app concerns (database, server,
+prompts) and vendor/provider concerns (chat providers, third-party APIs).
+
+Environment variables use the <PREFIX>_<FACET>__<FIELD> pattern and are injected
+by the deployment (local .env files, containers, or cloud IaC). Every field
+must be valid when that variable is provided; unknown <PREFIX>_* keys fail startup.
 """
 
 from __future__ import annotations
 
-from pydantic import SecretStr
+from pathlib import Path
 
-from replace_me.configs.settings._shared import NestedSettings
+from pydantic import Field, SecretStr
+
+from replace_me.config.settings._shared import NestedSettings
 
 
-class ReplaceMeFacetSettings(NestedSettings):
-    """Replace-me concern connection settings.
+class ReplaceMeSettings(NestedSettings):
+    """Configuration for [intrinsic concern / vendor integration].
 
-    Attributes:
-        endpoint (str): Service endpoint.
-        api_key (SecretStr): Service API key, sourced from the environment
-            only — never a literal default.
+    Loaded from <PREFIX>_REPLACEME__* environment variables.
     """
 
-    endpoint: str = "https://replace-me.example.com"
-    api_key: SecretStr
+    # Example field with a secret — sourced from env, never committed.
+    api_key: SecretStr = Field(
+        default="",
+        description="API key for the service (required for production).",
+    )
+
+    # Example field with a default value.
+    endpoint_url: str = Field(
+        default="https://api.example.com",
+        description="API endpoint base URL.",
+    )
+
+    # Example path field with a default.
+    config_dir: Path = Field(
+        default=Path("/app/config"),
+        description="Configuration directory.",
+    )
+
+    # Example boolean field.
+    enabled: bool = Field(
+        default=True,
+        description="Enable this integration.",
+    )

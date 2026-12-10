@@ -1,113 +1,148 @@
 {
-  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+  // Python: backend/.venv interpreter; ty is the language server, Ruff lints/formats.
+  "python.languageServer": "None",
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv",
   "python.terminal.activateEnvironment": false,
-  "terminal.integrated.env.windows": {
-    "PATH": "${env:USERPROFILE}\\.local\\bin;${env:PATH}"
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}/backend",
+  "python.testing.pytestArgs": ["tests"],
+  "ruff.configurationPreference": "filesystemFirst",
+  "ruff.configuration": "${workspaceFolder}/backend/ruff.toml",
+  "ty.diagnosticMode": "workspace",
+  "ty.configuration": {
+    "environment": { "extra-paths": ["./backend/src"] }
   },
+
+  // Frontend: Biome formats and lints; Vitest and Playwright extensions run tests.
+  "biome.configurationPath": "./frontend/biome.json",
+  "tailwindCSS.experimental.configFile": "frontend/src/presentation/styles/tailwind.css",
+  "vitest.rootConfig": "frontend/vitest.config.ts",
+
   "editor.formatOnSave": true,
-  "editor.tabCompletion": "on",
-  "editor.rulers": [
-    120
-  ],
+  "editor.rulers": [120],
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimFinalNewlines": true,
   "files.trimTrailingWhitespace": true,
+  "files.associations": {
+    "*.json.template": "json",
+    "llms.txt": "markdown"
+  },
+  // Mirrored agent trees and lockfiles are generated; edit the canonical sources.
+  "files.readonlyInclude": {
+    "**/.claude/skills/**": true,
+    "**/.agents/skills/**": true,
+    "**/apm.lock.yaml": true,
+    "**/uv.lock": true,
+    "**/bun.lock": true
+  },
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.ruff_cache": true,
+    "**/.pytest_cache": true,
+    "**/.hypothesis": true,
+    "**/.import_linter_cache": true,
+    "**/.benchmarks": true
+  },
   // Repo lives under OneDrive sync; excluding generated/cache dirs from the
   // watcher and search index avoids double-churn with the cloud sync client.
   "files.watcherExclude": {
     "**/.venv/**": true,
-    "**/.tox/**": true,
     "**/.git/objects/**": true,
     "**/.git/subtree-cache/**": true,
     "**/__pycache__/**": true,
-    "**/.mypy_cache/**": true,
     "**/.ruff_cache/**": true,
     "**/.pytest_cache/**": true,
     "**/.hypothesis/**": true,
-    "**/.gitnexus/**": true,
+    "**/.import_linter_cache/**": true,
+    "**/build/**": true,
+    "**/dist/**": true,
+    "**/coverage/**": true,
+    "**/htmlcov/**": true,
+    "**/playwright-report/**": true,
+    "**/test-results/**": true,
+    "**/.coverage*": true,
+    "**/coverage.xml": true,
     "**/logs/**": true,
+    "**/.terraform/**": true,
     "**/node_modules/**": true
   },
   "search.exclude": {
     "**/.venv": true,
-    "**/.tox": true,
-    "**/__pycache__": true,
-    "**/.mypy_cache": true,
-    "**/.ruff_cache": true,
-    "**/.pytest_cache": true,
-    "**/.hypothesis": true,
-    "**/.gitnexus": true,
+    "**/build": true,
+    "**/dist": true,
+    "**/coverage": true,
+    "**/htmlcov": true,
+    "**/playwright-report": true,
+    "**/test-results": true,
     "**/logs": true,
+    "**/.terraform": true,
     "**/node_modules": true,
     "**/uv.lock": true,
-    "**/bun.lock": true
+    "**/bun.lock": true,
+    "**/.agents/skills": true,
+    "**/.claude/skills": true
   },
+
   "cSpell.language": "en, da",
-  // Let the workflow tooling own CI YAML instead of the generic YAML schema
-  // (avoids false schema errors on GitHub Actions).
   "yaml.disableSchemaDetection": [
     "**/.github/workflows/*.yml",
-    "**/.github/workflows/*.yaml",
-    "**/.gitea/workflows/*.yml",
-    "**/.gitea/workflows/*.yaml",
-    "**/.forgejo/workflows/*.yml",
-    "**/.forgejo/workflows/*.yaml",
-    "azure-pipelines.yml",
-    "azure-pipelines.yaml"
+    "**/.github/workflows/*.yaml"
   ],
-  // Even Better TOML: keep array formatting stable across pyproject/config edits.
   "evenBetterToml.formatter.arrayAutoCollapse": true,
   "evenBetterToml.formatter.arrayAutoExpand": true,
-  // SonarLint: focus findings on new/changed code (clean-as-you-code).
-  "sonarlint.focusOnNewCode": true,
+
   "[python]": {
-    "editor.formatOnSave": true,
     "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.rulers": [88],
     "editor.codeActionsOnSave": {
-      "source.fixAll": "explicit",
-      "source.organizeImports": "explicit"
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit"
     }
   },
-  "[yaml]": {
-    "editor.defaultFormatter": "redhat.vscode-yaml"
-  },
-  "[json]": {
-    "editor.defaultFormatter": "vscode.json-language-features"
-  },
-  "[jsonc]": {
-    "editor.defaultFormatter": "vscode.json-language-features"
-  },
+  "[typescript]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[typescriptreact]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[javascript]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[css]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[json]": { "editor.defaultFormatter": "vscode.json-language-features" },
+  "[jsonc]": { "editor.defaultFormatter": "vscode.json-language-features" },
+  "[yaml]": { "editor.defaultFormatter": "redhat.vscode-yaml" },
+  "[toml]": { "editor.defaultFormatter": "tamasfe.even-better-toml" },
   "[markdown]": {
-    "editor.defaultFormatter": "DavidAnson.vscode-markdownlint"
-  },
-  "[toml]": {
-    "editor.defaultFormatter": "tamasfe.even-better-toml"
+    "editor.defaultFormatter": "DavidAnson.vscode-markdownlint",
+    "files.trimTrailingWhitespace": false
   },
   "[shellscript]": {
-    "editor.defaultFormatter": "timonwong.shellcheck",
-    "editor.codeActionsOnSave": {
-      "source.fixAll.shellcheck": "explicit"
-    }
+    "editor.codeActionsOnSave": { "source.fixAll.shellcheck": "explicit" }
   },
+  "[bicep]": { "editor.defaultFormatter": "ms-azuretools.vscode-bicep" },
+  "[bicep-params]": { "editor.defaultFormatter": "ms-azuretools.vscode-bicep" },
+  "[terraform]": { "editor.defaultFormatter": "hashicorp.terraform" },
+  "[terraform-test]": { "editor.defaultFormatter": "hashicorp.terraform" },
+  "terraform.languageServer.indexing.ignoreDirectoryNames": [".terraform"],
+
+  // Agents: AGENTS.md is canonical; hooks come from .github/hooks only.
   "chat.useAgentSkills": true,
-  "chat.defaultModel": "sonnet",
-  "github.copilot.chat.claudeAgent.enabled": true,
-  "github.copilot.chat.githubMcpServer.enabled": true,
+  "chat.useAgentsMdFile": true,
+  "chat.useClaudeMdFile": false,
+  "chat.useClaudeHooks": false,
   "chat.hookFilesLocations": {
     ".github/hooks": true,
     ".claude/settings.json": false,
     ".claude/settings.local.json": false,
     "~/.claude/settings.json": false
   },
-  "chat.useClaudeHooks": false,
-  "chat.useAgentsMdFile": true,
-  "chat.useClaudeMdFile": false,
+  "chat.mcp.autostart": "never",
   "chat.mcp.discovery.enabled": {
     "claude-desktop": false,
     "windsurf": false,
     "cursor-global": false,
     "cursor-workspace": false
   },
-  "chat.mcp.autostart": "never",
-  "chat.agent.maxRequests": 250,
-  "github.copilot.chat.summarizeAgentConversationHistory.enabled": true,
-  "chat.tools.compressOutput.enabled": true
+  "github.copilot.chat.commitMessageGeneration.instructions": [
+    {
+      "text": "Write a Conventional Commits 1.0 message accepted by 'cz check': '<type>(<optional scope>)[!]: <imperative summary>', summary at most 72 characters, no trailing period. Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert. Scope is the touched area, e.g. 'fix(backend): reject empty transcripts'. Add a body only to explain why; use a 'BREAKING CHANGE:' footer with '!'."
+    }
+  ]
 }

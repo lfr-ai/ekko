@@ -22,12 +22,34 @@ describe("SummarizePage", () => {
     const user = userEvent.setup();
     _renderPage(summarize);
 
-    await user.type(screen.getByLabelText("Transcript text"), "Hello there, this is a transcript.");
+    await user.type(screen.getByLabelText("Transcript"), "Hello there, this is a transcript.");
     await user.click(screen.getByRole("button", { name: "Summarize" }));
 
-    expect(await screen.findByRole("heading", { name: "Summary" })).toBeInTheDocument();
-    expect(screen.getByText("A concise summary.")).toBeInTheDocument();
+    expect(await screen.findByText("A concise summary.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy summary" })).toBeInTheDocument();
     expect(summarize).toHaveBeenCalledWith(["Hello there, this is a transcript."]);
+  });
+
+  it("splits paragraphs into chunks and submits with Ctrl+Enter", async () => {
+    const summarize = vi.fn<SummarizeChunks>().mockResolvedValue({ summary: "Done." });
+    const user = userEvent.setup();
+    _renderPage(summarize);
+
+    await user.type(screen.getByLabelText("Transcript"), "First.{Enter}{Enter}Second.");
+    expect(screen.getByText(/2 paragraphs/)).toBeInTheDocument();
+    await user.keyboard("{Control>}{Enter}{/Control}");
+
+    expect(await screen.findByText("Done.")).toBeInTheDocument();
+    expect(summarize).toHaveBeenCalledWith(["First.", "Second."]);
+  });
+
+  it("focuses the transcript when its native label is clicked", async () => {
+    const user = userEvent.setup();
+    _renderPage(vi.fn());
+
+    await user.click(screen.getByText("Transcript"));
+
+    expect(screen.getByRole("textbox", { name: "Transcript" })).toHaveFocus();
   });
 
   it("disables submission until there is transcript text", () => {
@@ -43,7 +65,7 @@ describe("SummarizePage", () => {
     const user = userEvent.setup();
     _renderPage(summarize);
 
-    await user.type(screen.getByLabelText("Transcript text"), "Some transcript text.");
+    await user.type(screen.getByLabelText("Transcript"), "Some transcript text.");
     await user.click(screen.getByRole("button", { name: "Summarize" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Request could not be processed");

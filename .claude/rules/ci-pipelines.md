@@ -1,17 +1,14 @@
 ---
 paths:
-  - ".azuredevops/**/*.yml"
-  - ".azuredevops/**/*.yaml"
   - ".github/workflows/*.yml"
   - ".github/workflows/*.yaml"
-  - "**/azure-pipelines*.yml"
 ---
 
 # CI/CD pipeline conventions
 
-Read the active CI system from `PROJECT.md` (this repo: Azure DevOps under
-`.azuredevops/` — see its `README.md`). Keep pipeline YAML minimal, pinned, and
-aligned with the local task gates.
+GitHub Actions under `.github/workflows/` is this repo's only CI/CD system; do
+not add an Azure Pipelines (`.azuredevops/`) mirror. Keep workflow YAML
+minimal, pinned, and aligned with the local task gates.
 
 ## Alignment with local gates
 
@@ -23,19 +20,26 @@ aligned with the local task gates.
 
 ## Safety
 
-- Never inline a secret, token, PAT, or connection string. Use the CI system's
-  secret store / service connection and reference it by name.
-- Grant least privilege: scope tokens and job permissions to what the job needs;
-  do not request write scope for a read-only job.
-- Pin third-party actions/tasks and tool versions (a major version or a commit
-  SHA), never a floating `latest`, so a build stays reproducible.
+- Never inline a secret, token, PAT, or connection string. Use GitHub
+  secrets/variables and reference them by name; Azure access uses OIDC with
+  no stored Azure credentials.
+- Grant least privilege: a top-level `permissions: contents: read`, with write
+  scopes (`id-token`, `attestations`, ...) only on the jobs that need them.
+- Pin every action to a full commit SHA with a `# vX.Y.Z` comment and every
+  tool to an exact version, never a floating `latest`.
 - Restrict what runs for external contributions; never expose secrets to
   fork-triggered runs.
 
+## Delivery
+
+- Build once, deploy by digest: a job without an `environment` builds, pushes,
+  and attests the image; deploy jobs `needs` it, deploy `image@sha256:...`,
+  never rebuild, and never cancel in progress. Every job has `timeout-minutes`.
+
 ## Structure
 
-- Factor repeated steps into reusable templates (`.azuredevops/templates/`, or a
-  composite/reusable workflow) instead of copy-pasting across jobs.
+- Factor repeated steps into a composite action or reusable workflow instead
+  of copy-pasting across jobs.
 - Keep tunable values (versions, thresholds, cache dirs) in one shared variables
   file, not scattered inline.
 - Cache dependency downloads keyed by lockfile hash; keep independent jobs
@@ -43,6 +47,6 @@ aligned with the local task gates.
 
 ## Before finishing
 
-- Validate the YAML (the repo's `yamllint` / pipeline schema) and re-check that
-  every gate a reviewer relies on still runs. Update `.azuredevops/README.md`
-  (or the workflow's own doc) when you change the gate set.
+- Validate the YAML (actionlint and the workflow schema run in pre-commit) and
+  re-check that every gate a reviewer relies on still runs. Update the
+  relevant README when you change the gate set.

@@ -17,9 +17,7 @@
     "build/**",
     "dist/**",
     "htmlcov/**",
-    "storybook-static/**",
-    "*.lock",
-    ".gsd/**"
+    "*.lock"
   ],
   "words": [
     "ekko",
@@ -39,8 +37,6 @@
     "yamllint",
     "hadolint",
     "shellcheck",
-    "typos",
-    "lychee",
     "pyproject",
     "htmlcov",
     "dotenv",
@@ -53,9 +49,6 @@
     "vite",
     "vitest",
     "tanstack",
-    "gitnexus",
-    "openspec",
-    "opsx",
     "xenon",
     "commitizen"
   ]

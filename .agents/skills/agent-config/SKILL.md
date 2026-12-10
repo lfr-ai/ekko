@@ -180,7 +180,7 @@ can silently grow past what a session should load.
 
 - Keep a singleton skill flat at `<tree>/skills/<name>/SKILL.md`.
 - Group a cohesive multi-skill family under `<tree>/skills/<family>/<leaf>/`.
-  Current families are `frontend/`, `gitnexus/`, `opsx/`, `ponytail/`, and
+  Current families are `frontend/`, `ponytail/`, and
   project-specific `project/`.
 - A family root never contains its own `SKILL.md`; behavior lives in concise leaf
   skills only (for example `frontend/testing`, `ponytail/audit`).
@@ -192,8 +192,8 @@ can silently grow past what a session should load.
   `.claude/commands/<family>/` façades that delegate to the mirrored skill body.
 - Public command syntax follows each runtime's established family convention:
   Copilot uses an explicit hyphenated prompt name (`/frontend-testing`,
-  `/ponytail-audit`, like `/opsx-apply`); Claude uses its directory-qualified
-  command (`/frontend:testing`, `/ponytail:audit`, like `/opsx:apply`). Bare leaf
+  `/ponytail-audit`); Claude uses its directory-qualified
+  command (`/frontend:testing`, `/ponytail:audit`). Bare leaf
   names are internal skill identities, not the documented invocation surface.
 
 ## Consistency (enforced)
@@ -208,9 +208,9 @@ can silently grow past what a session should load.
   façade names/targets, portable-token leakage, agent rosters, instruction/rule
   scopes, hook parity and MCP parity — run it after any change.
 - Runtime hooks are mirrored across runtimes: `.github/hooks/*.json` and the
-  `hooks` block in `.claude/settings.json` wire the same Bun-run guard scripts
-  in `.agents/guard/*.ts` (`tool-guardian`, `license-guardian`,
-  `session-context`). Change both together. VS Code must load only
+  `hooks` block in `.claude/settings.json` wire the same uv-run Python guard scripts
+  in `.agents/guard/*.py` (`tool_guardian`, `license_guardian`,
+  `session_context`). Change both together. VS Code must load only
   `.github/hooks`; `.vscode/settings.json` disables its default discovery of
   `.claude/settings.json` so mirrored hooks do not execute twice. Every shared
   hook self-filters because VS Code currently ignores Claude matcher values.

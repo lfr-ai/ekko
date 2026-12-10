@@ -4,7 +4,7 @@
     "PreToolUse": [
       {
         "type": "command",
-        "command": "bun .agents/guard/tool-guardian.ts",
+        "command": "uv run --no-project --quiet --python 3.14 python .agents/guard/tool_guardian.py",
         "timeout": 30,
         "env": {
           "TOOL_GUARD_LOG_DIR": "logs/copilot/tool-guardian"

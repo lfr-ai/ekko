@@ -1,12 +1,11 @@
-# Local developer override.
+# Publish local host ports and hot-reload source.
 
 services:
   app:
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
-      - ../backend/src:/app/src
-      - ../logs:/app/logs
+      - ../backend/src:/app/src # Edit the host checkout from inside the container.
     command:
       - "uvicorn"
       - "ekko.composition.app_factory:create_app"
@@ -16,10 +15,3 @@ services:
       - "8000"
       - "--factory"
       - "--reload"
-
-  caddy:
-    volumes:
-      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-    ports:
-      - "80:80"
-      - "443:443"

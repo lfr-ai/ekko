@@ -4,8 +4,14 @@ import react from "@vitejs/plugin-react-swc";
 import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig } from "vite";
 
-const BUNDLE_ANALYZE_ENABLED = process.env.ANALYZE_BUNDLE === "true";
-const ANALYZER_OUTPUT_PATH = "dist/stats.html";
+const _BUNDLE_ANALYZE_ENABLED = process.env.ANALYZE_BUNDLE === "true";
+const _ANALYZER_OUTPUT_PATH = "dist/stats.html";
+const _DEV_SERVER_PORT = 3000;
+const _DEFAULT_BACKEND_PORT = "8000";
+// Server-side only: Playwright points the proxy at its isolated API instance.
+const _BACKEND_HTTP_ORIGIN = new URL(
+  `http://127.0.0.1:${process.env.EKKO_SERVER__PORT ?? _DEFAULT_BACKEND_PORT}`,
+).origin;
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -15,19 +21,15 @@ export default defineConfig({
     },
   },
   server: {
-    port: 3000,
+    port: _DEV_SERVER_PORT,
     proxy: {
-      "/api": {
-        target: "http://localhost:8000",
+      "/prompts": {
+        target: _BACKEND_HTTP_ORIGIN,
         changeOrigin: true,
       },
-      "/graphql": {
-        target: "http://localhost:8000",
+      "/summarize": {
+        target: _BACKEND_HTTP_ORIGIN,
         changeOrigin: true,
-      },
-      "/ws": {
-        target: "ws://localhost:8000",
-        ws: true,
       },
     },
   },
@@ -35,27 +37,9 @@ export default defineConfig({
     outDir: "dist",
     target: "esnext",
     rollupOptions: {
-      plugins: BUNDLE_ANALYZE_ENABLED
-        ? [visualizer({ filename: ANALYZER_OUTPUT_PATH, open: true })]
+      plugins: _BUNDLE_ANALYZE_ENABLED
+        ? [visualizer({ filename: _ANALYZER_OUTPUT_PATH, open: true })]
         : [],
-    },
-  },
-  test: {
-    globals: true,
-    environment: "happy-dom",
-    setupFiles: ["./tests/setup.ts"],
-    include: ["tests/unit/**/*.{test,spec}.{ts,tsx}"],
-    coverage: {
-      provider: "v8",
-      reporter: ["text", "html", "json", "lcov"],
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.d.ts", "src/**/*.stories.{ts,tsx}", "src/main.tsx", "src/vite-env.d.ts"],
-      thresholds: {
-        statements: 60,
-        branches: 60,
-        functions: 60,
-        lines: 60,
-      },
     },
   },
 });

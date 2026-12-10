@@ -5,7 +5,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ekko.config.base import BaseAppConfig
+from ekko.config.base import AppConfig
+
+pytest.importorskip(
+    "pyaudiowpatch", reason="pyaudiowpatch is a Windows-only dependency"
+)
+
 from ekko.infrastructure.audio_streamer.audio_streamer import AudioStreamer
 
 
@@ -13,7 +18,7 @@ from ekko.infrastructure.audio_streamer.audio_streamer import AudioStreamer
 @pytest.mark.asyncio
 async def test_stop_when_queue_tasks_running_cancels_and_awaits_them() -> None:
     """Stopping the streamer deterministically finishes every owned queue task."""
-    settings = BaseAppConfig()
+    settings = AppConfig(_env_file=None)
     streamer = AudioStreamer(settings)
     stream = MagicMock()
     stream.read.side_effect = lambda _frames: b"audio"
@@ -37,7 +42,11 @@ def test_controller_initialization_does_not_construct_audio_streamer() -> None:
     with patch(
         "ekko.infrastructure.audio_streamer.audio_streamer.AudioStreamer",
         side_effect=AssertionError("unexpected audio hardware construction"),
-    ):
-        from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
+    ) as streamer_cls:
+        from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+            AudioStreamerController,
+        )
 
-        AudioStreamerController(BaseAppConfig())
+        AudioStreamerController(AppConfig(_env_file=None))
+
+    assert not streamer_cls.called

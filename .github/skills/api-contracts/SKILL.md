@@ -43,9 +43,8 @@ presentation and business rules behind application/domain ports.
   which a single return-type annotation cannot. Reserve the `response_model=`
   kwarg for the rare case where the wire response genuinely differs from the
   return type (e.g. deliberately returning a broader internal type but
-  publishing a narrower public schema). `task api:check-response-models`
-  (`scripts/check_response_model_redundancy.py`, also a pre-commit hook and
-  part of `task guard`) mechanically flags a `response_model=` that repeats
+  publishing a narrower public schema). [`scripts/check_response_model_redundancy.py`](scripts/check_response_model_redundancy.py)
+  mechanically flags a `response_model=` that repeats
   the return-type annotation verbatim.
 - Keep `/docs`, `/redoc`, and `/openapi.json` configurable. Public production
   exposure is a security decision, not a default.

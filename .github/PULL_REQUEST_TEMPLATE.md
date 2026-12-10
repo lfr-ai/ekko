@@ -11,3 +11,4 @@
 - [ ] `task verify` passes
 - [ ] Docs updated if behavior or config changed
 - [ ] Tests added for new behavior
+- [ ] No secrets, real transcripts, audio, or personal data included

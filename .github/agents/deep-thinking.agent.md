@@ -4,7 +4,7 @@ description: Cross-cutting architectural analysis and strategic technical decisi
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'code-reviewer', 'solid-review', 'security-reviewer', 'contract-iac-lint']
 disable-model-invocation: true
 user-invocable: true
-tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'gitnexus/*', 'context7/*', 'microsoft-learn/*', 'github/*']
+tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'context7/*', 'microsoft-learn/*', 'github/*']
 ---
 
 # Deep Thinking Agent

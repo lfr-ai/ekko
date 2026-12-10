@@ -10,7 +10,7 @@ site), reviewing an `isinstance`/type-tag chain, or adding a new port/adapter.
 | --- | --- | --- |
 | Adapters must satisfy a port (repository, client, store) | `Protocol` (structural) | No inheritance coupling; a `Fake*` test double satisfies it without subclassing (PEP 544) |
 | Several implementations share real behavior, not just a signature | `ABC` + `@abstractmethod` | Only justified when there is common code to inherit — an interface alone stays `Protocol` |
-| A closed, rarely-changing set of variants (an enum you own) | `match` statement or a `dict[Enum, Callable]` dispatch table | The type checker proves exhaustiveness; no new subclass wiring needed |
+| A closed set of variants (an enum or discriminated union you own) | `match` with `assert_never` for exhaustiveness; a dispatch table for simple lookup | No class per variant; a dictionary alone does not prove complete coverage |
 | Dispatch on a type you don't own (stdlib/third-party) and can't add a method to | `functools.singledispatch` / `singledispatchmethod` | Extends behavior for a foreign type without monkeypatching or wrapping |
 | Ad hoc interop with a foreign/dynamic object at a single call site, no repeated shape | `hasattr`/`getattr` runtime duck typing | A `Protocol` adds no value for one call site with no second user (PEP 544 calls the typed form "static duck-typing" — reach for it once the shape repeats) |
 | Only one implementation exists and no second is planned | A plain function or class — no abstraction | Speculative generality (YAGNI); add the seam when a second implementation is real |
@@ -40,11 +40,11 @@ member *presence*, not signatures, and `issubclass` works only for method-only
 
 Every port in `core/ports/` is a `Protocol`; every adapter subclasses its port
 explicitly and decorates each method `@override` (mechanical Liskov
-Substitution check — a widened exception or narrowed parameter fails type
-checking). See the `ddd` skill's
+Substitution signature check — a narrowed parameter fails type checking,
+but exception contracts and runtime behavior require review/tests). See the `ddd` skill's
 [`assets/service_port_protocol.py.template`](../../ddd/assets/service_port_protocol.py.template) +
 [`assets/service_adapter.py.template`](../../ddd/assets/service_adapter.py.template),
-and `ddd`'s `scripts/check_port_adapter_binding.py`, which enforces both the
+and `ddd`'s [`check_port_adapter_binding.py`](../../ddd/scripts/check_port_adapter_binding.py), which enforces both the
 `Protocol` base and the `@override` decorator.
 
 ```python
@@ -64,9 +64,9 @@ executable code (a template-method base), never merely to declare a shape.
 
 ## Replace Conditional with Polymorphism
 
-An `isinstance`/type-tag `if`/`elif` chain that grows every time a new variant
-is added is an Open/Closed violation (see the `solid-review` agent). Replace it
-with a `Strategy` keyed by the tag, each strategy satisfying one `Protocol`:
+Behavioral `isinstance`/type-tag chains that require edits at multiple call
+sites for each new type are an Open/Closed smell (see `solid-review`). Use
+polymorphism when variation is real; keep dispatch in one composition seam:
 
 ```python
 # Before: every new kind requires editing this function
@@ -109,9 +109,13 @@ smell is a chain that must be edited at multiple call sites every time a new
 When the set of variants is a `StrEnum`/`IntEnum` you own and rarely
 changes, a `match` statement or a `dict[Enum, Callable]` is simpler than a
 class per variant — `ty`/`ruff` cannot prove exhaustiveness across separate
-classes, but a `match` over a closed enum is easy to read top-to-bottom:
+classes. Use `typing.assert_never` in the fallback so the checker reports a
+new unhandled member; a lookup table alone cannot establish exhaustiveness:
 
 ```python
+from typing import assert_never
+
+
 match strategy:
     case RagStrategy.LIGHT:
         return LightRetriever()
@@ -119,7 +123,61 @@ match strategy:
         return DeepRetriever()
     case RagStrategy.GRAPH:
         return GraphRetriever()
+    case _:
+        assert_never(strategy)
 ```
+
+`assert_never` raises if reached; it is not external-input validation.
+
+## Type narrowing
+
+Type annotations are not runtime validation. Parse/validate external data once
+with the existing boundary validator; do not recheck an internally guaranteed
+type just because it has an annotation. Keep checks for genuine unions,
+optional values, domain invariants, and untrusted inputs. A narrowing check
+is not an Open/Closed violation by itself.
+
+| Need | Use |
+| --- | --- |
+| Distinguish runtime classes or remove `None` | Inline `isinstance(value, Class)` or `value is not None`; no wrapper for a trivial check |
+| Reuse a compound predicate with a target assignable to its input | `TypeIs[T]`: true branch intersects with `T`; false branch excludes `T`; return true **iff** the value is a `T` |
+| Deliberately narrow incompatible invariant containers, or accept only some valid `T` values | `TypeGuard[T]`: true branch becomes `T`; false branch stays unchanged; every true result must establish `T` |
+| A fixed dictionary shape | `TypedDict` for static keys/values; validate required keys and value types at the boundary, never `isinstance(value, SomeTypedDict)` |
+| A behavioral contract | `Protocol` for static structural typing, not dictionary validation; `@runtime_checkable` checks member presence, not signatures or member types |
+
+Import from stdlib `typing` when supported by the declared Python floor
+(`TypeIs`: 3.13; `TypeGuard`: 3.10; `assert_never`: 3.11). “istype” is not a
+stdlib narrowing API: use `isinstance` or `TypeIs`, not a new `istype`/`typeguard`
+dependency. `isinstance` includes subclasses (`bool` is an `int`); use exact
+type identity only when the boundary contract explicitly excludes subclasses.
+Parameterized generics such as `list[str]` are not valid `isinstance` targets.
+
+```python
+from typing import TypeGuard, TypeIs
+
+
+def is_pair(value: tuple[str, ...], /) -> TypeIs[tuple[str, str]]:
+    return len(value) == 2  # Fixed tuple arity, not a configurable threshold.
+
+
+def is_str_list(value: list[object], /) -> TypeGuard[list[str]]:
+    return all(isinstance(item, str) for item in value)
+```
+
+Bad: `TypeIs[int]` returning `isinstance(value, int) and value > 0` wrongly
+excludes nonpositive integers in the false branch. Use ordinary `bool` when no
+type refinement is needed, or `TypeGuard` for intentional positive-only
+narrowing. Do not copy `TypeGuard`'s invariant-container pattern where an
+immutable/covariant view or parsed copy suffices: aliases can mutate the
+original and invalidate the guarantee. Shared mutation, callbacks, and `await`
+can invalidate either predicate's narrowing; neither freezes the input.
+Test predicate acceptance/rejection and edge cases; checkers trust their
+declared result and cannot prove that the implementation is sound.
+
+Sources: [Python typing guide](https://typing.python.org/en/latest/guides/type_narrowing.html),
+[stdlib typing](https://docs.python.org/3/library/typing.html),
+[isinstance](https://docs.python.org/3/library/functions.html#isinstance), and
+[exhaustiveness](https://typing.python.org/en/latest/guides/unreachable.html).
 
 ## `functools.singledispatch` for foreign types
 
@@ -158,7 +216,7 @@ def _(value: datetime) -> str:
 - **`isinstance` chain that keeps growing** — a strong signal a `Protocol` +
   `@override` pair belongs here instead (see "Replace Conditional with
   Polymorphism" above).
-- **Widening a subtype's contract** — an override that accepts a narrower
+- **Breaking a subtype's contract** — an override that accepts a narrower
   input or raises a broader exception than its `Protocol`/`ABC` declares
   breaks Liskov Substitution even though `@override` alone cannot detect a
   narrowed *runtime* precondition — review call sites, not just signatures.

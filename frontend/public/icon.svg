@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Ekko</title>
+  <style>
+    .tile { fill: #18181b; }
+    .bubble { fill: #fafafa; }
+    .wave { stroke: #18181b; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #fafafa; }
+      .bubble { fill: #18181b; }
+      .wave { stroke: #fafafa; }
+    }
+  </style>
+  <rect class="tile" width="64" height="64" rx="14" />
+  <path class="bubble" d="M22 12h20a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10H28l-10 8v-9.2A10 10 0 0 1 12 34V22a10 10 0 0 1 10-10z" />
+  <path class="wave" d="M23 25v6M29 20v16M35 23v10M41 26v4" fill="none" stroke-linecap="round" stroke-width="4" />
+</svg>

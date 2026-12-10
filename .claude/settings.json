@@ -26,7 +26,6 @@
       "Bash(python *)",
       "Bash(pre-commit *)",
       "Bash(pytest *)",
-      "Bash(alembic *)",
       "Bash(ruff *)",
       "Bash(jq *)",
       "Bash(ls *)",
@@ -47,8 +46,7 @@
       "Bash(docker *)",
       "Bash(docker compose *)",
       "Bash(powershell *)",
-      "mcp__context7__*",
-      "mcp__gitnexus__*"
+      "mcp__context7__*"
     ],
     "ask": [
       "Bash(rm *)",
@@ -90,9 +88,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun",
+            "command": "uv",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.agents/guard/tool-guardian.ts"
+              "run",
+              "--no-project",
+              "--quiet",
+              "--python",
+              "3.14",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/.agents/guard/tool_guardian.py"
             ],
             "timeout": 30,
             "statusMessage": "Tool Guardian: enforcing read-only external resources..."
@@ -106,9 +110,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun",
+            "command": "uv",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.agents/guard/license-guardian.ts"
+              "run",
+              "--no-project",
+              "--quiet",
+              "--python",
+              "3.14",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/.agents/guard/license_guardian.py"
             ],
             "timeout": 45,
             "statusMessage": "License Guardian: checking dependency license policy..."
@@ -122,9 +132,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun",
+            "command": "uv",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.agents/guard/session-context.ts"
+              "run",
+              "--no-project",
+              "--quiet",
+              "--python",
+              "3.14",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/.agents/guard/session_context.py"
             ],
             "timeout": 30,
             "statusMessage": "Validating agent context entry files..."

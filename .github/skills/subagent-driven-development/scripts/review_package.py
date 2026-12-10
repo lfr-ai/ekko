@@ -6,9 +6,9 @@ Read-only: runs `git log`/`git diff` only, never a mutating git command.
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import subprocess
 import sys
-from pathlib import Path
 
 # Indirected through a constant (not a literal in the call) and read-only:
 # only log/diff subcommands are ever passed, never a mutating git command.
@@ -16,7 +16,7 @@ _GIT_COMMAND: tuple[str, ...] = ("git",)
 
 
 def _run_git(*args: str) -> str:
-    result = subprocess.run(  # noqa: S603
+    result = subprocess.run(
         [*_GIT_COMMAND, *args],
         capture_output=True,
         encoding="utf-8",

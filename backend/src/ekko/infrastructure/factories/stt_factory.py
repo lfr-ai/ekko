@@ -22,10 +22,9 @@ if TYPE_CHECKING:
 class _STTConfig(Protocol):
     """Configuration fields required by the STT factory."""
 
-    azure_speech_key: SecretStr | None
-    azure_speech_region: str
-    azure_speech_language: str
-    azure_speech_recognition_mode: str
+    key: SecretStr | None
+    region: str
+    language: str
 
 
 _logger = logging.getLogger(__name__)
@@ -50,9 +49,10 @@ class _StubSTT:
         """Initialize stub STT service.
 
         Args:
-            settings: Application configuration.
-            on_transcript: Ignored transcript callback for API compatibility.
-            emit_interim: Ignored interim-emission flag for API compatibility.
+            settings (_STTConfig): Application configuration.
+            on_transcript (Callable[[TranscriptSegment], object] | None): Ignored
+                transcript callback for API compatibility.
+            emit_interim (bool): Ignored interim-emission flag for API compatibility.
         """
         del on_transcript, emit_interim
         self.settings = settings
@@ -70,19 +70,17 @@ class _StubSTT:
         _logger.info("Stub speech-to-text stopped")
 
     async def ensure_queue(self, queue_name: str) -> None:
-        """Accept an audio source name for protocol compatibility.
-
-        Args:
-            queue_name: Audio source identifier.
-        """
-        _logger.debug("Stub speech-to-text source accepted", extra={"queue_name": queue_name})
+        """Accept an audio source name for protocol compatibility."""
+        _logger.debug(
+            "Stub speech-to-text source accepted", extra={"queue_name": queue_name}
+        )
 
     async def accept_bytes(self, queue_name: str, data: bytes) -> None:
         """Discard audio bytes because no transcriber is configured.
 
         Args:
-            queue_name: Audio source identifier.
-            data: Raw audio bytes.
+            queue_name (str): Audio source identifier.
+            data (bytes): Raw audio bytes.
         """
         del queue_name, data
 
@@ -99,12 +97,13 @@ def create_azure_speech_stt(
     stub implementation if Azure SDK is unavailable or credentials are missing.
 
     Args:
-        settings: Application configuration with Azure credentials.
-        on_transcript: Optional callback invoked for recognized transcripts.
-        emit_interim: Whether to emit interim recognition results.
+        settings (_STTConfig): Application configuration with Azure credentials.
+        on_transcript (Callable[[TranscriptSegment], object] | None): Optional
+            callback invoked for recognized transcripts.
+        emit_interim (bool): Whether to emit interim recognition results.
 
     Returns:
-        STTPort implementation (Azure or stub).
+        STTPort: STT implementation (Azure or stub).
 
     **Behavior:**
     - If Azure SDK available + credentials configured → AzureSpeechSTT
@@ -117,13 +116,12 @@ def create_azure_speech_stt(
         await stt.start()
     """
     try:
-        # Import lazily to avoid hard dependency during test collection
+        # Imported lazily so test collection does not require the Azure SDK.
         from ekko.infrastructure.stt.azure_speech_stt import (  # noqa: PLC0415
             AZURE_SPEECH_AVAILABLE,
             AzureSpeechSTT,
         )
 
-        # Check if Azure SDK is available
         if not AZURE_SPEECH_AVAILABLE:
             _logger.warning(
                 "Azure Speech SDK unavailable",
@@ -135,11 +133,10 @@ def create_azure_speech_stt(
                 emit_interim=emit_interim,
             )
 
-        # Check if credentials are configured
-        if settings.azure_speech_key is None:
+        if settings.key is None:
             _logger.warning(
                 "Azure Speech credentials missing",
-                extra={"reason": "EKKO_AZURE_SPEECH_KEY not set"},
+                extra={"reason": "EKKO_SPEECH__KEY not set"},
             )
             return _StubSTT(
                 settings=settings,
@@ -147,12 +144,11 @@ def create_azure_speech_stt(
                 emit_interim=emit_interim,
             )
 
-        # All good — create real Azure STT service
         _logger.info(
             "Creating Azure speech-to-text service",
             extra={
-                "region": settings.azure_speech_region,
-                "language": settings.azure_speech_language,
+                "region": settings.region,
+                "language": settings.language,
             },
         )
         return AzureSpeechSTT(

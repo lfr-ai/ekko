@@ -12,7 +12,7 @@ commands.
 
 ## When to use
 
-- An OpenSpec task list or approved plan has mostly independent work items.
+- An approved plan has mostly independent work items.
 - Each item can be completed with a self-contained brief and focused checks.
 - For tightly coupled tasks or tasks requiring frequent user decisions, work
   inline instead.

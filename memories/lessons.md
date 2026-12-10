@@ -15,3 +15,9 @@ is stale (the cited file moved/deleted, or the underlying tool changed).
   and the [pytest configuration reference](https://docs.pytest.org/en/stable/reference/reference.html#confval-strict_xfail).
 - Run naming guards against every source root in `PROJECT.md`; root-only
   defaults can pass without scanning a backend under `backend/src`.
+- Playwright Firefox crashed natively ("frame.evaluate: Page crashed") in the
+  axe scan while the Transcript textarea was named via `aria-labelledby` pointing
+  at a card-title `div`. A native `<Label htmlFor>` + `id` fixed it, and the axe
+  test needed no changes. Prefer native labels for form controls. See
+  [summarize-page.tsx](../frontend/src/presentation/pages/summarize-page.tsx)
+  and `bunx playwright test --project=firefox`.

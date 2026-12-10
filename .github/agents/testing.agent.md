@@ -4,7 +4,7 @@ description: Comprehensive testing strategies for unit, integration, and propert
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'backend-implementer', 'frontend-implementer', 'test-author', 'code-reviewer']
 disable-model-invocation: true
 user-invocable: true
-tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'gitnexus/*', 'context7/*', 'postman/*', 'playwright/*', 'chrome-devtools/*']
+tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'context7/*', 'postman/*', 'playwright/*', 'chrome-devtools/*']
 ---
 
 # Testing Agent

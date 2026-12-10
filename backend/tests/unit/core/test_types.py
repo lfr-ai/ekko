@@ -6,7 +6,14 @@ from typing import TypeAliasType
 
 import pytest
 
-from ekko.core.types import BaseDict, Confidence, JSONDict, MaxTokens, ModelDeploymentName, Temperature
+from ekko.core.types import (
+    BaseDict,
+    Confidence,
+    JSONDict,
+    MaxTokens,
+    ModelDeploymentName,
+    Temperature,
+)
 
 
 @pytest.mark.unit
@@ -35,16 +42,16 @@ class TestTransparentAliases:
 class TestMaxTokens:
     """Test MaxTokens scalar wrapper validation."""
 
-    def test_valid_value(self) -> None:
+    def test_value_within_bounds_is_accepted(self) -> None:
         """Accept positive integer within bounds."""
         assert MaxTokens(1024) == 1024
 
-    def test_zero_raises(self) -> None:
+    def test_zero_raises_value_error(self) -> None:
         """Reject zero value."""
         with pytest.raises(ValueError, match="must be positive"):
             MaxTokens(0)
 
-    def test_negative_raises(self) -> None:
+    def test_negative_raises_value_error(self) -> None:
         """Reject negative value."""
         with pytest.raises(ValueError, match="must be positive"):
             MaxTokens(-1)
@@ -54,22 +61,22 @@ class TestMaxTokens:
         with pytest.raises(ValueError, match="must not exceed"):
             MaxTokens(2_000_000)
 
-    def test_bool_raises(self) -> None:
+    def test_bool_raises_type_error(self) -> None:
         """Reject boolean input."""
         invalid_value = True
         with pytest.raises(TypeError, match="must be an integer"):
-            MaxTokens(invalid_value)  # type: ignore[arg-type]
+            MaxTokens(invalid_value)
 
-    def test_float_raises(self) -> None:
+    def test_float_raises_type_error(self) -> None:
         """Reject float input."""
         with pytest.raises(TypeError, match="must be an integer"):
-            MaxTokens(1.5)  # type: ignore[invalid-argument-type]
+            MaxTokens(1.5)
 
-    def test_boundary_one(self) -> None:
+    def test_minimum_value_is_accepted(self) -> None:
         """Accept minimum valid value."""
         assert MaxTokens(1) == 1
 
-    def test_boundary_max(self) -> None:
+    def test_maximum_value_is_accepted(self) -> None:
         """Accept maximum valid value."""
         assert MaxTokens(1_000_000) == 1_000_000
 
@@ -84,19 +91,19 @@ class TestMaxTokens:
 class TestTemperature:
     """Test Temperature scalar wrapper validation."""
 
-    def test_valid_float(self) -> None:
+    def test_float_within_range_is_accepted(self) -> None:
         """Accept float within range."""
         assert Temperature(0.7) == pytest.approx(0.7)
 
-    def test_zero_valid(self) -> None:
+    def test_zero_lower_bound_is_accepted(self) -> None:
         """Accept zero (lower bound)."""
         assert Temperature(0.0) == 0.0
 
-    def test_max_valid(self) -> None:
+    def test_upper_bound_is_accepted(self) -> None:
         """Accept 2.0 (upper bound)."""
         assert Temperature(2.0) == 2.0
 
-    def test_int_accepted(self) -> None:
+    def test_int_is_coerced_to_float(self) -> None:
         """Accept integer input (coerced to float)."""
         assert Temperature(1) == 1.0
 
@@ -110,16 +117,16 @@ class TestTemperature:
         with pytest.raises(ValueError, match="must be between"):
             Temperature(2.1)
 
-    def test_bool_raises(self) -> None:
+    def test_bool_raises_type_error(self) -> None:
         """Reject boolean input."""
         invalid_value = True
         with pytest.raises(TypeError, match="must be a numeric value"):
-            Temperature(invalid_value)  # type: ignore[arg-type]
+            Temperature(invalid_value)
 
-    def test_string_raises(self) -> None:
+    def test_string_raises_type_error(self) -> None:
         """Reject string input."""
         with pytest.raises(TypeError, match="must be a numeric value"):
-            Temperature("0.5")  # type: ignore[invalid-argument-type]
+            Temperature("0.5")
 
     def test_is_float_subclass(self) -> None:
         """Float-compatible scalar value."""
@@ -131,15 +138,15 @@ class TestTemperature:
 class TestConfidence:
     """Test Confidence scalar wrapper validation."""
 
-    def test_valid_value(self) -> None:
+    def test_value_within_range_is_accepted(self) -> None:
         """Accept float within [0.0, 1.0]."""
         assert Confidence(0.95) == pytest.approx(0.95)
 
-    def test_zero_valid(self) -> None:
+    def test_zero_lower_bound_is_accepted(self) -> None:
         """Accept zero (lower bound)."""
         assert Confidence(0.0) == 0.0
 
-    def test_one_valid(self) -> None:
+    def test_one_upper_bound_is_accepted(self) -> None:
         """Accept 1.0 (upper bound)."""
         assert Confidence(1.0) == 1.0
 
@@ -153,13 +160,13 @@ class TestConfidence:
         with pytest.raises(ValueError, match="must be between"):
             Confidence(1.01)
 
-    def test_bool_raises(self) -> None:
+    def test_bool_raises_type_error(self) -> None:
         """Reject boolean input."""
         invalid_value = True
         with pytest.raises(TypeError, match="must be a numeric value"):
-            Confidence(invalid_value)  # type: ignore[arg-type]
+            Confidence(invalid_value)
 
-    def test_int_accepted(self) -> None:
+    def test_int_bounds_are_accepted(self) -> None:
         """Accept integer 0 or 1."""
         assert Confidence(0) == 0.0
         assert Confidence(1) == 1.0

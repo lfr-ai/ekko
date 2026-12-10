@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
 
 from ekko.ai.pii.anonymizer import PIIAnonymizer
 from ekko.application.services import PIIService, SummarizerService
+from ekko.core.value_objects import ResolvedPrompt
 from ekko.presentation.api.exception_handlers import register_exception_handlers
 from ekko.presentation.api.routes.summarize import router
+
+if TYPE_CHECKING:
+    from ekko.core.enums import Prompt
 
 
 class _RecordingGateway:
     """Captures the prompt actually sent to the LLM gateway."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.last_user_prompt: str | None = None
 
     def chat(
@@ -32,13 +38,16 @@ class _RecordingGateway:
         return "summary of: " + user_prompt[:40]
 
 
-class _StaticPromptRegistry:
-    """Static prompt registry test double."""
+class _StaticPromptClient:
+    """Static prompt client test double."""
 
-    def load_prompt(self, prompt_key: str) -> str:
-        """Load the fixed summarize template."""
-        _ = prompt_key
-        return "Summarize:\n{content}"
+    selector = "static"
+
+    def resolve(self, prompt: Prompt) -> ResolvedPrompt:
+        """Resolve the fixed summarize template."""
+        return ResolvedPrompt(
+            prompt=prompt, version="1", text="Summarize:\n{{content}}"
+        )
 
 
 def _client(*, gateway: _RecordingGateway) -> TestClient:
@@ -48,8 +57,9 @@ def _client(*, gateway: _RecordingGateway) -> TestClient:
     pii_service = PIIService(anonymizer=PIIAnonymizer(), profile="standard")
     app.state.summarizer_service = SummarizerService(
         gateway=gateway,
-        prompt_registry=_StaticPromptRegistry(),
+        prompt_client=_StaticPromptClient(),
         pii_service=pii_service,
+        model="test-model",
     )
     return TestClient(app)
 
@@ -66,7 +76,9 @@ def test_summarize_returns_summary() -> None:
 
 def test_summarize_rejects_empty_chunks() -> None:
     """Reject an empty chunk list at the HTTP boundary."""
-    response = _client(gateway=_RecordingGateway()).post("/summarize", json={"chunks": []})
+    response = _client(gateway=_RecordingGateway()).post(
+        "/summarize", json={"chunks": []}
+    )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
@@ -75,7 +87,9 @@ def test_summarize_never_sends_raw_pii_to_the_gateway() -> None:
     """PII in submitted chunks must be anonymized before reaching the LLM gateway."""
     gateway = _RecordingGateway()
 
-    response = _client(gateway=gateway).post("/summarize", json={"chunks": ["Contact me at test@example.com"]})
+    response = _client(gateway=gateway).post(
+        "/summarize", json={"chunks": ["Contact me at test@example.com"]}
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert gateway.last_user_prompt is not None

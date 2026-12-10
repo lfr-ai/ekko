@@ -1,11 +1,16 @@
 """Unit tests for the summarizer application service."""
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from ekko.application.services.summarizer_service import SummarizerService
-from ekko.core.exceptions import PIIPolicyViolationError
+from ekko.core.exceptions import PIIPolicyViolationError, PromptError
 from ekko.core.policies.pii_policy import PIIPolicyError, PIIPolicyOutcome
-from ekko.core.ports import PromptRegistryError
+from ekko.core.value_objects import ResolvedPrompt
+
+if TYPE_CHECKING:
+    from ekko.core.enums import Prompt
 
 
 class DummyGateway:
@@ -25,26 +30,27 @@ class DummyGateway:
         return "summary:" + user_prompt[:20]
 
 
-class DummyPromptRegistryPort:
-    """Prompt registry test double returning configured text."""
+class DummyPromptPort:
+    """Prompt client test double returning configured text."""
 
-    def __init__(self, text: str = "Summarize:\n{content}"):
+    selector = "dummy"
+
+    def __init__(self, text: str = "Summarize:\n{{content}}"):
         self._text = text
 
-    def load_prompt(self, prompt_key: str) -> str:
-        """Load the configured prompt text."""
-        _ = prompt_key
-        return self._text
+    def resolve(self, prompt: Prompt) -> ResolvedPrompt:
+        """Resolve the configured prompt text."""
+        return ResolvedPrompt(prompt=prompt, version="1", text=self._text)
 
 
-class FailingPromptRegistryPort:
-    """Prompt registry test double that simulates a missing prompt."""
+class FailingPromptPort:
+    """Prompt client test double that simulates a missing prompt."""
 
-    def load_prompt(self, prompt_key: str) -> str:
-        """Raise a prompt registry lookup error."""
-        _ = prompt_key
-        msg = "not found"
-        raise PromptRegistryError(msg)
+    selector = "failing"
+
+    def resolve(self, prompt: Prompt) -> ResolvedPrompt:
+        """Raise a prompt client lookup error."""
+        raise PromptError(f"{prompt.value} not found")
 
 
 class PassthroughPIIService:
@@ -61,7 +67,9 @@ class RedactingPIIService:
     def anonymize(self, text: str) -> PIIPolicyOutcome:
         """Replace the supplied text with a marker."""
         _ = text
-        return PIIPolicyOutcome(anonymized_text="[REDACTED]", pii_found=True, match_count=1)
+        return PIIPolicyOutcome(
+            anonymized_text="[REDACTED]", pii_found=True, match_count=1
+        )
 
 
 class BlockingPIIService:
@@ -79,12 +87,13 @@ class BlockingPIIService:
 
 
 @pytest.mark.unit
-def test_summarizer_basic() -> None:
+def test_summarizer_returns_summary_with_default_doubles() -> None:
     """Summarize chunks with the default test doubles."""
     svc = SummarizerService(
         gateway=DummyGateway(),
-        prompt_registry=DummyPromptRegistryPort(),
+        prompt_client=DummyPromptPort(),
         pii_service=PassthroughPIIService(),
+        model="test-model",
     )
     chunks = ["This is a first chunk.", "Second chunk with more details."]
     s = svc.summarize(chunks)
@@ -97,8 +106,9 @@ def test_summarizer_file_not_found_uses_fallback() -> None:
     gateway = DummyGateway()
     svc = SummarizerService(
         gateway=gateway,
-        prompt_registry=FailingPromptRegistryPort(),
+        prompt_client=FailingPromptPort(),
         pii_service=PassthroughPIIService(),
+        model="test-model",
     )
     chunks = ["Test chunk"]
 
@@ -112,8 +122,9 @@ def test_summarizer_sends_anonymized_text_to_gateway() -> None:
     """PII service output is sent to the gateway instead of raw text."""
     svc = SummarizerService(
         gateway=DummyGateway(),
-        prompt_registry=DummyPromptRegistryPort(),
+        prompt_client=DummyPromptPort(),
         pii_service=RedactingPIIService(),
+        model="test-model",
     )
 
     result = svc.summarize(["Ring mig på 12345678"])
@@ -127,8 +138,9 @@ def test_summarizer_raises_on_pii_policy_violation() -> None:
     """Blocking PII policy outcomes raise an application error."""
     svc = SummarizerService(
         gateway=DummyGateway(),
-        prompt_registry=DummyPromptRegistryPort(),
+        prompt_client=DummyPromptPort(),
         pii_service=BlockingPIIService(),
+        model="test-model",
     )
 
     with pytest.raises(PIIPolicyViolationError):

@@ -15,40 +15,71 @@ Project-specific overlay for the portable agent configuration.
 - Backend package manager/task runner: `uv` + Task
 - Frontend package manager: Bun (`frontend/package.json` pins the version)
 - Main commands: `task dev`, `task test`, `task lint`, `task lint:api`,
-  `task spec:validate`, `task typecheck`, `task check`
+  `task typecheck`, `task check`, `task pre-commit`,
+  `task agent-config:validate`
 
 ## Architecture
 
 - Backend dependency flow: `config → core → {ai | infrastructure} → application → presentation → composition → cli`
-- Frontend dependency flow: `domain → infrastructure → application → presentation → router`; `lib` is shared
+- Frontend dependency flow: `domain → infrastructure → application → presentation`; `lib` is shared
 - Composition roots: `ekko.composition.app_factory:create_app` and `frontend/src/main.tsx`
-- Boundary contracts: `core/ports`, REST/OpenAPI, Strawberry GraphQL, and frontend GraphQL documents
+- Boundary contracts: `core/ports` and REST/OpenAPI
 
 ## Ubiquitous language
 
 - **Transcript** — timestamped speech-to-text text emitted by an audio source.
 - **Conversation** — an ordered interaction containing messages and transcripts.
-- **Prompt version** — immutable prompt content selected by the prompt registry.
+- **Prompt version** — identifier for the content resolved by the configured prompt source.
 - **PII policy** — profile controlling anonymization before text crosses an AI boundary.
 
-## Specs, decisions, and code intelligence
+## Package ownership and tests
 
-- Specs: `openspec/specs/`
-- Significant decisions: `openspec/changes/archive/` and focused documents under `docs/`
-- Code graph/index: GitNexus repository `ekko`; refresh with `gitnexus analyze`
-  (the Dev Container installs the pinned CLI with Bun). Resources:
-  `gitnexus://repo/ekko/context`, `gitnexus://repo/ekko/clusters`, and
-  `gitnexus://repo/ekko/processes`.
+- `backend/` owns Python source, tests, migrations, runtime dependencies,
+  backend scripts, and executable packaging. `frontend/` owns UI source,
+  browser tests, frontend tooling, and Bun dependencies.
+- Root configuration is orchestration only (Taskfile, pre-commit, CI, agent
+  config). Python tool config (`ruff.toml`, `ty.toml`, `pytest.ini`,
+  `.python-version`) lives in `backend/`; `.agents/guard/` validates agent config.
+- `task test` is the fast unit gate; `task test:all` runs every Python and
+  frontend component test; `task test:e2e` runs the Playwright browser journeys.
+- Architecture and decisions live in `docs/`; executable tests describe behavior.
+
+## Agent packages (APM)
+
+- Shared agent capabilities come from `lfr-ai/agent-kit` through APM:
+  `apm.yml` pins the generated `fullstack`, `ai`, `bicep`, and `terraform` profiles at a
+  release tag. The `starter-*` profiles are avoided because they add the
+  graph/spec workflow bundle; `apm-policy.yml` allowlists only this closure and
+  its MCP servers (fail-closed).
+- MCP manifests (`.mcp.json`, `.vscode/mcp.json`, `.claude/mcp.json`) mirror
+  the server pins declared by those packages, minus
+  `storybook` (opt-in catalog) and `azure` (provided by the Azure MCP editor
+  extension). Bump them together with the agent-kit tag.
+- Install: `apm install --target copilot,claude --no-trust-bin`; audit:
+  `apm audit --ci --policy ./apm-policy.yml`. Commit `apm.yml` and
+  `apm.lock.yaml`; never hand-edit the lock or copy package files manually.
+- Without a global install, run APM as `uvx --from apm-cli==0.35.1 apm ...`.
+- Validate the local policy explicitly with
+  `apm policy status --policy-source ./apm-policy.yml --check`; an unqualified
+  policy-status command discovers organization policy, not this local file.
+- Install requires the pinned agent-kit tag (`v0.1.0`) to be published.
+- agent-kit's `platform-kit-runtime` Python package is not adopted: it is
+  unpublished, and ekko keeps its own logging, problem-details, and middleware.
 
 ## Data and persistence
 
-- Local persistence: SQLite configured by `DatabaseSettings`
-- ORM and migrations: `backend/src/ekko/infrastructure/db/` and `backend/alembic/`
+- None: the app is stateless. Transcripts and summaries live only in the
+  request and browser; Redis (optional) holds rate-limit counters and
+  transcript fan-out.
 
 ## CI and deployment
 
 - CI: `.github/workflows/`
-- Deployment: Azure Container Apps defined under `azure/iac/`; local desktop packaging uses PyInstaller
+- Deployment: Azure Container Apps defined twice under `azure/iac/` — Bicep in
+  `bicep/` and an equivalent azapi Terraform module in `terraform/`, sharing the
+  APIM policies in `policies/` (keyless Azure OpenAI, Application Insights, Key
+  Vault, Managed Redis). Change both together; local desktop packaging uses
+  PyInstaller
 
 Keep procedures in skills, behavior in specs, operational detail in focused docs,
 and transient discoveries in repository memory.

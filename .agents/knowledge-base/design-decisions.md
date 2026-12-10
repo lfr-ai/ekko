@@ -1,17 +1,16 @@
 # Design decisions
 
-## Local-first SQLite
+## Stateless backend
 
-SQLite is the local desktop/test persistence default. It is not shared storage
-for horizontally scaled Azure Container Apps; production persistence requires a
-separate deliberate database decision.
+There is no database. Shared runtime state (rate limits, transcript fan-out)
+lives in Redis when `EKKO_REDIS__URL` is set. Adding persistence requires a
+separate deliberate datastore decision.
 
-## GraphQL is selective
+## One HTTP contract
 
-GraphQL exposes only the read-only `promptCatalog` query — no mutations,
-subscriptions, or WebSocket transport. Live transcripts stream over REST SSE
-(`/transcripts/stream`), and operational health remains REST because platform
-probes need fixed, cacheable HTTP endpoints.
+REST/OpenAPI covers commands and the read-only prompt catalog (`GET /prompts`).
+Template content is opt-in via `include_content=true`. Live transcripts use
+SSE (`/transcripts/stream`); platform probes use fixed health endpoints.
 
 ## Multi-runtime agent configuration
 
@@ -22,5 +21,5 @@ identity tokens.
 
 ## Lean active MCP inventory
 
-Only Context7 and GitNexus are active. Storybook and Figma remain opt-in because
-they require a local service or external authorization.
+The MCP manifests define the active inventory. Storybook and Figma remain opt-in
+because they require a local service or external authorization.

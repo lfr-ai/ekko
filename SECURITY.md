@@ -1,11 +1,35 @@
-# Security
+# Security policy
 
-If you discover a security issue, please report it to the repository owners
-privately.
+## Reporting a vulnerability
 
-Responsible disclosure: if you find a security vulnerability, please email
-[lfr@tik-ai.dk](mailto:lfr@tik-ai.dk) with details. Do not open an issue publicly.
+Do not open a public issue, discussion, or pull request for a vulnerability.
+Use **Security → Report a vulnerability** on
+[lfr-ai/ekko](https://github.com/lfr-ai/ekko/security). If that form is
+unavailable, email [lfr@tik-ai.dk](mailto:lfr@tik-ai.dk).
 
-This project does not assume Azure Key Vault. Provide secrets via environment
-variables, your platform's secret store (App Service/Container Apps secrets),
-or a secret manager of your choice. Do not commit secrets to the repository.
+Include the affected commit or release, a minimal reproduction with synthetic
+data, and the impact. Never attach real transcripts, audio, API keys, or
+personal data. Ekko is maintained on a best-effort basis: there is no response
+SLA or bug bounty, but reports are acknowledged and fixed privately before
+public disclosure.
+
+## Supported versions
+
+Ekko is pre-release (0.x). Only the latest commit on `master` and the newest
+release, if one exists, receive security fixes.
+
+## Deployment boundaries
+
+- Ekko defaults to local desktop use. The API binds to `127.0.0.1` by default and
+  auto-authenticates every request as a local user; it has no multi-user
+  authentication. Do not expose it to a network without adding your own
+  authentication and TLS in front of it.
+- Containers bind to `0.0.0.0` for ingress, not as an authorization boundary.
+  Keep Azure ingress private or enforce identity at the gateway, prevent direct
+  backend bypass, and configure trusted proxies only in that deployment.
+- Text is PII-anonymized with regex rules before it reaches an LLM.
+  This reduces exposure but does not guarantee that all personal data is
+  removed; review the configured provider's data-handling terms.
+- Provide secrets through environment variables (see `.env.example`), your
+  platform's secret store, or a secret manager. Never commit secrets;
+  `detect-secrets` runs on every commit.

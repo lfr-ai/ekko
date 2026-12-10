@@ -2,20 +2,7 @@
 
 from __future__ import annotations
 
-from enum import IntEnum, auto, unique
-
-from ekko.core.enums.base import ParseableEnum
-
-
-@unique
-class AudioFormat(ParseableEnum):
-    """Supported audio container/codec formats."""
-
-    WAV = auto()
-    FLAC = auto()
-    MP3 = auto()
-    OGG = auto()
-    PCM16 = auto()
+from enum import IntEnum, StrEnum, unique
 
 
 @unique
@@ -39,21 +26,11 @@ class SampleRate(IntEnum):
 
 
 @unique
-class BitDepth(IntEnum):
-    """Audio sample bit depth."""
-
-    BITS_8 = 8
-    BITS_16 = 16
-    BITS_24 = 24
-    BITS_32 = 32
-
-
-@unique
-class AudioQueueName(ParseableEnum):
+class AudioQueueName(StrEnum):
     """Named audio stream queues for the STT pipeline."""
 
     SYSTEM = "sys-queue"
     MICROPHONE = "mic-queue"
 
 
-__all__ = ["AudioChannel", "AudioFormat", "AudioQueueName", "BitDepth", "SampleRate"]
+__all__ = ["AudioChannel", "AudioQueueName", "SampleRate"]

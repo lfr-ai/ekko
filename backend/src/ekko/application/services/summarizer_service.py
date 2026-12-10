@@ -2,27 +2,30 @@
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
+import logging
 from typing import TYPE_CHECKING, Protocol, final
 
 from ekko.core.enums import Prompt
-from ekko.core.exceptions import PIIPolicyViolationError
-from ekko.core.ports.external.prompt_registry import PromptRegistryError
+from ekko.core.exceptions import PIIPolicyViolationError, PromptError
 from ekko.core.types import MaxTokens, ModelDeploymentName, Temperature
+from ekko.core.value_objects import ResolvedPrompt
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from ekko.core.policies.pii_policy import PIIPolicyOutcome
-    from ekko.core.ports import ChatPort, PromptRegistryPort
+    from ekko.core.ports import ChatPort, PromptPort
 
 
 _logger = logging.getLogger(__name__)
-_FALLBACK_SUMMARY_TEMPLATE = "Summarize the following content concisely:\n{content}"
+_FALLBACK_SUMMARY_PROMPT = ResolvedPrompt(
+    prompt=Prompt.SUMMARY_CHUNKS,
+    version="fallback",
+    text="Summarize the following content concisely:\n{{content}}",
+)
 _SUMMARIZER_SYSTEM_PROMPT = "Summarizer"
 
-_DEFAULT_SUMMARIZER_MODEL = "gpt-4o-mini"
 _SUMMARIZER_MAX_TOKENS = MaxTokens(512)
 _SUMMARIZER_TEMPERATURE = Temperature(0.0)
 
@@ -38,41 +41,34 @@ class _PIITextPolicy(Protocol):
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SummarizerService:
-    """Orchestrates multi-chunk summarization via the prompt registry."""
+    """Orchestrates multi-chunk summarization via the prompt client."""
 
     gateway: ChatPort
-    prompt_registry: PromptRegistryPort
+    prompt_client: PromptPort
     pii_service: _PIITextPolicy
-    model: ModelDeploymentName = _DEFAULT_SUMMARIZER_MODEL
+    model: ModelDeploymentName
 
     def summarize(self, chunks: Iterable[str]) -> str:
-        """Summarize a list of text chunks into a single summary.
+        """Summarize text chunks into one summary of their anonymized content.
 
         Every chunk is passed through the PII policy first; raw text never
         reaches the ChatPort gateway. Keeps orchestration at application
         level (PII enforcement, chunking, prompt assembly).
-
-        Args:
-            chunks (Iterable[str]): Transcript or other text chunks to summarize.
-
-        Returns:
-            str: Combined summary of the anonymized chunks.
         """
         materialized_chunks = tuple(chunks)
         safe_chunks = tuple(self._anonymize(chunk) for chunk in materialized_chunks)
 
         system_prompt = _SUMMARIZER_SYSTEM_PROMPT
         try:
-            template = self.prompt_registry.load_prompt(Prompt.SUMMARY_CHUNKS)
-        except PromptRegistryError as exc:
+            prompt = self.prompt_client.resolve(Prompt.SUMMARY_CHUNKS)
+        except PromptError as exc:
             _logger.warning(
                 "Summary prompt unavailable; using fallback",
                 extra={"prompt_key": Prompt.SUMMARY_CHUNKS, "error": str(exc)},
             )
-            template = _FALLBACK_SUMMARY_TEMPLATE
+            prompt = _FALLBACK_SUMMARY_PROMPT
 
-        payload = "\n\n".join(safe_chunks)
-        user_prompt = template.replace("{content}", payload)
+        user_prompt = prompt.compile(content="\n\n".join(safe_chunks))
 
         summary = self.gateway.chat(
             system_prompt=system_prompt,
@@ -83,7 +79,11 @@ class SummarizerService:
         )
         _logger.info(
             "Summarization completed",
-            extra={"chunk_count": len(materialized_chunks), "summary_length": len(summary)},
+            extra={
+                "chunk_count": len(materialized_chunks),
+                "summary_length": len(summary),
+                "prompt_version": prompt.version,
+            },
         )
         return summary
 

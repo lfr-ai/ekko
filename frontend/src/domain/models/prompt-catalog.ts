@@ -5,7 +5,7 @@ export interface PromptCatalogEntry {
 
 export interface PromptCatalog {
   readonly prompts: ReadonlyArray<PromptCatalogEntry>;
-  readonly versionSet: string;
+  readonly selector: string;
 }
 
 export type LoadPromptCatalog = (includeContent: boolean) => Promise<PromptCatalog>;

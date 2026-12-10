@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-import pytest
+from typing import TYPE_CHECKING
+
 from fastapi import status
+import pytest
+
+if TYPE_CHECKING:
+    from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.integration
 
@@ -11,7 +16,7 @@ pytestmark = pytest.mark.integration
 class _FakeStreamController:
     """Stream controller test double for composed API tests."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.commands: list[str] = []
         self.device_check_calls = 0
 
@@ -25,7 +30,7 @@ class _FakeStreamController:
         """Complete the application-owned controller lifecycle."""
 
 
-def test_pii_anonymization_uses_rest(integration_client) -> None:
+def test_pii_anonymization_uses_rest(integration_client: TestClient) -> None:
     """Redact sensitive text through the canonical REST API."""
     response = integration_client.post(
         "/pii/anonymize",
@@ -39,7 +44,7 @@ def test_pii_anonymization_uses_rest(integration_client) -> None:
     assert "integration-test@example.com" not in payload["anonymized_text"]
 
 
-def test_stream_commands_use_rest(integration_client) -> None:
+def test_stream_commands_use_rest(integration_client: TestClient) -> None:
     """Start and pause audio through canonical REST commands."""
     controller = _FakeStreamController()
     integration_client.app.state.controller = controller
@@ -53,8 +58,17 @@ def test_stream_commands_use_rest(integration_client) -> None:
     assert controller.commands == ["start_stream", "pause_stream"]
 
 
-def test_retired_api_contracts_are_absent(integration_client) -> None:
+def test_retired_api_contracts_are_absent(integration_client: TestClient) -> None:
     """Keep removed compatibility endpoints out of the composed app."""
-    assert integration_client.post("/start_stream").status_code == status.HTTP_404_NOT_FOUND
-    assert integration_client.post("/pause_stream").status_code == status.HTTP_404_NOT_FOUND
-    assert integration_client.post("/graphql/graphql").status_code == status.HTTP_404_NOT_FOUND
+    assert (
+        integration_client.post("/start_stream").status_code
+        == status.HTTP_404_NOT_FOUND
+    )
+    assert (
+        integration_client.post("/pause_stream").status_code
+        == status.HTTP_404_NOT_FOUND
+    )
+    assert (
+        integration_client.post("/graphql/graphql").status_code
+        == status.HTTP_404_NOT_FOUND
+    )

@@ -15,7 +15,9 @@ from ekko.core.value_objects import TranscriptSegment
 async def test_publish_delivers_each_segment_to_every_subscriber() -> None:
     """Fan out one transcript without destructive subscriber competition."""
     broadcaster = TranscriptBroadcaster()
-    segment = TranscriptSegment(text="hello", source="microphone", timestamp=datetime.now(UTC))
+    segment = TranscriptSegment(
+        text="hello", source="microphone", timestamp=datetime.now(UTC)
+    )
 
     async with broadcaster.subscribe() as first, broadcaster.subscribe() as second:
         broadcaster.publish(segment)

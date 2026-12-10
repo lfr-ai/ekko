@@ -9,7 +9,6 @@ from fastapi.middleware.cors import CORSMiddleware
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-    from ekko.config.base import BaseAppConfig
 
 _LOCAL_ORIGINS = [
     "http://localhost:3000",
@@ -19,9 +18,8 @@ _LOCAL_ORIGINS = [
 ]
 
 
-def setup_cors(app: FastAPI, *, settings: BaseAppConfig) -> None:
+def setup_cors(app: FastAPI) -> None:
     """Add CORS middleware allowing localhost origins (local-only app)."""
-    _ = settings
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_LOCAL_ORIGINS,

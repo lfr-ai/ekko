@@ -1,54 +1,40 @@
-"""Application-level Prometheus metrics for Ekko.
+"""OpenTelemetry metric instruments for Ekko.
 
-Defines domain-specific metrics for the audio-streaming, transcription,
-and summarization pipeline. Exposed alongside HTTP metrics at ``/metrics``.
+Instruments are created through the OpenTelemetry API meter. They are no-ops
+until a meter provider is installed (the Azure Monitor distro installs one when
+``APPLICATIONINSIGHTS_CONNECTION_STRING`` is set), so importing this module never
+starts an exporter or exposes an endpoint.
 """
 
 from __future__ import annotations
 
 from typing import Final
 
-from prometheus_client import Counter, Gauge, Histogram
+from opentelemetry import metrics
 
-# ── Transcription ─────────────────────────────────────────────
+_METER = metrics.get_meter("ekko")
 
-TRANSCRIPTION_SEGMENTS_TOTAL: Final[Counter] = Counter(
-    "ekko_transcription_segments_total",
-    "Total transcript segments produced by the STT pipeline.",
-    ("source",),
+# GenAI semantic conventions: https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-metrics/
+LLM_OPERATION_DURATION: Final[metrics.Histogram] = _METER.create_histogram(
+    "gen_ai.client.operation.duration",
+    unit="s",
+    description="Duration of LLM completion requests.",
 )
 
-# ── LLM / Chat ───────────────────────────────────────────────
-
-LLM_REQUESTS_TOTAL: Final[Counter] = Counter(
-    "ekko_llm_requests_total",
-    "Total LLM completion requests.",
-    ("operation", "status"),
+LLM_TOKEN_USAGE: Final[metrics.Histogram] = _METER.create_histogram(
+    "gen_ai.client.token.usage",
+    unit="{token}",
+    description="Tokens used per LLM completion request.",
 )
 
-LLM_REQUEST_DURATION_SECONDS: Final[Histogram] = Histogram(
-    "ekko_llm_request_duration_seconds",
-    "LLM completion request duration in seconds.",
-    ("operation",),
-    buckets=(0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0),
+LLM_COST: Final[metrics.Counter] = _METER.create_counter(
+    "ekko.llm.cost",
+    unit="USD",
+    description="Estimated LLM request cost when cost tracking is enabled.",
 )
 
-# Optional cost and token tracking (only recorded when cost tracking is enabled)
-LLM_REQUEST_TOKENS_TOTAL: Final[Counter] = Counter(
-    "ekko_llm_request_tokens_total",
-    "Total tokens used in LLM requests (input + output).",
-    ("operation", "token_type"),  # token_type: input, output
-)
-
-LLM_REQUEST_COST_TOTAL: Final[Counter] = Counter(
-    "ekko_llm_request_cost_usd_total",
-    "Total cost of LLM requests in USD (when cost tracking is enabled).",
-    ("operation",),
-)
-
-# ── Audio Streaming ───────────────────────────────────────────
-
-AUDIO_STREAMS_ACTIVE: Final[Gauge] = Gauge(
-    "ekko_audio_streams_active",
-    "Currently active audio capture streams.",
+AUDIO_STREAMS_ACTIVE: Final[metrics.UpDownCounter] = _METER.create_up_down_counter(
+    "ekko.audio.streams.active",
+    unit="{stream}",
+    description="Currently active audio capture streams.",
 )

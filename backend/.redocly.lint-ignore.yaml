@@ -1,0 +1,6 @@
+# Accepted findings that the rules in redocly.yaml cannot express.
+../docs/api/openapi.json:
+  struct:
+    # FastAPI's EventSourceResponse emits `itemSchema` for text/event-stream, which `struct` does not know.
+    - >-
+      #/paths/~1transcripts~1stream/get/responses/200/content/text~1event-stream/itemSchema

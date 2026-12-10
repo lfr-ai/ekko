@@ -60,11 +60,11 @@ Only after the contract step above confirms nothing reads it:
 - Drop in its own migration, separate from any expand step for a replacement.
 - `downgrade()` should recreate the shape (even empty) so a rollback does not
   leave the schema stuck — verify this is not a no-op via
-  `scripts/check_migration_safety.py`.
+  [`check_migration_safety.py`](../scripts/check_migration_safety.py).
 
 ## Related
 
-- `scripts/check_migration_safety.py` — statically flags several of the
+- [`check_migration_safety.py`](../scripts/check_migration_safety.py) — statically flags several of the
   anti-patterns above (direct `nullable=False`, destructive drops, empty
   `downgrade()`).
 - `database.instructions.md` / `database.md` rule — SQLAlchemy/ORM conventions

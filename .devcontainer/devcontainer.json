@@ -7,22 +7,22 @@
     "ghcr.io/devcontainers/features/node:2": {
       "version": "24.21.0",
       "nodeGypDependencies": false
+    },
+    "ghcr.io/devcontainers/features/terraform:1": {
+      "version": "1.17.3",
+      "tflint": "0.66.0"
     }
   },
   "forwardPorts": [
     8000,
-    5173,
-    6006
+    3000
   ],
   "portsAttributes": {
     "8000": {
       "label": "Ekko API"
     },
-    "5173": {
+    "3000": {
       "label": "Ekko Frontend"
-    },
-    "6006": {
-      "label": "Storybook"
     }
   },
   "mounts": [
@@ -49,6 +49,7 @@
         "ms-azuretools.vscode-azure-github-copilot",
         "ms-azuretools.vscode-azure-mcp-server",
         "ms-azuretools.vscode-bicep",
+        "hashicorp.terraform",
         "ms-vscode.azurecli",
         "ms-mssql.mssql",
         "mtxr.sqltools",

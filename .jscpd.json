@@ -1,0 +1,14 @@
+{
+  "threshold": 3,
+  "reporters": ["console"],
+  "format": ["python", "typescript", "tsx", "javascript", "jsx", "bicep"],
+  "ignore": [
+    "**/.git/**",
+    "**/.github/**",
+    "**/.claude/**",
+    "**/.agents/**",
+    "**/.devcontainer/**",
+    "**/docs/**",
+    "**/memories/**"
+  ]
+}

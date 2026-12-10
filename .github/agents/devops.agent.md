@@ -4,7 +4,7 @@ description: DevOps and infrastructure specialist for Docker, CI/CD, deployment,
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'devops-implementer', 'code-reviewer', 'security-reviewer', 'contract-iac-lint']
 disable-model-invocation: true
 user-invocable: true
-tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'microsoft-learn/*', 'github/*', 'gitnexus/*', 'context7/*', 'postman/*']
+tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'microsoft-learn/*', 'github/*', 'context7/*', 'postman/*']
 ---
 
 # DevOps Agent

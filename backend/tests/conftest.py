@@ -1,22 +1,56 @@
-"""Root test configuration.
+"""Root test configuration for backend tests.
 
-Sets up environment for all test sessions and provides shared fixtures.
+Sets up environment for all backend test sessions and provides shared fixtures
+for unit, integration, property, performance, and e2e tests.
 """
 
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING
 
 import pytest
 
-# Force test environment
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from ekko.config.base import AppConfig
+
+# Force deterministic test environment
 os.environ.setdefault("EKKO_ENVIRONMENT", "test")
+os.environ.setdefault("EKKO_AUDIO__DISABLED", "true")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _test_environment() -> Generator[None]:
+    """Force deterministic environment for all tests."""
+    from ekko.config.base import get_config
+
+    previous_environment = os.environ.get("EKKO_ENVIRONMENT")
+    previous_disable_audio = os.environ.get("EKKO_AUDIO__DISABLED")
+
+    os.environ["EKKO_ENVIRONMENT"] = "test"
+    os.environ["EKKO_AUDIO__DISABLED"] = "true"
+    get_config.cache_clear()
+
+    yield
+
+    get_config.cache_clear()
+    if previous_environment is None:
+        os.environ.pop("EKKO_ENVIRONMENT", None)
+    else:
+        os.environ["EKKO_ENVIRONMENT"] = previous_environment
+
+    if previous_disable_audio is None:
+        os.environ.pop("EKKO_AUDIO__DISABLED", None)
+    else:
+        os.environ["EKKO_AUDIO__DISABLED"] = previous_disable_audio
 
 
 @pytest.fixture(autouse=True)
-def _clear_settings_cache():
+def _clear_settings_cache() -> Generator[None]:
     """Clear settings cache between tests for deterministic behavior."""
-    from ekko.config.runtime import get_config
+    from ekko.config.base import get_config
 
     get_config.cache_clear()
     yield
@@ -24,51 +58,9 @@ def _clear_settings_cache():
 
 
 @pytest.fixture
-def settings():
+def settings() -> AppConfig:
     """Provide a fresh test settings instance."""
-    from ekko.config.base import BaseAppConfig
+    from ekko.config.base import AppConfig
     from ekko.config.enums import Environment
 
-    return BaseAppConfig(environment=Environment.TEST, debug=False)
-
-
-@pytest.fixture
-def app(settings):
-    """Create a FastAPI test app with dependency overrides."""
-    from ekko.composition import create_app
-
-    return create_app()
-
-
-@pytest.fixture
-def client(app):
-    """Create a test client for the FastAPI app."""
-    from fastapi.testclient import TestClient
-
-    with TestClient(app, raise_server_exceptions=False) as c:
-        yield c
-
-
-# Factory fixtures
-@pytest.fixture
-def conversation_factory():
-    """Provide ConversationFactory for test data generation."""
-    from tests.factories import ConversationFactory
-
-    return ConversationFactory
-
-
-@pytest.fixture
-def message_factory():
-    """Provide MessageFactory for test data generation."""
-    from tests.factories import MessageFactory
-
-    return MessageFactory
-
-
-@pytest.fixture
-def transcript_factory():
-    """Provide TranscriptFactory for test data generation."""
-    from tests.factories import TranscriptFactory
-
-    return TranscriptFactory
+    return AppConfig(environment=Environment.TEST, _env_file=None)

@@ -19,6 +19,11 @@ class TranscriptBroadcaster:
     """Broadcast each transcript segment to every active subscriber."""
 
     def __init__(self, *, queue_size: int = _SUBSCRIBER_QUEUE_SIZE):
+        """Create a broadcaster with no subscribers.
+
+        Args:
+            queue_size (int): Maximum buffered segments per subscriber queue.
+        """
         self._queue_size = queue_size
         self._subscribers: set[asyncio.Queue[TranscriptSegment]] = set()
 
@@ -32,7 +37,9 @@ class TranscriptBroadcaster:
     @asynccontextmanager
     async def subscribe(self) -> AsyncGenerator[asyncio.Queue[TranscriptSegment]]:
         """Provide a bounded queue for one subscriber's lifetime."""
-        queue: asyncio.Queue[TranscriptSegment] = asyncio.Queue(maxsize=self._queue_size)
+        queue: asyncio.Queue[TranscriptSegment] = asyncio.Queue(
+            maxsize=self._queue_size
+        )
         self._subscribers.add(queue)
         try:
             yield queue

@@ -1,27 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadPromptCatalog } from "@/domain/models/prompt-catalog";
 import { PromptCatalogPage } from "@/presentation/pages/prompt-catalog-page";
-
-function TestPage({ loadCatalog }: { readonly loadCatalog: LoadPromptCatalog }) {
-  const [includeContent, setIncludeContent] = useState(false);
-  return (
-    <PromptCatalogPage
-      includeContent={includeContent}
-      loadCatalog={loadCatalog}
-      onIncludeContentChange={setIncludeContent}
-    />
-  );
-}
 
 function _renderPage(loadCatalog: LoadPromptCatalog) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <TestPage loadCatalog={loadCatalog} />
+      <PromptCatalogPage loadCatalog={loadCatalog} />
     </QueryClientProvider>,
   );
 }
@@ -35,19 +23,28 @@ describe("PromptCatalogPage", () => {
           key: "summary_chunks",
         },
       ],
-      versionSet: "experimental",
+      selector: "filesystem",
     }));
     const user = userEvent.setup();
     _renderPage(loadCatalog);
 
-    expect(await screen.findByRole("heading", { name: "Active prompts" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "summary_chunks" })).toBeInTheDocument();
+    expect(screen.getByText("Source: filesystem")).toBeInTheDocument();
     expect(loadCatalog).toHaveBeenCalledWith(false);
     expect(screen.queryByText("Summarize this content")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("checkbox", { name: "Include template content" }));
+    await user.click(screen.getByRole("switch", { name: "Show content" }));
 
     expect(await screen.findByText("Summarize this content")).toBeInTheDocument();
     expect(loadCatalog).toHaveBeenLastCalledWith(true);
+  });
+
+  it("shows an empty state when no prompts are registered", async () => {
+    _renderPage(
+      vi.fn<LoadPromptCatalog>().mockResolvedValue({ prompts: [], selector: "langfuse" }),
+    );
+
+    expect(await screen.findByText("No prompts are registered.")).toBeInTheDocument();
   });
 
   it("announces loading failures", async () => {

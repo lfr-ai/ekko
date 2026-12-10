@@ -1,12 +1,12 @@
 ---
 description: Specification-Driven Development — scenario authoring rules
-applyTo: "docs/specs/**/*.md, openspec/specs/**/*.md, openspec/changes/**/specs/**/*.md"
+applyTo: "docs/specs/**/*.md"
 ---
 
 # SDD Instructions
 
-Apply these rules to all spec files in `docs/specs/` and `openspec/specs/`.
-Scenario format, OpenSpec workflow, and worked examples live in the `sdd`
+Apply these rules to all spec files in `docs/specs/`.
+Scenario format, spec-first workflow, and worked examples live in the `sdd`
 skill (`.agents/skills/sdd/SKILL.md`) — pull it up for deep patterns.
 
 ## Core Rule

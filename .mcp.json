@@ -2,56 +2,67 @@
   "mcpServers": {
     "context7": {
       "type": "http",
-      "url": "https://mcp.context7.com/mcp"
-    },
-    "gitnexus": {
-      "command": "gitnexus",
-      "args": [
-        "mcp"
-      ],
-      "cwd": "."
+      "url": "https://mcp.context7.com/mcp/oauth"
     },
     "microsoft-learn": {
       "type": "http",
       "url": "https://learn.microsoft.com/api/mcp"
     },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "X-MCP-Toolsets": "repos,issues,pull_requests,actions",
+        "X-MCP-Readonly": "true",
+        "X-MCP-Lockdown": "true"
+      }
+    },
+    "postman": {
+      "type": "http",
+      "url": "https://mcp.postman.com/minimal"
+    },
+    "playwright": {
+      "command": "bunx",
+      "args": [
+        "--bun",
+        "@playwright/mcp@0.0.85",
+        "--isolated",
+        "--headless"
+      ]
+    },
     "chrome-devtools": {
       "command": "bunx",
       "args": [
-        "chrome-devtools-mcp@1.9.0",
+        "--bun",
+        "chrome-devtools-mcp@1.12.0",
         "--isolated",
         "--headless",
         "--no-usage-statistics",
         "--no-performance-crux"
       ]
     },
-    "github": {
-      "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/"
-    },
-    "playwright": {
-      "command": "bunx",
-      "args": [
-        "@playwright/mcp@0.0.80",
-        "--isolated",
-        "--headless"
-      ]
-    },
     "shadcn": {
       "command": "bunx",
       "args": [
-        "shadcn@4.21.0",
+        "--bun",
+        "shadcn@4.23.0",
         "mcp"
       ],
       "cwd": "."
     },
-    "postman": {
+    "langfuse-docs": {
       "type": "http",
-      "url": "https://mcp.postman.com/minimal"
+      "url": "https://langfuse.com/api/mcp"
     },
-    "storybook": {
-      "type": "http",
-      "url": "http://localhost:6006/mcp"
+    "terraform": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "hashicorp/terraform-mcp-server:1.3.0@sha256:423a6b8e2ee06affcf090892f40c86469caba45fd2448ffa8ca5d717a174f7d5",
+        "--toolsets=registry"
+      ]
     }
   }
 }

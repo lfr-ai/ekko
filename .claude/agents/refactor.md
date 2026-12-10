@@ -4,7 +4,7 @@ description: Code refactoring and technical debt reduction specialist using Fowl
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'backend-implementer', 'frontend-implementer', 'code-reviewer', 'solid-review']
 user-invocable: false
 disable-model-invocation: true
-tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__gitnexus__*, mcp__context7__*
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__context7__*
 ---
 
 # Refactor Agent

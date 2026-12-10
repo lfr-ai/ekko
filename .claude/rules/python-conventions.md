@@ -5,16 +5,13 @@ paths:
 
 # Python Conventions
 
-Full worked examples, templates, and the enforcement script live in the
-`python-conventions` skill (`.agents/skills/python-conventions/SKILL.md`) —
-pull it up for deep patterns. `AGENTS.md` Hard Rules 1-8, 14-17, 20 cover
-the type-safety/dataclass/logging/configuration baseline this file extends.
+Examples and enforcement: `python-conventions` skill (`.agents/skills/python-conventions/SKILL.md`).
+`AGENTS.md` Hard Rules 1-8, 14-17, 20 cover the baseline this file extends.
 
 ## Imports
 
-One style **per package**, applied everywhere (classes and functions alike);
-never mix within a package (ruff `ICN`). The full per-module lists live in the
-`python-conventions` skill.
+One style **per package**, for classes and functions alike (ruff `ICN`);
+the full per-module lists live in the `python-conventions` skill.
 
 - **Direct** (`from x import Y`): stdlib type/data modules (`typing`,
   `collections.abc`, `dataclasses`, `enum`, `pathlib`, `datetime`, `functools`),
@@ -41,6 +38,10 @@ annotations`; typed docstring sections; no `-> None` on `__init__`/
 directly — define shared custom types in `core/types.py`. Enums extend
 `StrEnum` (textual/wire values) or `IntEnum` (numeric identity matters);
 decorate `@unique`; generate values with `auto()`.
+
+Validate untrusted data once at the boundary (Pydantic/`TypeAdapter`), then trust
+the types: narrow via `isinstance`/`match`/`TypeIs`, end closed dispatch with
+`assert_never`, never check or cast just for the checker ([type narrowing](../skills/python-conventions/references/polymorphism-patterns.md#type-narrowing)).
 
 ## Dataclasses
 
@@ -83,8 +84,8 @@ executable code. Full placement/pattern matrix: `references/polymorphism-pattern
   different role — full collision-avoidance test in the `consistency` skill.
 - Write `DTO`/`DTOs` (never "Pydantic models"/"schemas"); use the exact
   ubiquitous-language nouns from `PROJECT.md` (see the `consistency` skill).
-- No magic values: extract a repeated literal to a named constant (ruff
-  `PLR2004`, relaxed in `tests/**`). Full matrix: `python-conventions` skill.
+- No magic numbers (ruff `PLR2004`, relaxed only in tests): name every literal
+  except 0 and ±1; reuse existing constants. Full rule: `python-conventions` skill.
 - Never write a Java-style `get_x()`/`set_x(value)` pair for plain attribute
   access — use a public field or `@property`; `get_`-prefixed methods are
   reserved for genuine behavior (I/O, a keyed lookup), never a bare `return self._x`.

@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
-from ekko.core.policies.pii_policy import PIIPolicyConfig, PIIPolicyOutcome, apply_pii_policy
+from ekko.core.policies.pii_policy import (
+    PIIPolicyConfig,
+    PIIPolicyOutcome,
+    apply_pii_policy,
+)
 
 if TYPE_CHECKING:
     from ekko.core.ports import PIIAnonymizerPort

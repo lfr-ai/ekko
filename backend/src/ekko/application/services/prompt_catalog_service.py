@@ -9,7 +9,7 @@ from ekko.application.dtos import PromptCatalogDTO, PromptDTO
 from ekko.core.enums import Prompt
 
 if TYPE_CHECKING:
-    from ekko.core.ports import PromptRegistryPort
+    from ekko.core.ports import PromptPort
 
 
 @final
@@ -17,14 +17,13 @@ if TYPE_CHECKING:
 class PromptCatalogService:
     """Expose active prompt templates as one read-only catalog."""
 
-    prompt_registry: PromptRegistryPort
-    version_set: str
+    prompt_client: PromptPort
 
     def get_catalog(self) -> PromptCatalogDTO:
         """Build the active prompt catalog."""
         prompts = tuple(PromptDTO(key=prompt.value) for prompt in Prompt)
-        return PromptCatalogDTO(version_set=self.version_set, prompts=prompts)
+        return PromptCatalogDTO(selector=self.prompt_client.selector, prompts=prompts)
 
     def get_content(self, key: str) -> str:
         """Load one prompt template by catalog key."""
-        return self.prompt_registry.load_prompt(Prompt(key))
+        return self.prompt_client.resolve(Prompt(key)).text

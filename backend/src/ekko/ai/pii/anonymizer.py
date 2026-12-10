@@ -26,6 +26,12 @@ class PIIAnonymizer:
         *,
         enabled_types: frozenset[str] | None = None,
     ):
+        """Select the PII patterns this anonymizer applies.
+
+        Args:
+            patterns (tuple[PIIPattern, ...]): Candidate detection patterns.
+            enabled_types (frozenset[str] | None): Pattern names to keep; ``None`` keeps all.
+        """
         if enabled_types is not None:
             self._patterns = tuple(p for p in patterns if p.name in enabled_types)
         else:
@@ -37,21 +43,26 @@ class PIIAnonymizer:
         anonymized = text
 
         for pattern in self._patterns:
-            matches.extend(
-                PIIMatch(
-                    entity_type=pattern.name,
-                    start=match.start(),
-                    end=match.end(),
-                    text=match.group(),
-                    score=1.0,
+            for match in pattern.pattern.finditer(text):
+                is_already_redacted = any(
+                    match.start() < m.end and m.start < match.end() for m in matches
                 )
-                for match in pattern.pattern.finditer(text)
-            )
+                if is_already_redacted:
+                    continue
+                matches.append(
+                    PIIMatch(
+                        entity_type=pattern.name,
+                        start=match.start(),
+                        end=match.end(),
+                        text=match.group(),
+                        score=1.0,
+                    )
+                )
 
             anonymized = pattern.pattern.sub(pattern.replacement, anonymized)
 
         if matches:
-            _logger.info("PII anonymized", extra={"match_count": len(matches)})
+            _logger.debug("PII anonymized", extra={"match_count": len(matches)})
 
         return AnonymizedText(
             original_text=text,

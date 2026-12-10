@@ -1,20 +1,15 @@
-"""Audio capture and IPC streamer settings."""
+"""Audio capture and IPC streamer settings (``EKKO_AUDIO__*``)."""
 
-from ekko.config.settings._shared import ConfiguredSettings
+from ekko.config.settings._shared import NestedSettings
+from ekko.config.types import Port
 
-_PYAUDIO_PA_INT16 = 8
+_DEFAULT_STREAMER_TCP_PORT = 6600
+_STEREO_CHANNELS = 2
 
 
-class AudioSettings(ConfiguredSettings):
+class AudioSettings(NestedSettings):
     """Audio capture format and TCP streamer transport knobs."""
 
-    disable_audio: bool = False
-    audio_streamer_tcp_port: int = 6600
-    audio_streamer_tcp_server_module_path: str = "ekko.infrastructure.audio_streamer.audio_streamer_tcp_server"
-    audio_format: int = _PYAUDIO_PA_INT16
-    audio_frames_per_buffer: int = 1024
-    audio_channels: int = 2
-    audio_sample_rate: int = 48000
-    max_read_bytes: int = 100
-    sleep_delay_seconds: float = 0.1
-    wait_timeout_seconds: int = 2
+    disabled: bool = False
+    streamer_tcp_port: Port = _DEFAULT_STREAMER_TCP_PORT
+    channels: int = _STEREO_CHANNELS

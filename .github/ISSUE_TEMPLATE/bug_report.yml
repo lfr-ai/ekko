@@ -2,6 +2,12 @@ name: Bug report
 description: Something isn't working as expected
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        Use synthetic data only. Never paste API keys, real transcripts, audio,
+        or personal data. Report vulnerabilities privately as described in
+        [SECURITY.md](https://github.com/lfr-ai/ekko/blob/master/SECURITY.md).
   - type: textarea
     id: what-happened
     attributes:

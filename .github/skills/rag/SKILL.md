@@ -84,8 +84,8 @@ and is a latency/cost regression, not an accuracy improvement.
 
 ## Observability
 
-Trace each pipeline stage as its own OTel span (see the `observability-stack`
-skill's `with tracer.start_as_current_span(...)` example) so a slow or
+Trace each pipeline stage as its own OTel span
+(`with tracer.start_as_current_span(...)`) so a slow or
 low-quality answer can be attributed to load, chunk, embed, retrieve, rerank,
 or generate — a single end-to-end span cannot localize which stage
 regressed.
@@ -95,7 +95,8 @@ regressed.
 Never leak a vector-store client, an embedding-provider SDK type, or a raw
 SQL distance expression past Infrastructure — mirrors the
 `clean-architecture` skill's Dependency Rule and is checked the same way any
-other port/adapter pair is by `ports:check`/`check_ports_adapters.py`.
+other port/adapter pair is by the `clean-architecture` skill's
+`scripts/check_ports_adapters.py`.
 
 ## References
 

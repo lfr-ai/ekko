@@ -8,23 +8,27 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 if TYPE_CHECKING:
-    from ekko.config.base import BaseAppConfig
+    from ekko.config.base import AppConfig
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.mark.asyncio
 async def test_audio_controller_start_stop(
-    integration_settings: BaseAppConfig,
+    integration_settings: AppConfig,
 ) -> None:
     """Test starting and stopping the audio controller."""
-    from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
+    from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+        AudioStreamerController,
+    )
 
     with (
         patch(
             "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.create_subprocess_exec"
         ) as mock_exec,
-        patch.object(AudioStreamerController, "_get_device_names", new_callable=AsyncMock) as mock_get_devices,
+        patch.object(
+            AudioStreamerController, "_get_device_names", new_callable=AsyncMock
+        ) as mock_get_devices,
     ):
         # Mock subprocess
         mock_process = MagicMock()
@@ -35,7 +39,10 @@ async def test_audio_controller_start_stop(
         mock_exec.return_value = mock_process
 
         # Mock device names
-        mock_get_devices.return_value = {"sys_name": "test_system", "mic_name": "test_mic"}
+        mock_get_devices.return_value = {
+            "sys_name": "test_system",
+            "mic_name": "test_mic",
+        }
 
         controller = AudioStreamerController(integration_settings)
 
@@ -48,17 +55,23 @@ async def test_audio_controller_start_stop(
 
 @pytest.mark.asyncio
 async def test_audio_controller_send_command(
-    integration_settings: BaseAppConfig,
+    integration_settings: AppConfig,
 ) -> None:
     """Test sending commands to audio streamer subprocess."""
-    from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
+    from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+        AudioStreamerController,
+    )
 
     with (
         patch(
             "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.create_subprocess_exec"
         ) as mock_exec,
-        patch.object(AudioStreamerController, "_get_device_names", new_callable=AsyncMock) as mock_get_devices,
-        patch("ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.open_connection") as mock_conn,
+        patch.object(
+            AudioStreamerController, "_get_device_names", new_callable=AsyncMock
+        ) as mock_get_devices,
+        patch(
+            "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.open_connection"
+        ) as mock_conn,
     ):
         # Mock subprocess
         mock_process = MagicMock()
@@ -66,7 +79,10 @@ async def test_audio_controller_send_command(
         mock_exec.return_value = mock_process
 
         # Mock device names
-        mock_get_devices.return_value = {"sys_name": "test_system", "mic_name": "test_mic"}
+        mock_get_devices.return_value = {
+            "sys_name": "test_system",
+            "mic_name": "test_mic",
+        }
 
         # Mock TCP connection
         mock_reader = AsyncMock()
@@ -86,50 +102,24 @@ async def test_audio_controller_send_command(
 
 
 @pytest.mark.asyncio
-async def test_audio_controller_device_check_no_change(
-    integration_settings: BaseAppConfig,
-) -> None:
-    """Test device check when devices haven't changed."""
-    from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
-
-    with (
-        patch(
-            "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.create_subprocess_exec"
-        ) as mock_exec,
-        patch.object(AudioStreamerController, "_get_device_names", new_callable=AsyncMock) as mock_get_devices,
-    ):
-        # Mock subprocess
-        mock_process = MagicMock()
-        mock_process.returncode = None
-        mock_exec.return_value = mock_process
-
-        # Mock device names (same on both calls)
-        mock_get_devices.return_value = {"sys_name": "test_system", "mic_name": "test_mic"}
-
-        controller = AudioStreamerController(integration_settings)
-        await controller.start()
-
-        original_subprocess = controller.subprocess
-
-        # Check devices (should not restart)
-        await controller.device_check()
-
-        assert controller.subprocess is original_subprocess
-
-
-@pytest.mark.asyncio
 async def test_audio_controller_device_check_with_change(
-    integration_settings: BaseAppConfig,
+    integration_settings: AppConfig,
 ) -> None:
     """Test device check when devices have changed."""
-    from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
+    from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+        AudioStreamerController,
+    )
 
     with (
         patch(
             "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.create_subprocess_exec"
         ) as mock_exec,
-        patch.object(AudioStreamerController, "_get_device_names", new_callable=AsyncMock) as mock_get_devices,
-        patch.object(AudioStreamerController, "send_command", new_callable=AsyncMock) as _mock_send_cmd,
+        patch.object(
+            AudioStreamerController, "_get_device_names", new_callable=AsyncMock
+        ) as mock_get_devices,
+        patch.object(
+            AudioStreamerController, "send_command", new_callable=AsyncMock
+        ) as _mock_send_cmd,
     ):
         # Mock subprocess - create different instances for each call
         mock_process1 = MagicMock()
@@ -159,17 +149,24 @@ async def test_audio_controller_device_check_with_change(
 
         assert controller.subprocess is mock_process2
         assert controller.subprocess is not original_subprocess
-        assert controller.previous_device_names == {"sys_name": "new_system", "mic_name": "new_mic"}
+        assert controller.previous_device_names == {
+            "sys_name": "new_system",
+            "mic_name": "new_mic",
+        }
 
 
 @pytest.mark.asyncio
 async def test_audio_controller_get_device_names_fallback(
-    integration_settings: BaseAppConfig,
+    integration_settings: AppConfig,
 ) -> None:
     """Test fallback behavior when device names cannot be queried."""
-    from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
+    from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+        AudioStreamerController,
+    )
 
-    with patch("ekko.infrastructure.audio_streamer.audio_streamer_controller.subprocess.run") as mock_run:
+    with patch(
+        "ekko.infrastructure.audio_streamer.audio_streamer_controller.subprocess.run"
+    ) as mock_run:
         # Mock failed subprocess call
         mock_result = MagicMock()
         mock_result.returncode = 1
@@ -181,17 +178,24 @@ async def test_audio_controller_get_device_names_fallback(
         device_names = await controller._get_device_names()
 
         # Should return defaults
-        assert device_names == {"sys_name": "loopback_default", "mic_name": "mic_default"}
+        assert device_names == {
+            "sys_name": "loopback_default",
+            "mic_name": "mic_default",
+        }
 
 
 @pytest.mark.asyncio
 async def test_audio_controller_get_device_names_json_error(
-    integration_settings: BaseAppConfig,
+    integration_settings: AppConfig,
 ) -> None:
     """Test fallback when device query returns invalid JSON."""
-    from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
+    from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+        AudioStreamerController,
+    )
 
-    with patch("ekko.infrastructure.audio_streamer.audio_streamer_controller.subprocess.run") as mock_run:
+    with patch(
+        "ekko.infrastructure.audio_streamer.audio_streamer_controller.subprocess.run"
+    ) as mock_run:
         # Mock subprocess with invalid JSON
         mock_result = MagicMock()
         mock_result.returncode = 0
@@ -203,22 +207,31 @@ async def test_audio_controller_get_device_names_json_error(
         device_names = await controller._get_device_names()
 
         # Should return defaults
-        assert device_names == {"sys_name": "loopback_default", "mic_name": "mic_default"}
+        assert device_names == {
+            "sys_name": "loopback_default",
+            "mic_name": "mic_default",
+        }
 
 
 @pytest.mark.asyncio
 async def test_audio_controller_stop_timeout_graceful(
-    integration_settings: BaseAppConfig,
+    integration_settings: AppConfig,
 ) -> None:
     """Test graceful stop with timeout."""
-    from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
+    from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+        AudioStreamerController,
+    )
 
     with (
         patch(
             "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.create_subprocess_exec"
         ) as mock_exec,
-        patch.object(AudioStreamerController, "_get_device_names", new_callable=AsyncMock) as mock_get_devices,
-        patch.object(AudioStreamerController, "send_command", new_callable=AsyncMock) as mock_send_cmd,
+        patch.object(
+            AudioStreamerController, "_get_device_names", new_callable=AsyncMock
+        ) as mock_get_devices,
+        patch.object(
+            AudioStreamerController, "send_command", new_callable=AsyncMock
+        ) as mock_send_cmd,
     ):
         # Mock subprocess
         mock_process = MagicMock()
@@ -226,7 +239,10 @@ async def test_audio_controller_stop_timeout_graceful(
         mock_process.wait = AsyncMock()
         mock_exec.return_value = mock_process
 
-        mock_get_devices.return_value = {"sys_name": "test_system", "mic_name": "test_mic"}
+        mock_get_devices.return_value = {
+            "sys_name": "test_system",
+            "mic_name": "test_mic",
+        }
 
         controller = AudioStreamerController(integration_settings)
         await controller.start()
@@ -240,18 +256,26 @@ async def test_audio_controller_stop_timeout_graceful(
 
 @pytest.mark.asyncio
 async def test_audio_controller_stop_timeout_terminate(
-    integration_settings: BaseAppConfig,
+    integration_settings: AppConfig,
 ) -> None:
     """Test forced termination when graceful stop times out."""
-    from ekko.infrastructure.audio_streamer.audio_streamer_controller import AudioStreamerController
+    from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+        AudioStreamerController,
+    )
 
     with (
         patch(
             "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.create_subprocess_exec"
         ) as mock_exec,
-        patch.object(AudioStreamerController, "_get_device_names", new_callable=AsyncMock) as mock_get_devices,
-        patch.object(AudioStreamerController, "send_command", new_callable=AsyncMock) as _mock_send_cmd,
-        patch("ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.wait_for") as mock_wait_for,
+        patch.object(
+            AudioStreamerController, "_get_device_names", new_callable=AsyncMock
+        ) as mock_get_devices,
+        patch.object(
+            AudioStreamerController, "send_command", new_callable=AsyncMock
+        ) as _mock_send_cmd,
+        patch(
+            "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.wait_for"
+        ) as mock_wait_for,
     ):
         # Mock subprocess
         mock_process = MagicMock()
@@ -263,7 +287,10 @@ async def test_audio_controller_stop_timeout_terminate(
         mock_process.wait = MagicMock(return_value=None)
         mock_exec.return_value = mock_process
 
-        mock_get_devices.return_value = {"sys_name": "test_system", "mic_name": "test_mic"}
+        mock_get_devices.return_value = {
+            "sys_name": "test_system",
+            "mic_name": "test_mic",
+        }
 
         # First wait_for times out, second one succeeds
         import builtins
@@ -277,3 +304,42 @@ async def test_audio_controller_stop_timeout_terminate(
 
         # Verify terminate was called after timeout
         mock_process.terminate.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_audio_controller_device_check_no_change(
+    integration_settings: AppConfig,
+) -> None:
+    """Test device check when devices haven't changed."""
+    from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+        AudioStreamerController,
+    )
+
+    with (
+        patch(
+            "ekko.infrastructure.audio_streamer.audio_streamer_controller.asyncio.create_subprocess_exec"
+        ) as mock_exec,
+        patch.object(
+            AudioStreamerController, "_get_device_names", new_callable=AsyncMock
+        ) as mock_get_devices,
+    ):
+        # Mock subprocess
+        mock_process = MagicMock()
+        mock_process.returncode = None
+        mock_exec.return_value = mock_process
+
+        # Mock device names (same on both calls)
+        mock_get_devices.return_value = {
+            "sys_name": "test_system",
+            "mic_name": "test_mic",
+        }
+
+        controller = AudioStreamerController(integration_settings)
+        await controller.start()
+
+        original_subprocess = controller.subprocess
+
+        # Check devices (should not restart)
+        await controller.device_check()
+
+        assert controller.subprocess is original_subprocess

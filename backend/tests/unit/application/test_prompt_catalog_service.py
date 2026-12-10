@@ -8,32 +8,39 @@ import pytest
 
 from ekko.application.services import PromptCatalogService
 from ekko.core.enums import Prompt
+from ekko.core.value_objects import ResolvedPrompt
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
-class _PromptRegistry:
-    """Deterministic prompt registry test double."""
+class _PromptClient:
+    """Deterministic prompt client test double."""
 
-    def load_prompt(self, prompt: Prompt) -> str:
+    selector: str = "development"
+
+    def resolve(self, prompt: Prompt) -> ResolvedPrompt:
         """Build prompt content from its identifier."""
-        return f"content:{prompt.value}"
+        return ResolvedPrompt(
+            prompt=prompt, version="1", text=f"content:{prompt.value}"
+        )
 
 
 @pytest.mark.unit
 def test_get_catalog_returns_every_active_prompt() -> None:
     """Expose all registered prompt templates in one catalog."""
-    service = PromptCatalogService(prompt_registry=_PromptRegistry(), version_set="development")
+    service = PromptCatalogService(prompt_client=_PromptClient())
 
     catalog = service.get_catalog()
 
-    assert catalog.version_set == "development"
-    assert {prompt.key for prompt in catalog.prompts} == {prompt.value for prompt in Prompt}
+    assert catalog.selector == "development"
+    assert {prompt.key for prompt in catalog.prompts} == {
+        prompt.value for prompt in Prompt
+    }
 
 
 @pytest.mark.unit
 def test_get_content_loads_only_requested_prompt() -> None:
     """Load template content through the selected catalog entry."""
-    service = PromptCatalogService(prompt_registry=_PromptRegistry(), version_set="development")
+    service = PromptCatalogService(prompt_client=_PromptClient())
 
     content = service.get_content(Prompt.SUMMARY_CHUNKS)
 

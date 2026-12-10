@@ -5,41 +5,74 @@ description: Add or change an environment variable or application configuration 
 
 # Configuration & environment variables
 
-Configuration is assembled from **`*Settings` facets** — each owns one cohesive
-group of fields (the project's env prefix and facet names live in `PROJECT.md`).
-Every facet composes into the aggregate `AppConfig` the same way: as a **nested
-field**, never via multiple inheritance. This applies uniformly whether the
-concern is intrinsic to the app (`configs/settings/*.py`, e.g. database, server,
-model deployments), whether its parent attribute already carries the context
-(`paths.root`, `paths.logs`), or whether it is a vendor/provider concern
-(`configs/settings/integrations/*.py`, e.g. an OAuth2 client or a model
-provider). A facet subclasses `NestedSettings` (`pydantic.BaseModel`, never
-`pydantic_settings.BaseSettings` directly) and the aggregate composes it as a
-typed field. Only the aggregate `AppConfig` itself subclasses
-`pydantic_settings.BaseSettings` (via the shared `ConfiguredSettings` base,
-which sets `env_prefix`, `env_nested_delimiter="__"`, and
-`nested_model_default_partial_update=True`) — there is no other use for
-multiple inheritance of `BaseSettings` in this pattern; pydantic-settings'
-own docs demonstrate nested `BaseModel` sub-models, not composing multiple
-`BaseSettings` subclasses, as the way to group settings. `AppConfig` has one
-`@final` subclass per environment (`configs/environments/*.py`: `LocalConfig`,
-`DevelopmentConfig`, `TestConfig`, `StagingConfig`, `ProductionConfig`).
-Components never read the environment directly; they receive a config object.
+Configuration is assembled into one `AppConfig` class (backend/src/<package>/config/base.py)
+from **nested settings facets** in backend/src/<package>/config/settings/. Each facet
+(a `NestedSettings` subclass, which is a `pydantic.BaseModel`) owns one cohesive
+group of related fields and composes into `AppConfig` as a typed nested field.
+Only `AppConfig` itself subclasses `ConfiguredSettings` (wraps pydantic-settings
+`BaseSettings`) with `env_prefix="<PREFIX>_"`, `env_nested_delimiter="__"`, and
+`extra="forbid"`. Deployment injects values as environment variables from:
+- **Local dev**: `.env` and `.env.local` in the repository root
+- **Containers**: directly as container environment variables
+- **Cloud (Azure IaC)**: container app environment variables or Key Vault secrets
+
+There are no per-environment configuration classes or `.env.<environment>` files;
+per-environment values are injected by the deployment infrastructure at runtime.
 
 ## Add or change a variable
 
-1. Add a typed field to the **facet** that owns its concern; create a new facet
-   only for a genuinely new concern. Give it a sane default unless it is a
-   required secret.
-2. Update **`.env.example`** — the single source of truth for supported
-   variables — plus any per-environment template that needs an override.
-3. Type it by tier: a value crossing a trust boundary with an invariant (a bound,
-   a format) is a value object; a measured value or a knob sourced from a
-   validated module constant stays a primitive.
-4. Secrets are `SecretStr`, sourced from the environment only — never a literal in
-   code, a default, or a committed template value.
-5. Update `PROJECT.md` only when a project-level fact changes (a new prefix or a
-   new required-variable class), not for every field.
+1. **Identify or create the facet** that owns the concern (intrinsic app concern
+   like `server`, `database`, `prompts` live in `config/settings/*.py`; vendor
+   concerns like OAuth, model providers live in `config/settings/integrations/*.py`).
+2. **Add a typed field** to the facet using `pydantic.BaseModel` patterns with
+   `Field()` for defaults and descriptions. Defaults must be sensible for local
+   development; secrets get empty-string defaults (never committed values).
+3. **Update `.env.example`** — the single source of truth for all supported
+   variables. Only valid keys from your facets; unknown `<PREFIX>_*` keys cause
+   startup failure (`extra="forbid"`). Include both required keys and optional
+   commented examples.
+4. **Never update `.env`** (local dev file); it stays minimal. Developers fill it
+   with real values using `.env.example` as the reference.
+5. **Type by tier**: a value crossing a trust boundary with an invariant (a bound,
+   a format) is a value object; a measured value or knob stays primitive. Secrets
+   are `SecretStr`, sourced from env only — never a literal default.
+6. **Environment-specific defaults come from deployment**, not from config classes:
+   if production needs `log_level=WARNING` while dev needs `log_level=DEBUG`,
+   the Azure IaC or container orchestration sets those as env vars.
+
+## Facet naming and structure
+
+Every facet's attribute name on `AppConfig` already carries its concern's context,
+so drop field names that repeat it:
+- Use `server.port`, not `server.server_port`
+- Use `database.path`, not `database.database_path`
+- Use `llm.openai_api_key`, not `llm.llm_openai_api_key`
+
+Environment variables then follow the pattern: `<PREFIX>_<FACET>__<FIELD>`:
+- `server.port` ← `<PREFIX>_SERVER__PORT`
+- `database.path` ← `<PREFIX>_DATABASE__PATH`
+- `llm.openai_api_key` ← `<PREFIX>_LLM__OPENAI_API_KEY`
+
+## Top-level cross-cutting fields
+
+Fields directly on `AppConfig` (not nested in a facet) are for truly cross-cutting
+concerns:
+- `environment: Environment` — which stage (local, dev, staging, prod)
+- `debug: bool` — whether to run in debug mode
+- `log_level: LogLevel` — minimum log level to emit
+- `log_to_file: bool` — whether to write logs to disk (true for dev, false for containers)
+- `logs_dir: Path` — directory for log files (default: `<app root>/logs`)
+- `log_format: LogFormat` — `text` for humans, `json` for container log collectors
+- `pii_policy_profile: str` — PII redaction strictness (standard, strict)
+
+These map to `<PREFIX>_<FIELD>` (no nested delimiter):
+- `<PREFIX>_ENVIRONMENT=prod`
+- `<PREFIX>_DEBUG=false`
+- `<PREFIX>_LOG_LEVEL=WARNING`
+- `<PREFIX>_LOG_TO_FILE=false`
+- `<PREFIX>_LOGS_DIR=/app/logs`
+- `<PREFIX>_LOG_FORMAT=json`
+- `<PREFIX>_PII_POLICY_PROFILE=strict`
 
 ## Consuming config: `from_config`
 
@@ -59,7 +92,7 @@ facet's own nesting instead of flattening it away:
 ```python
 class _DatabaseConfig(Protocol):
     @property
-    def url(self) -> str: ...
+    def path(self) -> str: ...
 
 
 class _RepositoryConfig(Protocol):
@@ -67,8 +100,8 @@ class _RepositoryConfig(Protocol):
     def database(self) -> _DatabaseConfig: ...
 ```
 
-A component then reads `config.database.url`, `config.chat_provider.api_key`,
-etc. — never a flattened `config.database_url`. See
+A component then reads `config.database.path`, `config.chat_provider.api_key`,
+etc. — never a flattened `config.database_path`. See
 `infrastructure/persistence/repositories/_base.py` (`_DatabaseConfig` +
 `_RepositoryConfig`) and `infrastructure/clients/chat.py` (`_ChatProviderConfig`
 + `_ChatConfig`) for the two concrete shapes this takes.
@@ -135,87 +168,30 @@ concrete repository inherits `RepositoryBase`'s single, shared, non-abstract
 `from_config` wholesale (they never redefine it per repository), so there is
 no per-repository chance to omit it - no separate mixin needed there.
 
-## Nested facet naming and shape
-
-Every facet's parent attribute already carries its concern's context, so drop
-any field name that repeats it — this applies just as much to an intrinsic app
-concern as to a filesystem path or a vendor concern: use `database.host`, not
-`database.postgresql_host`; `server.port`, not `server.uvicorn_port`; `paths.logs`,
-not `paths.logs_dir_path`; `chat_provider.api_key`, not
-`chat_provider.chat_provider_api_key`. Reserve a qualifying prefix/suffix only
-when the bare noun would be ambiguous in its immediate context (`ssl_keyfile`
-next to a plain `port` disambiguates which credential; `_path` marks a specific
-file rather than a directory).
-
-Only the target folder distinguishes an intrinsic concern (bare
-`configs/settings/*.py`, e.g. database, server, model deployments) from a
-vendor/provider one (`configs/settings/integrations/*.py`, e.g. an OAuth2
-client, an AI model provider) — the composition shape is identical (see the
-intro): one `NestedSettings` field, no `env_prefix` of its own, sourced from
-`<PREFIX>_<FACET>__<FIELD>`. One template
-([`assets/nested_settings_facet.py.template`](assets/nested_settings_facet.py.template))
-covers both.
-
-When a nested facet has a default instance and individual fields may be
-overridden from env vars, set `nested_model_default_partial_update=True` on the
-aggregate `ConfiguredSettings` base so `<PREFIX>_<FACET>__<FIELD>` updates only
-that field and preserves the nested model's other defaults.
-
-## Per-environment configuration
-
-Each environment subclass in `configs/environments/` overrides **only** the
-fields that genuinely differ for that target (`model_config.env_file`, plus any
-field whose value diverges from the shared default on `BaseAppConfig`/the
-facets it composes). Never re-declare a field with the exact value it already
-inherits — a redundant override reads as a real per-environment decision when
-it is not, and the two facts drift silently once someone changes the shared
-default and forgets the copy. Before adding an override, check whether the
-inherited default already matches; if it does, delete the line instead.
-
-## Deployment-target duality (on-prem + containers)
-
-`Environment` resolves from an explicit env-var override first (the project's
-prefix + `ENVIRONMENT`, e.g. `<PREFIX>_ENVIRONMENT`), falling back to a fixed
-on-prem hostname map (`configs/runtime.py`) — never hostname-only. On-prem
-Windows Servers have stable, pre-known hostnames; a container (Docker, Azure
-Container Apps) does not, so it must declare its stage explicitly via the
-override variable. Reuse this pattern instead of adding a fourth `Environment`
-member per hosting target — the same `DevelopmentConfig`/`ProductionConfig`
-classes serve both, only the resolution path differs.
-
-A default that only holds on-prem (e.g. a local TLS cert path — ingress
-terminates TLS for a Container App, so the container must not also try to load
-one) is nulled per target via `env_parse_none_str="null"`
-(`configs/settings/_shared.py`): set the field's env var to the literal string
-`null` in the container's env vars rather than adding an on-prem-only field to
-a facet.
-
 ## Before finishing
 
-- The variable appears in `.env.example` and every environment that needs it.
+- The variable appears in `.env.example` with a default or commented example.
 - No secret or machine-specific value is committed.
-- Naming holds: `*Settings` sources fields; `*Config` is the assembled object or a
-  structural view of it.
-- A field with an on-prem-only default is nulled for the container/cloud target
-  via its deployment's env vars, not hardcoded around in a new facet.
+- Naming holds: `*Settings` owns the fields; `*Config` is the assembled object or a
+  structural view of it; `<PREFIX>_<FACET>__<FIELD>` is the env var pattern.
 - Every concern — intrinsic or vendor/provider — is a `NestedSettings` field on
-  the aggregate, never a top-level inherited facet.
-- No environment subclass re-declares a field value identical to what it
-  already inherits.
-- Every `pydantic.BaseModel`/`BaseSettings` subclass sets `extra="forbid"`
-  (directly or via a shared base) — never left at the library default.
+  `AppConfig`, never a top-level inherited facet or a per-environment subclass.
+- Cross-cutting top-level fields go directly on `AppConfig` (not in a facet) only
+  if they affect multiple facets or the core runtime.
+- Containers set `<PREFIX>_LOG_TO_FILE=false` so logs go only to stdout/stderr.
+- Per-environment defaults (log level, GraphQL IDE, PII profile, etc.) are
+  injected by the deployment, not hardcoded in a config class.
+- Every `pydantic.BaseModel` or `BaseSettings` subclass sets `extra="forbid"`,
+  which means `.env` files with unknown `<PREFIX>_*` keys cause startup failure.
 
 ## Templates
 
 - [`assets/nested_settings_facet.py.template`](assets/nested_settings_facet.py.template)
-  — one cohesive `*Settings` facet (intrinsic or vendor/provider) with a
-  `SecretStr` field and a `cached_property`, composed as a nested field.
+  — one cohesive `NestedSettings` facet (intrinsic or vendor) with defaults and
+  optional secrets, composed as a nested field on `AppConfig`.
 - [`assets/from_config_component.py.template`](assets/from_config_component.py.template)
   — the private `_XConfig` Protocol + `from_config` classmethod pattern, layered
   to mirror a nested facet.
-- [`assets/environment_config.py.template`](assets/environment_config.py.template)
-  — an `@final` per-environment `*Config` subclass that overrides only genuine
-  deltas.
 
 ## Enforcement
 

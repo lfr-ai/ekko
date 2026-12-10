@@ -5,7 +5,7 @@ application configuration exposes `from_config(cls, config: _XConfig)`, where
 `_XConfig` is a PRIVATE structural `typing.Protocol` declared in the same
 module — never the concrete aggregate config type. This keeps the component
 decoupled from the config layer (PEP 544 structural typing) instead of
-importing `AppConfig`/`BaseAppConfig` directly.
+importing `AppConfig` directly.
 
 Neither ruff nor ty know about this project-specific convention; both accept
 a `from_config(cls, config: AppConfig)` signature as perfectly valid typing.
@@ -25,9 +25,9 @@ from __future__ import annotations
 
 import argparse
 import ast
-import sys
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -110,8 +110,7 @@ def _check_config_parameter(
             path=path,
             line=node.lineno,
             message=(
-                "'from_config' has no typed config parameter — annotate "
-                "it with a private structural _XConfig Protocol"
+                "'from_config' has no typed config parameter — annotate it with a private structural _XConfig Protocol"
             ),
         )
 
@@ -143,9 +142,7 @@ def _check_config_parameter(
 
 
 def _check_from_config_methods(tree: ast.Module, *, path: Path) -> Iterator[Finding]:
-    """Flag `from_config` classmethods whose config parameter is not a
-    private, locally-defined structural Protocol.
-    """
+    """Flag `from_config` classmethods without a private local config Protocol."""
     protocol_names = _local_protocol_names(tree)
     for node in ast.walk(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):

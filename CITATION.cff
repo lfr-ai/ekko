@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: If you use Ekko, please cite it using these metadata.
+type: software
+title: Ekko
+abstract: >-
+  Local voice assistant: real-time transcription, PII-anonymized LLM
+  summarization, and a REST API.
+authors:
+  - given-names: Laurits
+    family-names: Fromberg
+license: MIT
+repository-code: https://github.com/lfr-ai/ekko
+keywords:
+  - voice-assistant
+  - speech-to-text
+  - transcription
+  - summarization
+  - llm
+  - pii

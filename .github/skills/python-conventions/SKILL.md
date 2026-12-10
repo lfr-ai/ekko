@@ -52,6 +52,12 @@ field: "AppConfig"
 When forward references are required, use `from __future__ import annotations`
 instead of quoted annotations.
 
+Validate untrusted inputs once at their boundary, then trust the types: narrow
+with `isinstance`/`match`/`TypeIs` and end closed dispatch with `assert_never`
+instead of repeating checks or casting solely to satisfy the checker. For
+`TypeIs`/`TypeGuard`, `TypedDict`/`Protocol`, and exhaustiveness, see
+[type narrowing](references/polymorphism-patterns.md).
+
 ## Imports
 
 Pick one style **per package** and use it **everywhere** — never mix. Applies to
@@ -312,7 +318,7 @@ docstrings: [references/docstring-patterns.md](references/docstring-patterns.md)
 Default to a `Protocol` port + `@override`-decorated adapters; reach for `ABC`
 only when adapters share real executable code, not just a signature. A
 growing `isinstance`/type-tag `if`/`elif` or `match` chain on an object's
-*type* (not a closed, self-owned `StrEnum`) is an Open/Closed smell — replace
+*type* (not a closed, self-owned enum/union) is an Open/Closed smell — replace
 it with a Strategy, not more branches. Never introduce an abstraction for a
 single existing implementation (speculative generality). `Protocol` is this
 codebase's typed duck typing (PEP 544) — reach for untyped `hasattr` duck
@@ -413,12 +419,16 @@ state (token-cache locking), Pydantic model conventions, and the
 - Write `DTO`/`DTOs`, never "Pydantic models"/"schemas" — the expanded form
   appears once, in the `application.dtos` package docstring.
 
-### No magic values
+### No magic numbers
 
-Extract a repeated or non-obvious literal (a threshold, a slice boundary, a
-status code) to a named constant next to its first use. Enforced by ruff
-`PLR2004`, relaxed in `tests/**` and internal `scripts/**` tooling (see
-`ruff.toml` `per-file-ignores`).
+Name every numeric literal except 0 and ±1 — thresholds, retry limits, unit
+conversions, sizes — even when used once (ruff `PLR2004` enforces comparisons;
+apply the same rule everywhere). Reuse existing stdlib/framework constants for
+standard values such as HTTP status codes. Keep constants near their owning
+behavior; do not merge unrelated values just because their numbers match. Use
+settings only for genuine environment/deployment variation. Internal
+`_UPPER` constants stay unannotated; public constants use `Final[T]`. Only
+`tests/**` relaxes `PLR2004` (see `ruff.toml`).
 
 ## Caching
 

@@ -15,9 +15,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Final
 
+from fastapi import status
 import httpx
 import litellm
-from fastapi import status
 from tenacity import (
     retry,
     retry_if_exception,
@@ -49,14 +49,7 @@ _RETRYABLE_HTTP_STATUS_CODES = frozenset(
 
 
 def _is_retryable_http_error(exception: BaseException) -> bool:
-    """Check if HTTP error is retryable based on status code.
-
-    Args:
-        exception (BaseException): Exception to check.
-
-    Returns:
-        bool: True if error should be retried.
-    """
+    """Check whether an exception is an HTTP error with a retryable status code."""
     if isinstance(exception, httpx.HTTPStatusError):
         return exception.response.status_code in _RETRYABLE_HTTP_STATUS_CODES
     return False
@@ -82,7 +75,6 @@ _TRANSIENT_LITELLM_ERRORS = (
     litellm.Timeout,
 )
 
-# Retry policy for general HTTP operations
 http_retry: Final[_Retry] = retry(
     stop=stop_after_attempt(_MAX_ATTEMPTS),
     wait=wait_exponential(
@@ -90,15 +82,15 @@ http_retry: Final[_Retry] = retry(
         min=_HTTP_BACKOFF_MIN_SECONDS,
         max=_HTTP_BACKOFF_MAX_SECONDS,
     ),
-    retry=(retry_if_exception_type(_TRANSIENT_HTTP_ERRORS) | retry_if_exception(_is_retryable_http_error)),
+    retry=(
+        retry_if_exception_type(_TRANSIENT_HTTP_ERRORS)
+        | retry_if_exception(_is_retryable_http_error)
+    ),
     reraise=True,
 )
 
-# Retry policy for LLM/AI API operations (longer backoff for rate limits)
-# Uses LiteLLM-normalized exceptions; exhausted failures will be caught and
-# translated to Core LLMError at the adapter boundary (see chat.py).
-# NOTE: reraise=True will re-raise the exhausted exception; the adapter
-# (chat.py) must catch it and translate to provider-neutral LLMError.
+# Longer backoff for provider rate limits. reraise=True surfaces the exhausted
+# exception; the chat adapter translates it to the provider-neutral LLMError.
 api_retry: Final[_Retry] = retry(
     stop=stop_after_attempt(_MAX_ATTEMPTS),
     wait=wait_exponential(

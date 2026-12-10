@@ -1,0 +1,50 @@
+# Declarative label inventory used by issue forms, Dependabot, and release notes.
+# Apply with the GitHub UI or `gh label create <name> --color <color> --description <text> --force`.
+- name: bug
+  description: A reproducible defect
+  color: d73a4a
+- name: enhancement
+  description: A focused new capability or improvement
+  color: a2eeef
+- name: feature
+  description: A new user-facing feature
+  color: 0e8a16
+- name: documentation
+  description: README, docs, or changelog updates
+  color: 0075ca
+- name: breaking
+  description: Changes that require a major version bump
+  color: b60205
+- name: dependencies
+  description: Dependency updates
+  color: 0366d6
+- name: skip-changelog
+  description: Excluded from generated release notes
+  color: ededed
+- name: backend
+  description: FastAPI backend
+  color: 5319e7
+- name: frontend
+  description: React frontend
+  color: fbca04
+- name: python
+  description: Python dependencies
+  color: 3572a5
+- name: javascript
+  description: JavaScript and TypeScript dependencies
+  color: f1e05a
+- name: ci
+  description: Continuous integration and workflows
+  color: 1d76db
+- name: github-actions
+  description: GitHub Actions dependencies
+  color: 000000
+- name: docker
+  description: Container images
+  color: 0db7ed
+- name: devcontainer
+  description: Dev Container configuration
+  color: c5def5
+- name: compose
+  description: Docker Compose services
+  color: bfdadc

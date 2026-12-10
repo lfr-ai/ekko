@@ -4,7 +4,7 @@ description: Debugging and troubleshooting specialist for systematic problem dia
 agents: ['codebase-researcher', 'backend-implementer', 'frontend-implementer', 'devops-implementer', 'code-reviewer', 'security-reviewer']
 disable-model-invocation: true
 user-invocable: true
-tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'gitnexus/*', 'context7/*', 'chrome-devtools/*', 'playwright/*', 'postman/*']
+tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'context7/*', 'chrome-devtools/*', 'playwright/*', 'postman/*']
 ---
 
 # Debug Agent

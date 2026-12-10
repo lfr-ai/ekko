@@ -31,5 +31,3 @@ ignore:
   - "backend/src/ekko/cli/**"
   - "**/__init__.py"
   - "**/conftest.py"
-  - "tools/**"
-  - "registry/**"

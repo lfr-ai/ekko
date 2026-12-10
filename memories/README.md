@@ -10,7 +10,7 @@ transcripts, generated inventories, or speculative notes.
 2. [`lessons.md`](lessons.md) — proven gotchas and recoveries relevant to the task.
 3. [`handoffs/`](handoffs/) — recent unfinished-work summaries; read only relevant files.
 
-`PROJECT.md` remains the source of project facts, `openspec/specs/` owns
+`PROJECT.md` remains the source of project facts, `docs/specs/` describes
 behavior, and `.agents/knowledge-base/` owns architecture/domain synthesis.
 Memory links to those sources instead of copying them.
 
@@ -24,7 +24,6 @@ Memory links to those sources instead of copying them.
   never share an in-progress handoff file.
 - A completed task folds durable information into `decisions.md`/`lessons.md`
   and deletes its obsolete handoff.
-- Keep each entry short. If a topic needs a guide, put it in `docs/` or
-  `openspec/` and link it.
+- Keep each entry short. If a topic needs a guide, put it in `docs/` and link it.
 
 See the `self-reflection` skill for when a surprise is worth recording here.

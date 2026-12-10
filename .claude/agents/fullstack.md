@@ -4,7 +4,7 @@ description: Primary full-stack implementation agent spanning Python/FastAPI bac
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'backend-implementer', 'frontend-implementer', 'devops-implementer', 'test-author', 'docs-writer', 'code-reviewer', 'solid-review', 'security-reviewer', 'contract-iac-lint']
 user-invocable: false
 disable-model-invocation: true
-tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__gitnexus__*, mcp__context7__*, mcp__microsoft-learn__*, mcp__playwright__*, mcp__chrome-devtools__*, mcp__shadcn__*, mcp__storybook__*, mcp__postman__*
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__context7__*, mcp__microsoft-learn__*, mcp__playwright__*, mcp__chrome-devtools__*, mcp__shadcn__*, mcp__postman__*
 ---
 
 # Fullstack Agent
@@ -31,11 +31,10 @@ the task narrows:
 
 ## Tool range (and why it is bounded)
 
-Carries the development-centric MCP servers: `gitnexus` (code intelligence),
+Carries the development-centric MCP servers:
 `context7` (library docs), `microsoft-learn` (Azure/Microsoft docs),
 `playwright` and `chrome-devtools` (browser validation), `shadcn` (components),
-`storybook` (component workshop), and `postman` (API contracts). The heavy
-the heavier GitHub server stays with
+and `postman` (API contracts). The heavier GitHub server stays with
 `devops`/`modernization`/`contract-iac-lint`: wildcarding every server at once
 nears VS Code's 128-tool-per-request ceiling and dilutes tool selection. Ask to
 enable one temporarily when a task needs it.
@@ -45,12 +44,12 @@ enable one temporarily when a task needs it.
 1. Identify the layers/stacks touched and the smallest correct change.
 2. Read `PROJECT.md`, the nearest existing patterns, lockfiles, and configs
    before editing; never assume a toolchain or package manager.
-3. Run `gitnexus_impact` before editing a shared symbol; heed HIGH/CRITICAL.
+3. Inspect references, callers, and tests before editing a shared symbol.
 4. Implement inward-flowing, typed changes; add or extend a focused test first
    when practical.
 5. Run the repository's fast quality-gate tier on the changed scope; reserve
    the full tier for a CI-ready hand-off.
-6. Run `gitnexus_detect_changes` before handing work back.
+6. Review the change scope and affected references before handing work back.
 
 ## Constraints
 

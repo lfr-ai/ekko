@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import sys
 from pathlib import Path
+import sys
 
 _DEFAULT_HOST = "127.0.0.1"
 _DEFAULT_PORT = 8800

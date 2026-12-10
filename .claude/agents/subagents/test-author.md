@@ -5,7 +5,7 @@ user-invocable: false
 disable-model-invocation: false
 agents: []
 model: haiku
-tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, mcp__gitnexus__*, mcp__context7__*
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, mcp__context7__*
 ---
 
 # Test Author

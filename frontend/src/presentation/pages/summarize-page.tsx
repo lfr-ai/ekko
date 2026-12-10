@@ -1,86 +1,202 @@
-import { useState } from "react";
+import { CheckIcon, CopyIcon, Loader2Icon, SparklesIcon, XIcon } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { toast } from "sonner";
 import { useSummarize } from "@/application/hooks/use-summarize";
 import type { SummarizeChunks } from "@/domain/models/summary";
+import { Alert, AlertDescription, AlertTitle } from "@/presentation/components/ui/alert";
+import { Button } from "@/presentation/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/presentation/components/ui/card";
+import { Kbd, KbdGroup } from "@/presentation/components/ui/kbd";
+import { Label } from "@/presentation/components/ui/label";
+import { Skeleton } from "@/presentation/components/ui/skeleton";
+import { Textarea } from "@/presentation/components/ui/textarea";
 
 const _CHUNK_SEPARATOR = /\n{2,}/;
+const _SKELETON_LINE_WIDTHS = ["w-full", "w-11/12", "w-4/5", "w-2/3"];
+const _COPIED_RESET_MS = 2000;
+const _NUMBER_FORMAT = new Intl.NumberFormat();
 
 interface SummarizePageProps {
   readonly summarize: SummarizeChunks;
 }
 
-function splitIntoChunks(transcript: string): ReadonlyArray<string> {
+function splitIntoChunks(transcript: string): string[] {
   return transcript
     .split(_CHUNK_SEPARATOR)
     .map((chunk) => chunk.trim())
     .filter((chunk) => chunk.length > 0);
 }
 
+function pluralize(count: number, noun: string): string {
+  return `${_NUMBER_FORMAT.format(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success("Summary copied to clipboard");
+    return true;
+  } catch {
+    toast.error("Could not copy the summary");
+    return false;
+  }
+}
+
 export function SummarizePage({ summarize }: SummarizePageProps): React.JSX.Element {
   const [transcript, setTranscript] = useState("");
+  const [copied, setCopied] = useState(false);
   const mutation = useSummarize(summarize);
+  const transcriptId = useId();
+  const summaryHeadingId = useId();
+
+  const chunks = splitIntoChunks(transcript);
+  const canSubmit = chunks.length > 0 && !mutation.isPending;
+  const hasInput = transcript.length > 0;
+
+  useEffect(() => {
+    if (!copied) {
+      return;
+    }
+    const timer = window.setTimeout(() => setCopied(false), _COPIED_RESET_MS);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const chunks = splitIntoChunks(transcript);
-    if (chunks.length > 0) {
+    if (canSubmit) {
       mutation.mutate(chunks);
     }
   }
 
-  return (
-    <section aria-labelledby="summarize-heading" className="mx-auto max-w-4xl p-6 sm:p-10">
-      <header className="space-y-3">
-        <h2 className="text-3xl font-semibold tracking-tight" id="summarize-heading">
-          Summarize a transcript
-        </h2>
-        <p className="max-w-2xl text-muted-foreground">
-          Paste transcript text below. It is anonymized before it reaches the LLM.
-        </p>
-      </header>
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>): void {
+    const isSubmitShortcut = event.key === "Enter" && (event.ctrlKey || event.metaKey);
+    if (isSubmitShortcut) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
 
-      <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
-        <label className="block" htmlFor="transcript-input">
-          <span className="sr-only">Transcript text</span>
-          <textarea
-            className="min-h-40 w-full rounded-lg border bg-card p-4 text-sm"
-            id="transcript-input"
-            onChange={(event) => setTranscript(event.currentTarget.value)}
-            placeholder="Paste transcript text…"
-            value={transcript}
-          />
-        </label>
-        <button
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-          disabled={mutation.isPending || splitIntoChunks(transcript).length === 0}
-          type="submit"
-        >
-          {mutation.isPending ? "Summarizing…" : "Summarize"}
-        </button>
+  function handleClear(): void {
+    setTranscript("");
+    mutation.reset();
+  }
+
+  async function handleCopy(summary: string): Promise<void> {
+    setCopied(await copyToClipboard(summary));
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <form className="flex" onSubmit={handleSubmit}>
+        <Card className="flex-1">
+          <CardHeader>
+            <CardTitle>
+              <Label htmlFor={transcriptId}>Transcript</Label>
+            </CardTitle>
+            <CardDescription>
+              Separate topics with a blank line; each paragraph is summarized as one chunk.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1">
+            <Textarea
+              className="min-h-64 resize-y"
+              id={transcriptId}
+              onChange={(event) => setTranscript(event.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Paste a meeting transcript…"
+              value={transcript}
+            />
+          </CardContent>
+          <CardFooter className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {pluralize(chunks.length, "paragraph")} · {pluralize(transcript.length, "character")}
+            </p>
+            <div className="flex items-center gap-2">
+              <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
+                <KbdGroup>
+                  <Kbd>Ctrl</Kbd>
+                  <Kbd>Enter</Kbd>
+                </KbdGroup>
+                to submit
+              </span>
+              {hasInput && (
+                <Button
+                  disabled={mutation.isPending}
+                  onClick={handleClear}
+                  type="button"
+                  variant="ghost"
+                >
+                  <XIcon aria-hidden="true" />
+                  Clear
+                </Button>
+              )}
+              <Button disabled={!canSubmit} type="submit">
+                {mutation.isPending ? (
+                  <Loader2Icon aria-hidden="true" className="animate-spin" />
+                ) : (
+                  <SparklesIcon aria-hidden="true" />
+                )}
+                Summarize
+              </Button>
+            </div>
+          </CardFooter>
+        </Card>
       </form>
 
-      {mutation.isPending && (
-        <p aria-live="polite" className="mt-8 text-muted-foreground" role="status">
-          Summarizing…
-        </p>
-      )}
-
-      {mutation.isError && (
-        <p className="mt-8 rounded-lg border border-destructive p-4 text-destructive" role="alert">
-          {mutation.error.message}
-        </p>
-      )}
-
-      {mutation.isSuccess && (
-        <section
-          aria-labelledby="summary-heading"
-          className="mt-8 rounded-xl border bg-card p-5 shadow-sm"
-        >
-          <h3 className="font-semibold" id="summary-heading">
-            Summary
-          </h3>
-          <p className="mt-2 whitespace-pre-wrap text-sm">{mutation.data.summary}</p>
-        </section>
-      )}
-    </section>
+      <Card aria-busy={mutation.isPending} aria-labelledby={summaryHeadingId} role="region">
+        <CardHeader>
+          <CardTitle>
+            <h2 id={summaryHeadingId}>Summary</h2>
+          </CardTitle>
+          <CardDescription>Generated from the anonymized transcript.</CardDescription>
+          {mutation.isSuccess && (
+            <CardAction>
+              <Button
+                aria-label="Copy summary"
+                onClick={() => void handleCopy(mutation.data.summary)}
+                size="icon"
+                variant="ghost"
+              >
+                {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+              </Button>
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardContent>
+          {mutation.isIdle && (
+            <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+              Your summary will appear here.
+            </p>
+          )}
+          {mutation.isPending && (
+            <div className="space-y-3">
+              <span className="sr-only" role="status">
+                Summarizing…
+              </span>
+              {_SKELETON_LINE_WIDTHS.map((width) => (
+                <Skeleton className={`h-4 ${width}`} key={width} />
+              ))}
+            </div>
+          )}
+          {mutation.isError && (
+            <Alert variant="destructive">
+              <AlertTitle>Summary failed</AlertTitle>
+              <AlertDescription>{mutation.error.message}</AlertDescription>
+            </Alert>
+          )}
+          {mutation.isSuccess && (
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">{mutation.data.summary}</p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

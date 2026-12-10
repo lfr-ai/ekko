@@ -4,11 +4,11 @@ Ekko is a local desktop tool today, not a hardened public service. This page
 tracks what's shipped, what's in progress, and what's deliberately out of
 scope.
 
-**Scope decision:** Ekko targets single-user desktop use only. There is no
-planned public-server product, so there is no OIDC/cloud-identity workstream —
-see [SECURITY.md](../SECURITY.md) for why the API must stay off untrusted
-networks. The Docker/Azure assets under `docker/` and `azure/` are kept for
-local container testing and are not a supported release target.
+Ekko supports desktop use and a containerized API/UI deployment on Azure
+Container Apps. The API has no built-in multi-user authorization: keep ingress
+private or enforce identity at the gateway. See [SECURITY.md](../SECURITY.md)
+and the [Azure guide](../azure/README.md). Durable cloud conversation storage
+is not implemented.
 
 ## Done
 
@@ -19,9 +19,8 @@ local container testing and are not a supported release target.
   (a dependency checker).
 - Frontend on a single Bun lockfile with reproducible installs; strict
   TypeScript, Vitest, and the production build all pass.
-- Storybook accessibility checks (Axe) run in CI.
-- GraphQL trimmed to one read-only query; unused REST/subscription endpoints
-  removed instead of left dormant.
+- Prompt browsing uses REST/OpenAPI; the unused GraphQL transport and Storybook
+  workbench have been removed.
 - Agent/skill configs (Copilot, Claude, MCP) validated for schema and parity.
 - `POST /summarize` activates the previously dormant summarizer: every chunk
   is anonymized before it reaches the LLM gateway, and a policy violation
@@ -32,19 +31,16 @@ local container testing and are not a supported release target.
 
 ## In progress
 
-- **Persistence** — the Alembic migration matches the ORM (just a `users`
-  table); there's no conversation/message schema and no engine wired into
-  production yet. `/summarize` is intentionally stateless in the meantime.
-  Needs a durable conversation/message model end to end.
+- **Persistence** — Ekko is stateless by design; the unused SQLite/Alembic
+  layer was removed. Conversation history needs a deliberate datastore
+  decision (for example Azure Cosmos DB or PostgreSQL) before it is added.
 - **Frontend** — one real flow ships: paste transcript text, get an
   anonymized LLM summary back. Not yet wired to *live* captured audio/
   transcripts, and there's no conversation history (nothing is persisted).
-- **Tests** — `backend/tests/` and root `tests/` overlap and run as two
-  separate pytest invocations; these need to merge into one suite.
 
 ## Planned
 
-- Dependency upgrades in small batches (Vite, Storybook, TypeScript, React
+- Dependency upgrades in small batches (Vite, TypeScript, React
   Router, Vitest), each reviewed and gated on its own.
 - Code-signing (Authenticode/EV certificate) for the Windows EXE release —
   needs a purchased certificate; `release.yml` documents the exact plug-in

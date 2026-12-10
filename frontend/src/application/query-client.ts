@@ -1,20 +1,20 @@
 import { QueryClient } from "@tanstack/react-query";
 
-const MUTATION_RETRY_COUNT = 0;
-const QUERY_RETRY_COUNT = 1;
-const STALE_TIME_MS = 60_000;
-const GC_TIME_MS = 300_000;
+const _MUTATION_RETRY_COUNT = 0;
+const _QUERY_RETRY_COUNT = 1;
+const _STALE_TIME_MS = 60_000;
+const _GC_TIME_MS = 300_000;
 
 export const applicationQueryClient = new QueryClient({
   defaultOptions: {
     mutations: {
-      retry: MUTATION_RETRY_COUNT,
+      retry: _MUTATION_RETRY_COUNT,
     },
     queries: {
-      gcTime: GC_TIME_MS,
+      gcTime: _GC_TIME_MS,
       refetchOnWindowFocus: false,
-      retry: QUERY_RETRY_COUNT,
-      staleTime: STALE_TIME_MS,
+      retry: _QUERY_RETRY_COUNT,
+      staleTime: _STALE_TIME_MS,
     },
   },
 });

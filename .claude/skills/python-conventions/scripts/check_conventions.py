@@ -41,9 +41,9 @@ Exit status is non-zero when any violation is found.
 from __future__ import annotations
 
 import ast
-import sys
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -102,7 +102,9 @@ def _iter_python_files(paths: Sequence[Path]) -> Iterator[Path]:
             yield path
 
 
-def _quoted_forward_ref_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _quoted_forward_ref_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag string-literal annotations used as forward references.
 
     Args:
@@ -131,7 +133,9 @@ def _quoted_forward_ref_violations(tree: ast.Module, *, file: Path) -> Iterator[
             )
 
 
-def _dataclass_kw_only_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _dataclass_kw_only_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag `@dataclass` decorators that omit `kw_only=True`.
 
     Args:
@@ -169,7 +173,9 @@ def _is_noncompliant_dataclass_decorator(decorator: ast.expr) -> bool:
     if not isinstance(decorator, ast.Call) or not _targets_dataclass(decorator.func):
         return False
     return not any(
-        kw.arg == "kw_only" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+        kw.arg == "kw_only"
+        and isinstance(kw.value, ast.Constant)
+        and kw.value.value is True
         for kw in decorator.keywords
     )
 
@@ -188,7 +194,9 @@ def _targets_dataclass(node: ast.expr) -> bool:
     )
 
 
-def _import_style_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _import_style_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag a Direct-bucket module imported qualified instead of directly.
 
     An explicit ``as`` alias (e.g. ``import myapp.main as main_module`` for
@@ -219,7 +227,9 @@ def _import_style_violations(tree: ast.Module, *, file: Path) -> Iterator[Conven
             )
 
 
-def _init_return_annotation_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _init_return_annotation_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag an explicit `-> None` return annotation on `__init__`/`__post_init__`.
 
     Args:
@@ -246,7 +256,9 @@ def _init_return_annotation_violations(tree: ast.Module, *, file: Path) -> Itera
             )
 
 
-def _docstring_opener_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _docstring_opener_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag docstrings whose summary opens with a banned word.
 
     Args:
@@ -319,7 +331,9 @@ def _field_entries(lines: Sequence[str]) -> Iterator[str]:
             yield description.strip()
 
 
-def _docstring_field_opener_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _docstring_field_opener_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag a field entry opening with a banned word or a leading article.
 
     Mirrors `_docstring_opener_violations`, but applies to each individual
@@ -352,7 +366,9 @@ def _docstring_field_opener_violations(tree: ast.Module, *, file: Path) -> Itera
                     file=file,
                     line=line,
                     rule="docstring-field-opener",
-                    message=(f"docstring field entry starts with banned word {first_word!r}"),
+                    message=(
+                        f"docstring field entry starts with banned word {first_word!r}"
+                    ),
                 )
             elif first_word in _BANNED_LEADING_ARTICLES:
                 yield ConventionViolation(
@@ -366,7 +382,9 @@ def _docstring_field_opener_violations(tree: ast.Module, *, file: Path) -> Itera
                 )
 
 
-def _init_docstring_shape_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _init_docstring_shape_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag `__init__` docstrings that break the two-shape rule.
 
     Args:
@@ -397,14 +415,18 @@ def _init_docstring_shape_violations(tree: ast.Module, *, file: Path) -> Iterato
                 file=file,
                 line=node.lineno,
                 rule="init-docstring-shape",
-                message=("`__init__` with no parameters should omit its docstring entirely, not carry one"),
+                message=(
+                    "`__init__` with no parameters should omit its docstring entirely, not carry one"
+                ),
             )
         elif "Args:" not in docstring:
             yield ConventionViolation(
                 file=file,
                 line=node.lineno,
                 rule="init-docstring-shape",
-                message=("`__init__` with parameters must use a full `Args:` section, not a bare one-line docstring"),
+                message=(
+                    "`__init__` with parameters must use a full `Args:` section, not a bare one-line docstring"
+                ),
             )
 
 
@@ -417,23 +439,28 @@ def _real_parameter_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[
     Returns:
         list[str]: Parameter names, excluding a leading `self`/`cls`.
     """
-    names = [arg.arg for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)]
+    names = [
+        arg.arg
+        for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
+    ]
     if names and names[0] in ("self", "cls"):
         names = names[1:]
     return names
 
 
+@dataclass(kw_only=True, slots=True)
 class _OwnBodySignals(ast.NodeVisitor):
     """Detect return/yield/raise statements belonging to a function's own body."""
 
-    def __init__(self):  # noqa: ANN204
-        self.returns_value = False
-        self.yields_value = False
-        self.raises_explicitly = False
+    returns_value: bool = False
+    yields_value: bool = False
+    raises_explicitly: bool = False
 
     def visit_Return(self, node: ast.Return) -> None:
         """Record a `return <value>` that isn't a bare `return None`."""
-        is_none_literal = isinstance(node.value, ast.Constant) and node.value.value is None
+        is_none_literal = (
+            isinstance(node.value, ast.Constant) and node.value.value is None
+        )
         if node.value is not None and not is_none_literal:
             self.returns_value = True
 
@@ -462,7 +489,9 @@ class _OwnBodySignals(ast.NodeVisitor):
         """Skip a lambda's own body."""
 
 
-def _missing_docstring_sections(node: ast.FunctionDef | ast.AsyncFunctionDef, docstring: str) -> list[str]:
+def _missing_docstring_sections(
+    node: ast.FunctionDef | ast.AsyncFunctionDef, docstring: str
+) -> list[str]:
     """Determine which applicable structured sections a docstring omits.
 
     A pytest test function (`test_*`) is exempt from `Args:` even when it
@@ -488,7 +517,11 @@ def _missing_docstring_sections(node: ast.FunctionDef | ast.AsyncFunctionDef, do
         "Yields:": signals.yields_value,
         "Raises:": signals.raises_explicitly,
     }
-    return [marker for marker, applies in applicable.items() if applies and marker not in docstring]
+    return [
+        marker
+        for marker, applies in applicable.items()
+        if applies and marker not in docstring
+    ]
 
 
 def _is_one_line_summary(docstring: str) -> bool:
@@ -503,7 +536,9 @@ def _is_one_line_summary(docstring: str) -> bool:
     return len(docstring.strip().splitlines()) <= 1
 
 
-def _docstring_sections_all_or_nothing_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _docstring_sections_all_or_nothing_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag a multi-line docstring that omits a section that applies.
 
     Args:
@@ -536,7 +571,9 @@ def _docstring_sections_all_or_nothing_violations(tree: ast.Module, *, file: Pat
             )
 
 
-def _internal_constant_annotation_violations(tree: ast.Module, *, file: Path) -> Iterator[ConventionViolation]:
+def _internal_constant_annotation_violations(
+    tree: ast.Module, *, file: Path
+) -> Iterator[ConventionViolation]:
     """Flag a type-annotated internal module-level constant.
 
     Args:
@@ -560,7 +597,9 @@ def _internal_constant_annotation_violations(tree: ast.Module, *, file: Path) ->
                 file=file,
                 line=node.lineno,
                 rule="internal-constant-annotated",
-                message=(f"internal constant '{target.id}' carries a type annotation; internal constants stay untyped"),
+                message=(
+                    f"internal constant '{target.id}' carries a type annotation; internal constants stay untyped"
+                ),
             )
 
 
@@ -616,7 +655,9 @@ def _report(violations: list[ConventionViolation]) -> int:
         return 0
     sys.stderr.write("python-conventions: violations found:\n")
     for violation in sorted(violations, key=lambda v: (str(v.file), v.line)):
-        sys.stderr.write(f"  - {violation.file}:{violation.line} [{violation.rule}] {violation.message}\n")
+        sys.stderr.write(
+            f"  - {violation.file}:{violation.line} [{violation.rule}] {violation.message}\n"
+        )
     return 1
 
 

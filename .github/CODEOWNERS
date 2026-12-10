@@ -21,18 +21,14 @@
 # GitHub / CI
 /.github/                      @lfr-ai
 
-# Docker / Caddy
+# Containers
 /docker/                       @lfr-ai
-/caddy/                        @lfr-ai
 /.devcontainer/                @lfr-ai
 
 # Build configuration
 /backend/pyproject.toml        @lfr-ai
 /frontend/package.json         @lfr-ai
 /Taskfile.yml                  @lfr-ai
-
-# Database / Migrations
-/backend/alembic/              @lfr-ai
 
 # Security
 /.pre-commit-config.yaml       @lfr-ai
@@ -42,6 +38,3 @@
 # Documentation
 /*.md                          @lfr-ai
 /docs/                         @lfr-ai
-
-# Registry
-/registry/                     @lfr-ai

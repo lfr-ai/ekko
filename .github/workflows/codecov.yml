@@ -37,11 +37,8 @@ jobs:
       - name: Install dependencies
         run: cd backend && uv sync --locked --all-extras --dev
 
-      - name: Regenerate registry constants
-        run: python registry/generate_registry.py
-
       - name: Run tests with coverage
-        run: cd backend && uv run python -m pytest tests/unit --quiet --maxfail=1 --cov=src/ekko --cov-report=xml
+        run: cd backend && uv run --locked python -m pytest tests/unit --quiet --maxfail=1 --cov=src/ekko --cov-report=xml
 
       - name: Upload to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -69,7 +66,7 @@ jobs:
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.2
+          bun-version: 1.4.5
 
       - name: Install dependencies
         run: bun install --frozen-lockfile

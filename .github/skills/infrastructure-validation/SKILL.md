@@ -1,6 +1,6 @@
 ---
 name: infrastructure-validation
-description: Validate infrastructure and operations changes across Azure/Bicep or Terraform, containers, reverse proxies, observability, and CI/CD. Use when changing IaC, Docker/Compose, Caddy, Prometheus/Grafana, deployment configuration, or pipeline gates.
+description: Validate infrastructure and operations changes across Azure/Bicep or Terraform, containers, reverse proxies, observability, and CI/CD. Use when changing IaC, Docker/Compose, Caddy, telemetry/alerting, deployment configuration, or pipeline gates.
 ---
 
 # Infrastructure validation
@@ -18,7 +18,7 @@ orchestration stack for checklist completeness.
      a saved plan (see the dedicated Terraform section below);
    - Compose: render the merged configuration and verify profiles/env inputs;
    - Caddy: adapt/validate the effective config;
-   - Prometheus: validate configuration/rules; parse Grafana dashboards;
+   - Telemetry: confirm alerts and workbooks query telemetry the app emits;
    - CI/CD: validate templates, triggers, permissions, and required gates.
 3. Review the rendered plan/template for destructive replacement, public
    exposure, weak identity, broad RBAC, unbounded cost, and secret leakage.

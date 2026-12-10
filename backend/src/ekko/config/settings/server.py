@@ -1,11 +1,17 @@
-"""HTTP server binding settings."""
+"""HTTP server and frontend bundle settings (``EKKO_SERVER__*``)."""
 
-from ekko.config.settings._shared import ConfiguredSettings
+from pathlib import Path
+
+from ekko.config.settings._shared import NestedSettings
+from ekko.config.types import Port
+
+_DEFAULT_PORT = 8000
 
 
-class ServerSettings(ConfiguredSettings):
-    """Uvicorn/HTTP server binding settings."""
+class ServerSettings(NestedSettings):
+    """HTTP binding, launcher behavior, and optional frontend bundle."""
 
     host: str = "127.0.0.1"
-    port: int = 8000
-    reload: bool = False
+    port: Port = _DEFAULT_PORT
+    open_browser: bool = True
+    frontend_directory: Path | None = None

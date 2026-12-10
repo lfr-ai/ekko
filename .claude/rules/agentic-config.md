@@ -15,7 +15,6 @@ paths:
   - ".mcp.json"
   - ".vscode/mcp.json"
   - ".claude/mcp.json"
-  - ".warp/.mcp.json"
   - ".agents/agentic-setup/**"
   - ".agents/guard/**"
   - "AGENTS.md"

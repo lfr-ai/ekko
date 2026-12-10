@@ -1,176 +1,61 @@
 ---
 name: sdd
-description: >
-  Specification-Driven Development. Covers Given-When-Then scenario
-  authoring, executable specs, living documentation, and the spec-first workflow.
-  Integrated with OpenSpec for artifact-guided changes.
+description: Specification-Driven Development using concrete Given-When-Then scenarios, executable tests, and living documentation. Use when defining application requirements or keeping behavior specs and tests aligned.
 ---
 
-# Skill: Specification-Driven Development (SDD)
+# Specification-Driven Development
 
-**Specification by Example**: concrete, executable scenarios written before
-implementation. A spec is simultaneously requirements documentation,
-automated test, and living documentation — they are the same artifact.
+Describe observable behavior before implementation. Keep requirements in
+`docs/specs/`, organized by domain concept, and link scenarios to automated tests.
+No change-management CLI, generated artifacts, or repository index is required.
 
-## OpenSpec Integration
+## Spec-first workflow
 
-This project uses **OpenSpec** (`openspec/`) as the canonical spec management
-framework. The source of truth lives in `openspec/specs/` organized by bounded
-context. Changes are proposed via `openspec/changes/` with delta specs.
+1. Inspect existing requirements, contracts, implementation, and tests.
+2. Write or update a scenario with concrete inputs and expected outcomes.
+3. Add a focused test citing the spec path and exact scenario title.
+4. Confirm the test fails for the intended missing behavior.
+5. Implement the smallest complete change, then run the test and relevant gates.
+6. Review requirement, test, and implementation together; remove obsolete cases.
 
-### OpenSpec Workflow Commands
+Preserved requirements are not proof of implementation. Verify their test
+mapping before claiming a scenario passes, and distinguish planned behavior
+from current behavior.
 
-| Command | Purpose |
-|---------|---------|
-| `/opsx:propose <name>` | Create a change with all planning artifacts |
-| `/opsx:explore` | Investigate ideas before committing |
-| `/opsx:apply` | Implement tasks from a change |
-| `/opsx:verify` | Validate implementation matches specs |
-| `/opsx:sync` | Merge delta specs into main specs |
-| `/opsx:archive` | Finalize a completed change |
+## Scenario format
 
-### Delta Spec Format (for changes)
-
-```markdown
-# Delta for <domain>
-
-## ADDED Requirements
-
-### Requirement: New Behavior
-The system SHALL ...
-
-#### Scenario: ...
-- GIVEN ...
-- WHEN ...
-- THEN ...
-
-## MODIFIED Requirements
-
-### Requirement: Changed Behavior
-(Previously: old behavior description)
-
-## REMOVED Requirements
-
-### Requirement: Deprecated Behavior
-(Reason for removal)
-```
-
-### CLI Validation
-
-```bash
-openspec validate --all          # Validate all specs and changes
-openspec list --specs            # List all domain specs
-openspec status --change <name>  # Check artifact progress
-```
-
-## Core Principle
-
-> "The spec is the test. The test is the spec."
-
-Every significant behavior must have a spec scenario that:
-
-1. Describes behavior in business language (Given-When-Then)
-2. Maps directly to a passing automated test
-3. Lives in `openspec/specs/` and stays in sync with code
-
-## Spec Directory Structure
-
-```text
-openspec/specs/
-├── context-a/
-│   └── spec.md
-├── context-b/
-│   └── spec.md
-├── context-c/
-│   └── spec.md
-├── context-d/
-│   └── spec.md
-├── api/
-│   └── spec.md
-└── persistence/
-    └── spec.md
-```
-
-## Scenario Format (Given-When-Then)
-
-OpenSpec uses a slightly different markdown structure from the older docs/specs
-format. Both are supported:
-
-**OpenSpec format** (preferred for `openspec/specs/`):
-```markdown
-#### Scenario: Valid order with available inventory is fulfilled
-
-- GIVEN an order with product "WIDGET-001" and quantity 5
-- AND inventory has 10 units of "WIDGET-001" available
-- WHEN the fulfillment service processes the order
-- THEN the order status is "FULFILLED"
-- AND inventory for "WIDGET-001" is reduced to 5
-```
-
-**Legacy format** (for `docs/specs/`):
-```markdown
-## Scenario: Valid order with available inventory is fulfilled
-
-**Given** an order with product "WIDGET-001" and quantity 5
-**And** inventory has 10 units of "WIDGET-001" available
-**When** the fulfillment service processes the order
-**Then** the order status is "FULFILLED"
-**And** inventory for "WIDGET-001" is reduced to 5
-```
-
-## Spec-First Workflow
-
-### Step 1: Write the Spec
-Create or update file in `openspec/specs/{domain}/spec.md`.
-Use concrete examples and domain language.
-For changes, use `/opsx:propose` to scaffold delta specs.
-
-### Step 2: Turn Scenarios into Failing Tests
-Map each scenario to one automated test in the repository's declared framework.
-The test name or documentation cites the spec path and exact scenario title;
-its arrange/act/assert sections correspond to Given/When/Then. Use
-`testing-conventions` for Python or `frontend/testing`/`frontend/playwright` for a
-frontend boundary.
-
-### Step 3: Implement
-Write the minimal code to make the spec/test pass.
-
-### Step 4: Refine
-Review spec language with stakeholders. Update if needed.
-
-## Concrete Values Required
-
-| Avoid | Use instead |
-|-------|-------------|
-| "some data" | "an order with product WIDGET-001" |
-| "a valid request" | "a POST to /api/v1/orders with quantity=5" |
-| "an error is returned" | "the response status is 422 Unprocessable Entity" |
-| "the data is saved" | "a record exists in DB with status=FULFILLED" |
-
-## No Implementation Details
-
-Specs describe WHAT, not HOW:
+Use one file per domain concept, at most ten scenarios per file. Describe WHAT
+the user or caller observes, not classes, SDKs, or internal call sequences.
 
 ```markdown
-# Bad
-Given the service calls the external API with retry=3
+# Order fulfillment
 
-# Good
-Given an order with product WIDGET-001 and available inventory
+## Requirement: Available inventory fulfills orders
+
+### Scenario: Valid order with available inventory is fulfilled
+
+- GIVEN an order for 5 units of product "WIDGET-001"
+- AND 10 units of "WIDGET-001" are available
+- WHEN the order is fulfilled
+- THEN its status is "FULFILLED"
+- AND 5 units of "WIDGET-001" remain available
 ```
 
-## Sync Policy
+## Concrete values
 
-When behavior changes:
-1. Update the spec scenario first
-2. Update the test to match
-3. Update the implementation
-4. All three change in the same commit
+| Avoid | Prefer |
+| --- | --- |
+| Some data | An order for 5 units of "WIDGET-001" |
+| A valid request | A POST to `/orders` with quantity 5 |
+| An error occurs | The response status is 422 with a field error for quantity |
+| Data is saved | Reloading the order shows status "FULFILLED" |
 
-## Checklist
+Cover meaningful success, failure, and boundary cases without restating framework
+behavior. Use `testing-conventions` for Python and `frontend/testing` or
+`frontend/playwright` for frontend boundaries.
 
-- [ ] Every scenario has concrete input values
-- [ ] Every scenario has concrete expected outcomes
-- [ ] No implementation details in spec language
-- [ ] Corresponding test cites spec file and scenario name
-- [ ] Spec and test are in sync
+## Synchronization
+
+When behavior changes, update the scenario first, then its test and
+implementation in the same change-set. Validate scenario links and run the
+matching tests; a prose review alone is not executable verification.

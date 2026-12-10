@@ -30,13 +30,12 @@ servers), `assets.json` with `assets/` holds copyable agent-facing bundles, and
 - **Full-stack:** uv at root and a bounded `frontend/` Bun package. Never share
   package-manager state or import source across the backend/frontend boundary.
 
-Bun is also a `shared`-tier prerequisite in every shape, independent of the
-application stack: it is the sole runtime for the agent hook scripts under
-`.agents/guard/` (`tool-guardian.ts` for `PreToolUse`, `license-guardian.ts` for
-`PostToolUse`, and `session-context.ts` for `SessionStart`), the same tier Python+uv already occupies for
-`verify_agent_config.py` and the other portable guard scripts. A backend-only
-project installs Bun for this reason alone, the same way a frontend-only
-project already installs Python+uv for the agent-config guard.
+Python+uv is also a `shared`-tier prerequisite in every shape, independent of the
+application stack: it runs the agent hook scripts under `.agents/guard/`
+(`tool_guardian.py` for `PreToolUse`, `license_guardian.py` for `PostToolUse`,
+and `session_context.py` for `SessionStart`) alongside `verify_agent_config.py`
+and the other portable guard scripts. A frontend-only project installs Python+uv
+for this reason alone.
 
 Concrete ports, proxies, coverage thresholds, visual tokens, environment prefixes,
 cloud identifiers, and deployment topology belong in `PROJECT.md` or normal
@@ -49,7 +48,7 @@ application configuration—not portable skills.
 | `copier-fullstack-template` | feature-aware project shapes, layered frontend, rendered-template thinking | giant service locator, unsafe defaults, Copier/git mechanics outside a template repo |
 | `ekko` | Bun/Vite/Biome configs, semantic Tailwind tokens, architecture-check concept | product-specific desktop/audio/GraphQL setup, unpinned remote installers |
 | `claim_handler_v3` | cross-platform hook concept, namespaced full-stack tasks | stale inventories, Git/pip license hook, ORM-in-Core guidance |
-| `kris_frontend` | shadcn aliases, Vitest/Playwright patterns, frontend agent focus | instruction discovery drift, mixed lockfiles, stale OpenSpec prompts, oversized tool lists |
+| `kris_frontend` | shadcn aliases, Vitest/Playwright patterns, frontend agent focus | instruction discovery drift, mixed lockfiles, stale workflow prompts, oversized tool lists |
 
 This repository remains the canonical reference implementation for three-tree
 skill parity, project overlays, uv-only Python, strict typing, stdlib logging,
@@ -93,7 +92,7 @@ that skill if the procedure changes.
 
 ## Hook model
 
-- Shared hook logic is dependency-light TypeScript executed directly by Bun.
+- Shared hook logic is stdlib-only Python run through `uv run --no-project`.
 - `.github/hooks/*.json` and `.claude/settings.json` mirror event-to-script
   wiring; the guard compares them and checks every target exists.
 - VS Code loads only `.github/hooks`. Its default Claude-settings hook discovery

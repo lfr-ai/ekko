@@ -43,9 +43,8 @@ restrict the walkthrough to it. Otherwise cover the whole source package
 - Inventory the public surface per layer: modules, classes, ports/protocols,
   DTOs, value objects, enums, handlers, repositories, routes.
 - Use `semantic_search`, `grep_search`, `file_search` for discovery. Before
-  renaming or restructuring any exported symbol, run `gitnexus_impact` to
-  assess blast radius — this is a mandatory GitNexus Hard Requirement in
-  `AGENTS.md`, not an optional nicety.
+  renaming or restructuring any exported symbol, inspect references, callers,
+  imports, and tests to assess blast radius.
 
 ## Phase 2 — Convention inventory (what to enforce)
 
@@ -142,12 +141,12 @@ Work layer-by-layer in dependency order — `core → application → infrastruc
 composition → presentation → main`, then `scripts/`, `alembic/`, `tests/`. Per
 file, apply the Phase 2 checklist, and:
 
-- Use `gitnexus_rename` (never find/replace) for every symbol rename — it
-  understands the call graph across mirrored trees; update every call site and
+- Use a language-server rename when available; otherwise make scoped edits and
+  search for stale references. Update every call site and
   `__all__` in the same change-set.
 - Remove dead code (unused methods, constants, imports, stale helpers) as you go.
-- After renaming, moving, or adding a module/folder, refresh the code graph with
-  the command documented in `PROJECT.md`.
+- After renaming, moving, or adding a module/folder, check imports and references
+  and run affected tests.
 - After each module or logical group, re-check just that file
   (`uv run ruff check <path>`, and `uv run ty check <path>` where practical).
 
@@ -172,16 +171,15 @@ Strip anything that restates a default or adds noise without safety:
 
 ## Phase 7 — Full validation (iterate until clean)
 
-Run `task lint`, `task typecheck`, `task test`, and `task check` (the final
-`task check` runs `task guard` plus every configured pre-commit and agent-config
-parity guard). Then run `gitnexus_detect_changes()` to confirm only the intended
-symbols and execution flows changed — required before any task is considered
-closed.
+Run `task lint`, `task typecheck`, `task test`, `task check`,
+`task pre-commit`, and `task agent-config:validate` (agent-config parity
+guard). Then inspect the IDE change list and affected references to confirm only
+the intended symbols and execution flows changed.
 
 - Filesystem/class naming beyond ruff's symbol-level checks:
   `uv run python .agents/skills/consistency/scripts/check_naming.py` and
-  `.../check_class_file_naming.py` (also run inside `task check`). Run
-  `openspec validate --all` when specs changed.
+  `.../check_class_file_naming.py`. Run tests covering changed spec scenarios
+  and verify their spec links.
 - For `@override` completeness, run a one-off explicit-override check (mypy
   `--enable-error-code explicit-override`); `ty` does not flag a *missing*
   `@override`.
@@ -196,7 +194,7 @@ closed.
 - Redundant defaults omitted; dead code and legacy shims removed.
 - Validation gates green (or only pre-existing, unrelated baseline noise remains —
   reported explicitly). Zero `git` commands run.
-- `gitnexus_detect_changes()` confirms no unexpected symbol or process impact.
+- Source references and focused tests confirm no unintended behavior changes.
 - Any durable lesson or recurring gotcha this pass surfaced is recorded in
   `memories/` (decisions or lessons) before the task is reported done.
 

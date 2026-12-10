@@ -16,5 +16,5 @@ class PromptDTO:
 class PromptCatalogDTO:
     """Active prompt catalog."""
 
-    version_set: str
+    selector: str
     prompts: tuple[PromptDTO, ...]

@@ -9,7 +9,7 @@ import pytest
 from ekko.infrastructure.helpers.retry import api_retry, http_retry
 
 
-class TestHttpRetry:
+class TestHTTPRetry:
     """Test retries for transient HTTP failures."""
 
     @pytest.mark.unit
@@ -75,7 +75,7 @@ class TestHttpRetry:
             timed_out()
 
 
-class TestApiRetry:
+class TestAPIRetry:
     """Test retries for LiteLLM provider failures."""
 
     @pytest.mark.unit

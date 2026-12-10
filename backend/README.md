@@ -1,86 +1,56 @@
 # Ekko Backend
 
-Backend package for Ekko (FastAPI + Strawberry GraphQL + Clean Architecture).
+Backend package for Ekko (FastAPI + Clean Architecture).
 
-## Database
+## Runtime state
 
-SQLite with async via `aiosqlite`. WAL mode and foreign keys enabled automatically.
-
-- `EKKO_DATABASE_PATH` — SQLite file path (default: `./ekko.db`)
-- Migrations: `task db:migrate` (Alembic)
-
-## Analytics pattern (optional): SQLite + Parquet + DuckDB
-
-Runtime storage is SQLite only. Health checks (`/health`, `/ready`) validate
-application state and SQLite connectivity.
-
-For analytics workloads, use a file-based pattern:
-
-1. Export query results to Parquet files.
-2. Analyze Parquet files with DuckDB when needed.
-
-Example DuckDB query pattern:
-
-- `SELECT * FROM read_parquet('analytics/*.parquet');`
-
-This keeps OLTP/runtime concerns on SQLite and analytical scanning on Parquet.
+The backend is stateless: it stores no transcripts or summaries. Optional
+Redis (`EKKO_REDIS__URL`) shares rate-limit counters and transcript fan-out
+across replicas. Set `APPLICATIONINSIGHTS_CONNECTION_STRING` to export
+telemetry through the Azure Monitor OpenTelemetry distro.
 
 ## API surface
 
 - REST is the canonical transport for commands and health:
-  - `GET /health` and `GET /ready` report application and SQLite state.
+  - `GET /health` reports liveness; `GET /ready` checks Redis when configured.
   - `POST /stream/start` and `POST /stream/pause` control audio streaming.
   - `POST /pii/anonymize` redacts sensitive text.
   - `GET /transcripts/stream` streams live transcript segments over SSE.
-- GraphQL exposes one read-only query, `promptCatalog`, at `POST /graphql` for
-  field-selective prompt browsing.
+- `GET /prompts` lists the active prompt catalog; `?include_content=true` loads
+  template content only when requested.
 - The retired `/start_stream` and `/pause_stream` paths return `404`.
 
-## Prompt Registry / Versioning
+## Prompts
 
-- Runtime prompts are versioned through closed named sets in `src/ekko/ai/prompts/registry/prompt_registry.json`.
-- Prompt snapshots are stored as immutable files in `src/ekko/ai/prompts/versions/`.
-- Runtime selection belongs to environment settings, never to the manifest:
-  local uses editable `experimental` templates, development uses `development`,
-  and production uses `production`.
-- Configure behavior with:
-  - `EKKO_PROMPT_AUTO_PROVISION=true|false` (authoring CLI only)
-  - `EKKO_PROMPT_VERSION=vN.N` (optional immutable pin for all prompts)
-  - `EKKO_PROMPT_VERSION_SET=experimental|development|production`
-
-Active prompts:
-
-- `summary_chunks` — chunked transcript summarization
-- `summarizer_system` — system prompt for the summarizer
-- `conversational_system` — conversational assistant system prompt
-
-All templates live as flat files under `src/ekko/ai/prompts/templates/`.
-
-Provision and inspect prompt versions:
+Ekko reads [bundled templates](src/ekko/ai/prompts/README.md) by default. To use
+Langfuse, configure the source and credentials as shown in [`.env.example`](../.env.example).
+Langfuse selects each prompt by label (`production` by default) unless a numeric
+version is pinned. Inspect the active source from the backend directory:
 
 ```bash
-uv run python -m ekko.cli.prompt_registry provision
-uv run python -m ekko.cli.prompt_registry list
-uv run python -m ekko.cli.prompt_registry active
+uv run python -m ekko.cli.prompts show
 ```
 
-## Testing Notes
+Publish the bundled templates as new Langfuse versions, then promote or roll back
+by moving the label in Langfuse. Unchanged templates keep their current version.
 
-- Integration database tests run against in-memory SQLite.
-- Integration and E2E tests run in-process using FastAPI test clients (no manual localhost server required).
+```bash
+uv run python -m ekko.cli.prompts push --label development --message "Update summary prompt"
+```
 
-### E2E Run Matrix
+When upgrading, remove old `EKKO_PROMPTS__VERSION_SET`, `EKKO_PROMPTS__AUTO_PROVISION`
+and `EKKO_PROMPTS__DIRECTORY` entries from local env files and deployments. Remove any
+old `vN.N` pin; the new version setting only accepts numeric Langfuse versions.
+Republish existing templates after migrating `{variable}` placeholders to
+Langfuse's `{{variable}}` syntax.
 
-- Backend-local API e2e tests: `backend/tests/e2e/`
-- Repository-level containerized API e2e tests: `tests/e2e/test_backend_api_containerized.py`
-- Repository-level audio pipeline e2e tests: `tests/e2e/test_audio_pipeline.py`
+## Testing
 
-Run from repository root:
+Integration and E2E tests run in-process with FastAPI test clients; no server
+or database is needed. See [tests/README.md](tests/README.md). From `backend/`:
 
-- `uv run --project backend python -m pytest tests/e2e -q`
-
-Run from `backend/`:
-
-- `uv run python -m pytest tests/e2e -q`
+```bash
+uv run pytest tests/e2e -q
+```
 
 See the repository root `README.md` for full project documentation.

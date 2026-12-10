@@ -1,5 +1,7 @@
 # Dependabot configuration for Ekko
 # Docs: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates
+# Every ecosystem is auto-merged by workflows/automerge.yml once required checks pass.
+# cooldown lets new releases settle before they are proposed; security updates are exempt.
 
 version: 2
 
@@ -11,6 +13,8 @@ updates:
       interval: cron
       cronjob: "every 2 weeks on monday at 06:00"
       timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 3
     assignees:
       - lauritsfromberg
@@ -34,6 +38,8 @@ updates:
       interval: cron
       cronjob: "every 2 weeks on monday at 06:00"
       timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 3
     assignees:
       - lauritsfromberg
@@ -57,6 +63,8 @@ updates:
       interval: cron
       cronjob: "every 2 weeks on monday at 06:00"
       timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     assignees:
       - lauritsfromberg
@@ -79,6 +87,8 @@ updates:
       interval: cron
       cronjob: "every 2 weeks on monday at 06:00"
       timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     assignees:
       - lauritsfromberg
@@ -100,6 +110,8 @@ updates:
       interval: cron
       cronjob: "every 2 weeks on monday at 06:00"
       timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     assignees:
       - lauritsfromberg
@@ -122,6 +134,8 @@ updates:
       interval: cron
       cronjob: "every 2 weeks on monday at 06:00"
       timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     assignees:
       - lauritsfromberg
@@ -143,6 +157,8 @@ updates:
       interval: cron
       cronjob: "every 2 weeks on monday at 06:00"
       timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     assignees:
       - lauritsfromberg
@@ -155,5 +171,28 @@ updates:
       include: scope
     groups:
       docker-compose-dependencies:
+        patterns:
+          - "*"
+
+  # Terraform providers (azapi) in the Azure IaC twin
+  - package-ecosystem: terraform
+    directory: /azure/iac/terraform
+    schedule:
+      interval: cron
+      cronjob: "every 2 weeks on monday at 06:00"
+      timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 2
+    assignees:
+      - lauritsfromberg
+    labels:
+      - dependencies
+      - terraform
+    commit-message:
+      prefix: "chore(deps)"
+      include: scope
+    groups:
+      terraform-dependencies:
         patterns:
           - "*"

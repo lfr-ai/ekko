@@ -88,11 +88,9 @@ logic lives in exactly one place:
 | Category | Label | Wraps |
 | --- | --- | --- |
 | Build/format | `format`, `lint`, `typecheck` | `task format`, `task lint`, `task typecheck` |
-| Architecture | `architecture`, `ports: check` | `task architecture`, `task ports:check` (see `clean-architecture` skill) |
-| Quality gate | `guard`, `check (pre-commit)` | `task guard`, `task check` |
-| Spec | `spec: validate` | `task spec:validate` |
-| Test | `test`, `test: current file` | `task test`, `task test:path -- "${relativeFile}"` |
-| Run | `start`, `observability: docker` | `task start`, `task observability:docker` (mark `isBackground: true`) |
+| Quality gate | `check`, `pre-commit` | `task check`, `task pre-commit` |
+| Test | `test`, `test: backend path` | `task test`, `task test:backend -- "${input:backendTestPath}"` |
+| Run | `dev`, `docker: up` | `task dev`, `task docker:up` (mark `isBackground: true`) |
 | DB | `db: migrate`, `db: new revision` | `task db:migrate`, `task db:revision -- "..."` (use an `inputs` prompt for the message) |
 
 Never inline a raw shell command that duplicates a Taskfile target — wrap the
@@ -100,6 +98,11 @@ task instead, so a change to the underlying command (e.g. swapping a flag)
 only needs editing in one file. The few genuine exceptions are dev-loop tasks
 scoped to the *active editor file* (`${file}`/`${relativeFile}`), which have
 no fixed Taskfile equivalent by design (e.g. `ruff: fix current file`).
+
+For a task that runs from a backend subdirectory, prompt for a backend-relative
+test path (default `tests/unit`). `${relativeFile}` is workspace-relative and can
+incorrectly repeat the backend prefix. Use the current-test-file debug
+configuration for the active editor file instead of adding shell path rewriting.
 
 Conventions:
 
@@ -109,7 +112,7 @@ Conventions:
   guard); `"dedicated"` for anything a developer watches output from
   end-to-end (test, db migration, `start`).
 - `isBackground: true` for anything that doesn't exit (`start`,
-  `observability: docker`, a dev server) — otherwise VS Code waits for exit
+  `docker: up`, a dev server) — otherwise VS Code waits for exit
   before marking the task done.
 - Empty `problemMatcher: []` is fine for tasks whose output is read by a
   human; attach `$python`/`$tsc` only when you want inline Problems-panel
@@ -149,8 +152,7 @@ otherwise imports resolve differently under the debugger than under `uv run`.
 shape to this skill. Copy [`assets/tasks.json.template`](assets/tasks.json.template)
 and [`assets/launch.json.template`](assets/launch.json.template), then delete
 any task/config whose underlying tool the new project doesn't use (e.g. no
-`db: migrate` without Alembic, no `observability: docker` without the
-Prometheus/Grafana stack).
+`db: migrate` without Alembic, no `docker: up` without a Compose file).
 
 ## Verification
 

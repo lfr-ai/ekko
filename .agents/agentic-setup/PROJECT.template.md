@@ -22,11 +22,11 @@ Project-specific overlay for the portable agent configuration.
 - Composition roots: `<backend and/or frontend assembly entry points>`
 - Boundary contracts: `<API/schema/generated contract locations>`
 
-## Specs, decisions, and code intelligence
+## Specs, decisions, and source navigation
 
-- Specs: `<OpenSpec path or none>`
+- Specs: `<docs/specs path or none>`
 - Significant decisions: `<focused source path>`
-- Code graph/index: `<tool and refresh command>`
+- Source navigation: `<language-server references and scoped search tools>`
 
 ## Data and persistence
 

@@ -84,10 +84,10 @@ read like one library:
 - **Convention skills** (e.g. `python-conventions`, `css-conventions`): state each
   rule, then a **good/bad example pair** and an **anti-patterns** list; link the
   paired instruction/rule instead of restating what it already enforces.
-- **Workflow skills** (e.g. `opsx/*`, `database-migrations`): numbered steps,
+- **Workflow skills** (e.g. `database-migrations`): numbered steps,
   explicit guardrails (secrets, destructive ops, required order), and a final
   verification step.
-- **Tool skills** (e.g. `gitnexus/*`, `jscpd`): commands, flags, and a clear
+- **Tool skills** (e.g. `jscpd`): commands, flags, and a clear
   "when to use / when not" note.
 
 Trim, don't pad: if a skill grows past what a reader needs, split or shorten it

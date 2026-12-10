@@ -9,8 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Validation-only Terraform/HCL mirror of the Azure Bicep topology, with
-  per-environment OIDC backend examples and path-scoped TFLint checks.
+- Azure OpenAI Bicep module (local auth disabled, parameterized model
+  deployment) and keyless Entra ID chat auth via `DefaultAzureCredential`
+  when no Azure OpenAI key is configured.
+- Application Insights telemetry through the Azure Monitor OpenTelemetry
+  distro, enabled by `APPLICATIONINSIGHTS_CONNECTION_STRING`.
+- APM consumer manifest (`apm.yml`) and fail-closed policy (`apm-policy.yml`)
+  for explicitly selected `lfr-ai/agent-kit` capabilities and native agent roles.
+- `PR title` workflow: pull request titles must be Conventional Commits,
+  because PRs are squash-merged with the title as the commit message.
+- Azure Key Vault for every runtime secret, referenced by the Container App
+  through a user-assigned managed identity that holds `AcrPull` and
+  `Key Vault Secrets User` before the first revision.
+- `Bicep validation` workflow (lint, build, build-params, format check with a
+  checksum-pinned Bicep CLI) and `azure/iac/bicep/bicepconfig.json` linter rules.
+- Terraform twin of the Azure deployment (`azure/iac/terraform`, azapi provider,
+  same API versions as Bicep) with mocked `terraform test` plans, a
+  `Terraform validation` workflow (fmt, validate, test, TFLint), an `iac`
+  choice in the deploy workflow, Dependabot updates, and the agent-kit
+  `terraform` APM profile.
+- Optional Entra-protected API Management gateway,
+  with streaming, per-caller rate limits, and Log Analytics diagnostics.
 - Configurable LiteLLM deployments and fallbacks with provider-neutral errors
   and opt-in token/cost telemetry through the Core metrics port.
 - `POST /summarize` REST endpoint: summarizes submitted transcript chunks via
@@ -18,25 +37,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   service behind a real, mounted use case.
 - Frontend: a "Summarize a transcript" page wired to `/summarize`, the first
   real user flow in the UI (paste transcript, get an anonymized summary).
+- Frontend UI built on shadcn/ui (Radix): app shell with sticky header,
+  Summarize/Prompts tabs, cards, loading skeletons, destructive alerts,
+  copy-to-clipboard toasts (sonner), light/dark/system theme toggle
+  (next-themes), Inter Variable font, and Ctrl/Cmd+Enter submit.
 - README: CI, CodeQL, coverage, and license badges.
 - Added `CODE_OF_CONDUCT.md`, `.github/PULL_REQUEST_TEMPLATE.md`, and GitHub
   issue forms (bug report, feature request) to complete the repository's
   community-standards checklist.
 - Added `SUPPORT.md` and an issue-chooser link to it.
+- Declarative `.github/labels.yml` and `.github/rulesets/` (default-branch
+  review and required checks, release-tag protection) to import into GitHub.
 
 ### Fixed
 
-- `tools/conventions/check_magic_strings.py` contained two Python 2-only
-  `except A, B:` clauses (invalid Python 3 syntax), so the script raised a
-  `SyntaxError` under plain CPython even though ruff/ty's parsers tolerated
-  it silently. The CI `magic-strings` job masked this via
-  `continue-on-error: true`. Split both into separate `except` blocks per
-  exception type (ruff's formatter was found to actively strip the
-  syntactically-required parentheses back off a tupled `except (A, B):`
-  form, re-corrupting it) and removed `continue-on-error` so the job is now
-  a real blocking gate.
-- `tools/generate_openapi.py`: moved a type-only `yaml.nodes.ScalarNode`
+- Root `.cz.toml` now owns the release version (`commitizen` provider), so `cz bump`
+  runs from the repo root and bumps `backend/pyproject.toml`, `__version__`, and
+  `frontend/package.json` together.
+- PII redaction no longer leaks the last group of 4-group phone numbers
+  (`+45 12 34 56 78`) or of card numbers, and each value is counted once.
+- Corrected Windows packaging paths and native provider resources, with isolated
+  executable smoke checks and explicit build-failure handling.
+- Use a native transcript label so clicking it focuses the field and the Firefox
+  accessibility audit runs without crashing.
+- Desktop audio startup imported a nonexistent frames-per-buffer constant; the
+  microphone and system audio servers now start and forward frames to STT.
+- Suppress LiteLLM debug banners in the running app; the flag was previously
+  set only by an unused container factory.
+- Mask CPR numbers in finalized file, console, and routed Uvicorn logs, preserve
+  disabled access logging, and suppress noisy loggers under both LiteLLM names.
+- Forward development-server summary requests to the backend instead of Vite.
+- Upgrade frontend runtime and test dependencies to patched releases, including
+  React Router, Happy DOM, Storybook, and Vitest; migrate Biome configuration
+  and align Playwright peer dependencies.
+- Upgrade the shadcn CLI and use its supported component-diff command.
+- Capture browser runtime errors before a single navigation and wait for the
+  real prompt catalog, avoiding aborted requests from the WebKit test setup.
+- `tools/conventions/check_magic_strings.py` used unparenthesized
+  `except A, B:` clauses (valid only on Python 3.14+ via PEP 758), so it
+  failed under older interpreters. Split them into separate `except` blocks
+  and removed `continue-on-error` from the CI `magic-strings` job so it is a
+  real blocking gate.
+- `backend/scripts/generate_openapi.py`: moved a type-only `yaml.nodes.ScalarNode`
   import behind `TYPE_CHECKING` (ruff `TC002`).
+- Frontend entry point imported `./app` while the tracked file is `App.tsx`,
+  which broke the build on case-sensitive (Linux) CI runners.
+- `ChatClient` narrows LiteLLM's stream/response union with one guard that
+  raises `LLMError` for unexpected streams, keeping `ty` green on LiteLLM
+  1.112; chat tests now use real `litellm.ModelResponse` objects.
+- Prompt catalog requests use relative REST URLs and validate successful
+  response bodies before exposing them to the UI.
 
 ### Security
 
@@ -44,12 +94,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SummarizerService` runs every chunk through the PII policy first and fails
   closed (`PIIPolicyViolationError`, HTTP 422) instead of ever forwarding raw
   text.
-- Bumped the transitive `aiohttp` dependency to 3.14.3, resolving three known
-  advisories (PYSEC-2026-3545/3546/3547).
+- Updated vulnerable backend runtime dependencies, including `aiohttp` 3.14.5,
+  LiteLLM 1.112.3, Strawberry GraphQL 0.345.3, and OpenTelemetry 1.46.1;
+  removed the obsolete settings constraint that prevented the LiteLLM update.
 - Pinned every third-party GitHub Action across all workflows to an immutable
   commit SHA (with a version comment), closing a supply-chain tag-mutation gap.
 - Fixed `deploy-container-apps-acr.yml` watching the `main` branch while the
   repository's actual branch is `master`, so the workflow could never trigger.
+- `automerge.yml` now follows GitHub's Dependabot pattern: it checks the PR
+  author, reads the update type from `dependabot/fetch-metadata`, and no
+  longer interpolates the attacker-controlled PR title into a shell script.
+  Supported Dependabot and Renovate updates merge automatically after required
+  checks, including major updates; branch protection remains enforced.
 - Added a tag-triggered `release.yml` workflow that builds the Windows EXE and
   publishes SHA256 checksums, an SPDX SBOM, and a GitHub build provenance
   attestation (SLSA, via Sigstore/OIDC) alongside the GitHub Release. Code
@@ -58,6 +114,103 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Bicep moved to `azure/iac/bicep/`; the APIM policies in `azure/iac/policies/`
+  are shared with Terraform.
+- The OpenAPI document lists one relative server (`/`) and no longer claims
+  desktop-only auto-authentication.
+- The Azure Speech STT adapter uses the typed SDK classes and bound callback
+  methods directly, replacing the `getattr`/`Protocol` reflection helpers.
+- The summarize page gains a keyboard-shortcut hint, a Clear action, a
+  character count, and a copied-state indicator.
+- Aligned with the agent-kit checkers. Backend changes: Python is pinned to
+  `==3.14.*`, dev tools are exact-pinned, `ApiRoute` is now `APIRoute`, and
+  the prompt clients and port modules have new names. Tooling changes: frontend
+  dependencies are exact-pinned, CI uses `uv run --locked`, and pre-commit revs
+  and the devcontainer feature are pinned by SHA or digest.
+- Azure deployment is Azure-OpenAI-only and keyless: the Container App's
+  managed identity holds `Cognitive Services OpenAI User`; `/ready` checks
+  Redis only and containers run stateless.
+- Container Apps deployment follows build-once/deploy-by-digest: an
+  environment-free `build` job pushes and attests the image, and the `deploy`
+  job `needs` it and rolls forward to that digest without rebuilding. GitHub
+  Actions is the only CI/CD system; CI guidance no longer refers to Azure
+  Pipelines.
+- Azure IaC: Azure Managed Redis replaces the retired Azure Cache for Redis
+  tiers; API versions are current; the Container Apps environment uses a
+  Consumption workload profile; dev/prod parameter files extend a shared
+  `base.bicepparam`; production no longer sets `publicNetworkAccess: Disabled`
+  without the private networking needed to reach those resources.
+- Conventions sweep: narrating comments removed in favour of "why" comments,
+  shared `MAX_IPC_MESSAGE_BYTES` and `pyaudio.paInt16` replace duplicated magic
+  numbers, `ApiRoute.METRICS` names the metrics route, `APP_ROOT` is `Final`,
+  and `generate_openapi.py` follows the typed-docstring and private-constant rules.
+- Package ownership: backend application tests, API generation, and executable
+  packaging live under `backend/`; frontend documentation and isolated Vitest
+  configuration live under `frontend/`. Python tool configuration (`ruff.toml`,
+  `ty.toml`, `pytest.ini`, `.python-version`) lives only in `backend/`; the
+  agent-config validator and its tests live in `.agents/guard/`.
+- The import-linter architecture contract runs as a backend unit test
+  (`tests/unit/test_architecture.py`) instead of a separate script, hook, and
+  CI job. VS Code settings use ty and Biome and point at `backend/` configs.
+- Developer tasks use locked environments; explicit backend, frontend, and
+  integrated end-to-end entrypoints share the same local and CI checks.
+- Ruff runs with `preview` plus `explicit-preview-rules` and formats docstring
+  code, matching the `lfr-ai/agent-kit` reference configuration.
+- Pre-push runs backend and repository test suites as separate hooks, and
+  pre-commit validates workflows, Dependabot, Taskfile, and Codecov schemas.
+- Coverage omits the Windows-only `pyaudiowpatch` device modules that cannot
+  import on the Linux coverage runner.
+- Container and Azure deployments use runtime-injected configuration, stdout
+  logging, disabled desktop audio, and explicit writable SQLite paths. Local
+  Compose publishes only on loopback and retains data in a named volume.
+- Azure deployment forwards chat/Langfuse environment settings, rejects partial
+  Langfuse credentials early, and rolls forward to the pushed image digest.
+- **Breaking:** rename `EKKO_LLM__*` to `EKKO_CHAT__*` in local env files and
+  deployment secrets/settings; the backend uses chat-named settings and routing.
+- Prompt consumers resolve a versioned Core value object instead of raw text.
+  Templates use Langfuse `{{variable}}` syntax; republish existing managed
+  templates. Prompt publishing accepts `--message` for version-history notes.
+- `.vscode/tasks.json` and `launch.json` are thin wrappers around Task targets
+  and the app entry points; `task install` also installs the pre-commit hooks.
+- **Configuration refactoring:** Migrated from per-environment configuration
+  classes (`.env.dev`, `.env.prod`) to a single, environment-driven `AppConfig`
+  with nested settings using `EKKO_<FACET>__<FIELD>` naming convention and
+  `env_nested_delimiter="__"`. Removed `.env.dev` and `.env.prod` files; both
+  local development and container/cloud deployments now load configuration
+  purely from environment variables. Per-environment defaults (log level,
+  PII policy profile, prompt versioning) are injected
+  by the deployment infrastructure (Azure IaC) at container runtime.
+- **Environment variable renames:** All configuration variables now follow the
+  nested facet pattern. Key renames include:
+  - Server: `EKKO_HOST` → `EKKO_SERVER__HOST`, `EKKO_PORT` → `EKKO_SERVER__PORT`;
+    browser launch uses `EKKO_SERVER__OPEN_BROWSER` for the packaged app.
+  - Chat: `EKKO_OPENAI_API_KEY` → `EKKO_CHAT__OPENAI_API_KEY`, `EKKO_AZURE_OPENAI_*` → `EKKO_CHAT__AZURE_OPENAI_*`, etc.
+  - Speech: `EKKO_AZURE_SPEECH_*` → `EKKO_SPEECH__*`
+  - Audio: `EKKO_DISABLE_AUDIO` → `EKKO_AUDIO__DISABLED`, `EKKO_AUDIO_*` → `EKKO_AUDIO__*`
+  - Database: `EKKO_DATABASE_PATH` → `EKKO_DATABASE__PATH`
+  - Prompts: `EKKO_PROMPT_*` → `EKKO_PROMPTS__*`
+  - Redis: `EKKO_REDIS_URL` → `EKKO_REDIS__URL`
+- **Removed obsolete configuration variables:** `EKKO_SENTRY_DSN`, `EKKO_RAG_*`,
+  `EKKO_DUCKDB_*`, `EKKO_POSTGRESQL_*`, `EKKO_DATABASE_BACKEND`, `EKKO_GRAFANA_*`,
+  `EKKO_OTEL_*` (observability infrastructure no longer in use).
+- **New configuration variable:** `EKKO_LOG_TO_FILE` (default `true` for local
+  dev; containers set `false` to log only to stdout/stderr).
+- Container defaults baked into image: servers bind to `0.0.0.0`, audio disabled,
+  logs to stdout/stderr. Proxy trust is configured by the deployment.
+- `EKKO_LOG_LEVEL` accepts only level names (`DEBUG`..`CRITICAL`), validated at
+  startup; numeric values are rejected.
+- The summarizer model comes from `EKKO_CHAT__DEFAULT_DEPLOYMENT` (default
+  `gpt-4o-mini`) instead of a hard-coded name.
+- `POST /pii/anonymize` failures return the standard 503 detail
+  `PII anonymization unavailable`, documented in the OpenAPI contract.
+- Azure STT and audio capture raise `ConfigurationError`, `STTError`, and
+  `AudioDeviceError` instead of `RuntimeError`/`TypeError`.
+- README rewritten for open-source readers: motivation, data-flow diagram,
+  API table, development commands, and project status.
+- Split LiteLLM provider-argument building in the chat client into focused
+  helpers so `task check` passes its complexity gate; behavior is unchanged.
+- Ruff now enforces `PLR2004` (no magic values) outside tests; the agent-config
+  guard and magic-string checker use named constants instead.
 - Migrated the backend runtime and toolchain to Python 3.14 while preserving all
   locked dependency versions.
 - Standardized transparent aliases on PEP 695 syntax and documented when to use
@@ -75,14 +228,105 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated pre-commit hooks (hadolint, architecture boundary validation).
 - Standardized on `fastapi.status` constants for HTTP codes.
 - Rewrote `docs/modernization-roadmap.md` as a concise, human-readable roadmap.
+- API errors now come from one `StandardErrorDetail` enum: every error body is
+  `{"detail": "..."}` with a fixed message, so `PromptNotFoundError` answers
+  `"Prompt not found"` instead of echoing the exception text. Route-raised
+  HTTP errors are logged; request-validation logs list field locations and
+  error types but never input values; rate-limit rejections send `Retry-After`.
+- OpenAPI now documents the real error bodies per route (named examples per
+  status) instead of a nonexistent `error_code` field.
+- Redocly CLI 2.85.0 with a commented `redocly.yaml` (named `ekko@v1` API,
+  `recommended` rules, telemetry off).
+- Container files follow the reference comment style. The app image declares
+  `EXPOSE 8000`, the devcontainer installs Task from a checksum-verified
+  release instead of a piped install script and builds from `.devcontainer/`
+  with its own `.dockerignore`, and the unused `docker/.dockerignore` is gone.
+- `PromptError` is a core `EkkoError` and maps to `503 Prompt service error`;
+  core value objects narrow input with `TypeIs` guards.
+- `ChatClient` shares one timing/error/metrics context manager across `chat`,
+  `achat`, and `achat_structured`; cost tracking is a constructor argument.
+- `.jscpd.json`, `.editorconfig`, `.yamllint.yaml`, and
+  `.markdownlint-cli2.yaml` follow the agent-kit layout: short inline
+  comments, `.gitignore`-driven exclusions, and no redundant ignore lists.
+  Bun is the only JavaScript runtime prerequisite.
 
 ### Removed
 
+- The unused `TranscriptPort` and `TranscriptionInfo` Core symbols.
+- The unused SQLite/SQLAlchemy/Alembic persistence layer (`EKKO_DATABASE__PATH`,
+  `db:*` tasks, ORM models, migrations, test factories) and the dormant entity,
+  mapper, domain-event, and chat-chain modules; the backend is now stateless.
+- Raw OpenTelemetry exporter dependencies (replaced by the Azure Monitor distro)
+  and the LLM API-key Bicep parameters and Key Vault secrets.
+- Unused backend test scaffolding (`tests/fixtures/`, `tests/utils/`,
+  `tests/mocks/`) and unused module loggers.
+- OpenSpec and GitNexus workflows, skills, commands, MCP wiring, and generated
+  indexes; executable tests and focused documentation replace those toolchains.
+- Root `tools/`, `scripts/`, `tests/`, and `postman/` directories, the
+  module-docstring checker (Ruff `D100` covers it), and the unused zsh
+  installer.
+- The APM starter's optional graph/spec workflow bundle; explicitly selected
+  agent-kit packages prevent it from being installed again.
+- The redundant tox wrapper; Task is the single Python task entrypoint.
+- Root-level duplicates of backend-owned files (`ekko.spec`, `bandit.toml`,
+  `build_exe.ps1`, `run_device_probe.py`, `generate_openapi.py`); the
+  `backend/` copies are canonical, and the root keeps only repository tooling
+  (`tools/`, `scripts/security/`, `scripts/install/`) and its tests.
+- Unused frontend dependencies `react-router`, `zustand`, and the individual
+  `@radix-ui/*` packages (shadcn now uses the unified `radix-ui` package).
+- GraphQL and Strawberry, Caddy, the unused Matomo service, and the Storybook
+  workbench. Prompt browsing now uses `GET /prompts`; remove obsolete
+  `EKKO_GRAPHQL__*` values from existing dotenv files and deployments.
+- Lychee and Typos checks; stale runtime/cache exclusions were consolidated in
+  `.gitignore`.
+- Environment overrides for internal behavior: `EKKO_DEBUG`,
+  `EKKO_SERVER__RELOAD`, `EKKO_GRAPHQL__ALLOW_GET_QUERIES`,
+  `EKKO_LLM__TRACK_COSTS`, and `EKKO_AUDIO__STREAMER_TCP_SERVER_MODULE_PATH`,
+  `EKKO_AUDIO__FORMAT`, `EKKO_AUDIO__FRAMES_PER_BUFFER`,
+  `EKKO_AUDIO__MAX_READ_BYTES`, `EKKO_AUDIO__WAIT_TIMEOUT_SECONDS`.
+  Delete these keys from existing `.env`/`.env.local` files before starting.
+  Use `task dev:backend` for reload. Audio enablement, TCP port, and hardware
+  channel count remain configurable.
+- `EKKO_SPEECH__RECOGNITION_MODE`: speech recognition always runs continuously.
+  Delete the key from existing dotenv files.
+- Unused root `.coveragerc` (`backend/.coveragerc` is the single coverage config)
+  and the dead `LLMRouter` module superseded by `ChatRouter`.
+- Retired the naming generator and prompt version-set manifests. The prompt
+  catalog exposes `selector`; see the [migration notes](backend/README.md#prompts).
+- The root `registry/` naming registry; its route paths now live in the
+  `ApiRoute` enum.
+- `tasks/`, `scripts/verify-*`, `scripts/test-local.sh`, and
+  `scripts/bootstrap-uv.sh`. The Taskfile is now one file with 24 tasks
+  (was 126); granular lint, tool-status, Commitizen, Terraform, `docker:down`,
+  `test:e2e:backend`/`test:e2e:frontend`, and cleanup wrappers are gone because
+  pre-commit, CI, `test:all`, `test:e2e`, or the underlying CLIs cover them.
+  Taskfile `dotenv` loading and the Windows-only Bun install workaround are gone
+  too. `task test:e2e` now runs only the Playwright journeys.
+- Redundant VS Code entries: the `verify`/`install` and per-suite test tasks
+  (run them from the terminal), the "current file" launch config, the separate
+  Vite/Chrome launch configs (now one `serverReadyAction` config), and
+  default-valued `justMyCode`/`EKKO_ENVIRONMENT` keys. Tasks use the plain
+  `shell` form.
 - Dead handler/DTO code (unused conversation placeholders).
 - Stale docs references.
 - Unused `DeploymentTarget`/`FeatureFlag` enums, the unused
   `PathSettings.interaction_dir_path`, and the stray root
   `TERRAFORM_VALIDATION_FINAL.txt` report.
+- Unused `PromptNotFoundError`/`PROMPT_NOT_FOUND`, the duplicate
+  `ai.prompts.PromptRegistryError`, and the pass-through audio streamer factory.
+- The Lychee link checker (CI `links` job, pre-commit hooks, `.lychee.toml`)
+  and the typos spell checker (pre-commit hook, dev dependency, `.typos.toml`).
+- Unused enums (`STTProvider`, `AudioFormat`, `BitDepth`, `LogLevel`,
+  `SortOrder`, `QueueName`) and the custom `ParseableEnum` base; enums are
+  plain `StrEnum`/`IntEnum`.
+- The stale, unconfigured `frontend/storybook-static/` build output
+  (`storybook-static/` is now gitignored).
+- Unused Storybook and `@vitest/browser` dev dependencies; Storybook stays an
+  opt-in agent-kit catalog entry.
+- Stale Dev Container port publishing (`5173`, Storybook `6006`);
+  `devcontainer.json` forwards the backend (8000) and Vite (3000) ports.
+- Dead root `app`/`client` test fixtures, no-op `type: ignore` comments, and
+  placeholder settings property tests (replaced by a real port-range property).
 
 ## [0.1.0] - 2026-05-02
 
@@ -96,3 +340,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Testing infrastructure (pytest, Hypothesis, Vitest, React Testing Library, Playwright).
 - Development tools (Taskfile, uv, Bun, pre-commit hooks).
 - Documentation (architecture overview, contributing guidelines, security policy).
+- Provider authentication errors now produce the safe service-error response
+  instead of leaking provider details into an internal-error log chain.

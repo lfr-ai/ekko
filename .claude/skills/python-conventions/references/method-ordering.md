@@ -7,8 +7,7 @@ question — §3.4.2, "new methods are not just habitually added to the end of
 the class ... which is not a logical ordering" — and it generalizes past Java).
 This project applies two distinct, direction-opposite conventions depending on
 scope, both mechanically enforced by
-[`scripts/check_method_ordering.py`](../scripts/check_method_ordering.py)
-(wired into `task guard`).
+[`scripts/check_method_ordering.py`](../scripts/check_method_ordering.py).
 
 ## Class scope: top-down stepdown
 

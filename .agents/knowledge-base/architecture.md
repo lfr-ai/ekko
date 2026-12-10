@@ -9,7 +9,7 @@ Dependencies point inward:
 - `core` owns domain values, policies, events, and ports.
 - `ai` and `infrastructure` implement inward contracts without importing application or presentation.
 - `application` orchestrates use cases.
-- `presentation` maps REST/GraphQL transports and obtains dependencies through request-state protocols.
+- `presentation` maps REST endpoints and obtains dependencies through request-state protocols.
 - `composition` is the only layer that wires concrete implementations.
 
 ## Frontend
@@ -19,7 +19,7 @@ Dependencies follow:
 `domain → infrastructure → application → presentation → router`
 
 `lib` is a shared leaf. The dependency-free checker at
-`frontend/scripts/check-architecture.mjs` enforces the boundary map.
+`frontend/scripts/check-architecture.ts` enforces the boundary map.
 
 ## Composition roots
 

@@ -1,31 +1,15 @@
-"""Prompt registry, versioning, and provisioning utilities.
+"""Prompt template adapters implementing ``PromptPort``.
 
-The low-level registry functions live here.  New code should prefer the
-``Prompt`` enum (``ekko.core.enums.Prompt``) and the
-``PromptRegistryPort`` / ``PromptRegistryClient`` for type-safe prompt
-loading.
+``FilesystemPromptClient`` serves the bundled ``templates/``; ``LangfusePromptClient``
+(in ``langfuse_prompt_client``, imported lazily) serves managed, versioned prompts from Langfuse.
 """
 
-from ekko.ai.prompts.registry import (
-    PromptRegistryError,
-    PromptVersionInfo,
-    get_active_prompt_version,
-    get_active_prompt_versions,
-    get_prompt_text,
-    get_prompt_version_info,
-    get_prompt_versions,
-    provision_all_prompts,
-    provision_prompt,
+from ekko.ai.prompts.filesystem_prompt_client import (
+    TEMPLATES_DIR,
+    FilesystemPromptClient,
 )
 
 __all__ = [
-    "PromptRegistryError",
-    "PromptVersionInfo",
-    "get_active_prompt_version",
-    "get_active_prompt_versions",
-    "get_prompt_text",
-    "get_prompt_version_info",
-    "get_prompt_versions",
-    "provision_all_prompts",
-    "provision_prompt",
+    "TEMPLATES_DIR",
+    "FilesystemPromptClient",
 ]

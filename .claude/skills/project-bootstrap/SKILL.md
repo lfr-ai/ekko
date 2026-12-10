@@ -26,11 +26,10 @@ package names, environment prefix, source roots, ports, CI/deployment, and
 ubiquitous language. Portable skills read facts from that overlay rather than
 embedding them.
 
-Bun is required in every shape regardless of the table above: it is the sole
-runtime for the shared Tool Guardian hook (`.agents/guard/tool-guardian.ts`),
-the same tooling-only tier Python+uv already occupies for the agent-config
-guard. A backend-only or frontend-only project installs it for this reason
-even when the shape's own stack doesn't otherwise need it.
+Python+uv is required in every shape regardless of the table above: it runs the
+shared agent hooks (`.agents/guard/tool_guardian.py`) and the agent-config
+guard. A frontend-only project installs it for this reason even when its own
+stack doesn't otherwise need it.
 
 ## 2. Copy the agent setup
 
@@ -115,5 +114,5 @@ only for a reviewed, unavoidable migration workflow.
   containers, and CI agree with `PROJECT.md`.
 - Focused tests and each selected package's build/check commands pass.
 - README stays a quick start plus links to focused guides.
-- Run `codebase-onboarding` so `PROJECT.md`, OpenSpec, repository memory,
-  GitNexus, and minimal architecture/decision docs reflect the generated project.
+- Run `codebase-onboarding` so `PROJECT.md`, behavior specs, repository memory,
+  and minimal architecture/decision docs reflect the generated project.

@@ -4,7 +4,7 @@ description: Comprehensive testing strategies for unit, integration, and propert
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'backend-implementer', 'frontend-implementer', 'test-author', 'code-reviewer']
 user-invocable: false
 disable-model-invocation: true
-tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__gitnexus__*, mcp__context7__*, mcp__postman__*, mcp__playwright__*, mcp__chrome-devtools__*
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__context7__*, mcp__postman__*, mcp__playwright__*, mcp__chrome-devtools__*
 ---
 
 # Testing Agent

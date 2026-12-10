@@ -1,28 +1,29 @@
 # syntax=docker/dockerfile:1
-#
-# Containerfile for Ekko.
-#
-# Build:  docker build -f docker/Containerfile -t ekko .
-# Local:  docker compose up --build
-#
-# BUILD NOTES
-# -----------
-# This Containerfile follows a hardened production pattern:
-# - Multi-stage build with separate builder and runtime stages
-# - Builder stage uses uv for Python dependency management with bytecode compilation
-# - Runtime stage runs as non-root user (ekko:1000) for security
-# - Healthcheck endpoint for container orchestration readiness
-# - Minimal runtime image based on python:3.14-slim-bookworm
-# - Layer caching optimization with mounted build cache
+# check=error=true
+# These directives use Dockerfile v1 and fail on BuildKit check warnings.
 
 ARG PYTHON_BASE=python:3.14-slim-bookworm
+ARG BUN_VERSION=1.4.5
 
-# -- Builder -------------------------------------------------------------------
+FROM oven/bun:${BUN_VERSION} AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/bun.lock frontend/bunfig.toml ./
+RUN bun install --frozen-lockfile
+COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
+COPY frontend/public/ public/
+COPY frontend/src/ src/
+RUN bun run build
+
+# Build the venv with runtime Python so it works when copied into that image.
 FROM ${PYTHON_BASE} AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /bin/uv
 
-ENV UV_COMPILE_BYTECODE=1 \
+# Build-only uv settings; this stage is discarded, so they never reach the final image.
+ENV \
+    # Precompile dependencies to bytecode for faster startup.
+    UV_COMPILE_BYTECODE=1 \
+    # Copy packages: the cache mount and venv are on different filesystems.
     UV_LINK_MODE=copy
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -30,36 +31,54 @@ WORKDIR /app
 
 COPY backend/pyproject.toml backend/uv.lock ./
 
+# Install locked runtime dependencies and reuse downloads between builds.
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
-# -- Runtime -------------------------------------------------------------------
 FROM ${PYTHON_BASE}
 
 WORKDIR /app
 
+# Run as a non-root user so the app cannot change its root-owned code.
 # hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 1000 ekko \
-    && useradd --uid 1000 --gid 1000 --shell /usr/sbin/nologin --no-log-init --create-home ekko \
-    && mkdir -p logs data \
-    && chown -R ekko:ekko /app
+    && useradd --uid 1000 --gid 1000 --shell /usr/sbin/nologin --no-log-init --create-home ekko
 
-COPY --from=builder --chown=ekko:ekko /app/.venv /app/.venv
-COPY --chown=ekko:ekko backend/src/ src/
+COPY --from=builder /app/.venv /app/.venv
+COPY backend/src/ src/
+COPY --from=frontend /frontend/dist/ /app/frontend/
 
-ENV PATH="/app/.venv/bin:${PATH}" \
+ENV \
+    # Use the venv so Python loads the installed dependencies.
+    PATH="/app/.venv/bin:${PATH}" \
+    # Read precompiled bytecode without writing new files at runtime.
     PYTHONDONTWRITEBYTECODE=1 \
+    # Flush logs immediately so they appear without a terminal.
     PYTHONUNBUFFERED=1 \
+    PYTHONFAULTHANDLER=1 \
+    # Avoid an outbound price-list download when LiteLLM is imported.
+    LITELLM_LOCAL_MODEL_COST_MAP=True \
+    # Add src/ so Python can import ekko without installing the project package.
     PYTHONPATH="/app/src" \
-    EKKO_PORT=8000
+    # Bind to all interfaces for container ingress.
+    EKKO_SERVER__HOST="0.0.0.0" \
+    # API server port.
+    EKKO_SERVER__PORT=8000 \
+    EKKO_SERVER__FRONTEND_DIRECTORY="/app/frontend" \
+    # Send logs to stdout/stderr only; containers don't write local files.
+    EKKO_LOG_TO_FILE=false \
+    # Disable audio capture; no audio devices in containers.
+    EKKO_AUDIO__DISABLED=true
 
-USER ekko
+USER 1000:1000
+# Document port 8000; Compose or `docker run -p 8000:8000` publishes it.
+EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=15s \
-    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ.get(\"EKKO_PORT\", \"8000\")}/health', timeout=3)"]
+    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ.get(\"EKKO_SERVER__PORT\", \"8000\")}/health', timeout=3)"]
 
 CMD ["python", "-m", "ekko"]

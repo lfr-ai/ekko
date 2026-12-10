@@ -1,18 +1,21 @@
 # Prompt Templates
 
-LLM prompt templates for Ekko AI orchestration services.
+Ekko resolves prompts through one of two sources, chosen by `EKKO_PROMPTS__SOURCE`:
 
-## Structure
-
-- **Working copies** are authored under `templates/` (`*.prompt.md`)
-- **Immutable versions** live under `versions/{prompt_name}/{version}/`
-- **Registry artifacts** live under `registry/`
-  - `registry/prompt_registry.json` defines version sets (named groups of pinned versions)
-  - `registry/prompt_registry_schema.json` defines JSON schema
+| Source | Use | Version reported |
+| --- | --- | --- |
+| `filesystem` (default) | Offline, desktop, and tests | `local-<sha256 prefix>` |
+| `langfuse` | Managed deployments | Langfuse version number |
 
 ## Rules
 
-- Extension: `.prompt.md`
-- Published versions are immutable — never modify files under `versions/`
-- Version format: `v{major}.{minor}`
-- Use `experimental` version set for direct template reads during rapid iteration
+- Templates live in `templates/` as `{prompt_name}.prompt.md`. The name matches a
+  `Prompt` enum value and the Langfuse prompt name.
+- Placeholders use Langfuse syntax (`{{content}}`). `ResolvedPrompt.compile` renders
+  them exactly like Langfuse's `prompt.compile`, so templates edited in the Langfuse UI
+  keep working; unknown placeholders are left untouched.
+- Langfuse is the version history. Publish with
+  `uv run python -m ekko.cli.prompts push --label production --message "why"`, promote
+  by moving a label, and roll back by moving it back or pinning `EKKO_PROMPTS__VERSION`.
+- Langfuse fails closed. A fetch error raises `PromptError`; there is no silent
+  fallback to the bundled templates.

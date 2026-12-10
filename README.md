@@ -3,44 +3,180 @@
 [![CI](https://github.com/lfr-ai/ekko/actions/workflows/ci.yml/badge.svg)](https://github.com/lfr-ai/ekko/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/lfr-ai/ekko/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/lfr-ai/ekko/actions/workflows/codeql-analysis.yml)
 [![codecov](https://codecov.io/gh/lfr-ai/ekko/branch/master/graph/badge.svg)](https://codecov.io/gh/lfr-ai/ekko)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/lfr-ai/ekko/badge)](https://securityscorecards.dev/viewer/?uri=github.com/lfr-ai/ekko)
+[![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Voice assistant platform: real-time transcription, LLM summarization, and PII
-anonymization. Ships as a local Windows EXE.
+**A privacy-first, local voice assistant.** Ekko captures what your computer
+hears, transcribes it live, and summarizes it with the chat model of your choice —
+after applying regex-based PII redaction to transcript text.
 
-> Ekko is a local desktop tool — see [SECURITY.md](SECURITY.md) before
-> exposing it to any network. The UI covers one flow today (paste a
-> transcript, get a summary); everything else is on the
-> [roadmap](docs/modernization-roadmap.md).
+> [!NOTE]
+> Ekko is pre-release (0.x) and built for single-user desktop use. It binds to
+> `127.0.0.1` and has no multi-user authentication — read
+> [SECURITY.md](SECURITY.md) before exposing it to any network.
+> Speech and LLM processing can use external providers. Redaction reduces
+> exposure but cannot guarantee removal of all personal data.
+
+## Why Ekko?
+
+Meetings, calls, and lectures produce hours of speech that nobody re-listens
+to. Cloud meeting bots solve this by sending raw audio and transcripts —
+including everyone's personal data — to a third party. Ekko takes the
+opposite approach:
+
+- **Local-first.** The app runs on your machine. Outbound calls use your configured
+  speech and LLM providers, plus optional prompt-management and telemetry services.
+- **Redaction before summarization.** Every transcript chunk passes through
+  the PII policy before the LLM gateway. A policy violation fails closed;
+  regex coverage is not a guarantee of anonymity.
+- **Bring your own model.** [LiteLLM](https://github.com/BerriAI/litellm)
+  routes to OpenAI, Azure OpenAI, Anthropic, Gemini, or Cohere, with optional
+  fallbacks between deployments.
+- **Supply-chain transparent.** The release workflow generates SHA-256 checksums,
+  an SPDX SBOM, and build-provenance attestations; no release is published yet.
+- **A reference codebase.** Clean Architecture enforced by import-linter on the
+  backend and a dependency checker on the frontend, strict typing on both
+  sides, and every quality gate runnable locally with one command.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Desktop audio] -->|WASAPI loopback| B[Azure Speech STT]
+    B -->|SSE /transcripts/stream| Client[API consumers]
+    Input[Pasted transcript in React UI] -->|POST /summarize| C[PII anonymizer]
+    C -->|redacted text only| D[LiteLLM gateway]
+    D --> E[(OpenAI / Azure / Anthropic / ...)]
+    D -->|summary| Input
+```
 
 ## Features
 
-- Real-time desktop audio capture and speech-to-text
-- LLM summarization via LiteLLM, exposed over REST (`POST /summarize`);
-  every request is PII-anonymized before it reaches the LLM
-- Regex-based PII anonymization
-- REST API for health, PII, summarization, and stream control, plus SSE
-  transcript streaming
-- One read-only GraphQL query for the prompt catalog
+- Real-time desktop audio capture and speech-to-text (Azure Speech)
+- Live transcript streaming over Server-Sent Events
+- PII-anonymized LLM summarization with configurable policy profiles
+- REST API with OpenAPI docs and a read-only prompt catalog
+- Langfuse-managed prompt versions and labels, with bundled templates for offline use
+- Request-id correlation, structured text/JSON logs, and optional Azure Monitor
+  (Application Insights) traces, logs, and OpenTelemetry metrics
+- Cloud-ready: one stateless container image on Azure Container Apps, provisioned
+  with your choice of Bicep or Terraform, and keyless Azure OpenAI through
+  managed identity
+- Optional Redis for multi-replica rate limiting and transcript fan-out
 
 ## Quick start
 
-Requires Python 3.14, Node 20+, [uv](https://astral.sh/uv), [Bun](https://bun.sh), and [Task](https://taskfile.dev).
+Requires Windows for audio capture, Python 3.14,
+[uv](https://docs.astral.sh/uv/), [Bun](https://bun.sh), and
+[Task](https://taskfile.dev).
 
 ```bash
+git clone https://github.com/lfr-ai/ekko.git && cd ekko
 task install
-cp .env.example .env.local   # add your API keys
-task db:migrate
-task dev                     # backend on :8000, frontend on :3000
+cp .env.example .env    # set EKKO_SPEECH__KEY and EKKO_CHAT__OPENAI_API_KEY
+task dev                # API on http://127.0.0.1:8000, UI on http://localhost:3000
 ```
 
-## Documentation
+No speech key? Set `EKKO_AUDIO__DISABLED=true` to run the API and the
+summarize flow without audio capture. All settings are documented in
+[`.env.example`](.env.example).
 
-- [Architecture](docs/architecture.md) — layers, stack, and testing
-- [Roadmap](docs/modernization-roadmap.md) — shipped, in progress, and planned
-- [Contributing](CONTRIBUTING.md) — setup, conventions, and pull requests
-- [Security policy](SECURITY.md)
+When upgrading an existing `.env` or `.env.local`, remove obsolete keys listed
+in the [changelog](CHANGELOG.md#removed); unsupported dotenv settings fail startup.
+Use `EKKO_LOG_LEVEL=DEBUG` for diagnostic logging and `task dev:backend` for reload,
+not application debug/reload flags.
+
+### Windows executable
+
+After `task install`, run `task build:exe`. Keep the entire
+`backend/dist/ekko/` folder together and launch `ekko.exe` from that folder.
+Configure providers with the same `EKKO_*` process environment variables;
+credentials are not bundled. Set `EKKO_AUDIO__DISABLED=true` for transcript-only use.
+
+The build checks executable health, readiness, bundled prompts, and UI.
+Binaries are unsigned; clean-machine validation and a published release are
+still required before recommending them for deployment.
+
+## API
+
+Interactive docs are served at `/docs` (Swagger UI) and `/redoc`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health`, `/ready` | Liveness and readiness |
+| `POST` | `/summarize` | Anonymize transcript chunks, then summarize them |
+| `POST` | `/pii/anonymize` | Redact personal data from text |
+| `POST` | `/stream/start`, `/stream/pause` | Control audio capture |
+| `GET` | `/transcripts/stream` | Live transcripts (SSE) |
+| `GET` | `/prompts?include_content=false` | Active prompt catalog; opt in to template content |
+
+`/health` reports process liveness. `/ready` checks Redis connectivity when
+Redis is configured and returns HTTP 503 when it is unavailable.
+
+## Containers and Azure
+
+The same image serves the built UI and API. Run `task docker:up` for a local,
+loopback-only Compose stack with Redis; the app container is stateless.
+[Kiri](https://github.com/libracoder/kiri) can provide the container engine;
+Docker Desktop is not required.
+
+Azure Container Apps injects configuration and secret references at runtime;
+no production dotenv file or environment-specific Python class is needed.
+The Bicep and Terraform deployments both provision Azure OpenAI with keyless
+managed-identity auth, Application Insights, Key Vault, and Azure Managed Redis.
+See [container configuration](docker/README.md) and
+[Azure deployment](azure/README.md).
+Container audio capture is disabled; the pasted-transcript flow remains usable.
+Cloud hosting is not a claim of multi-user readiness: keep ingress private or
+protect it with authentication.
+
+Prompt publishing and rollback are described in the
+[prompt guide](backend/src/ekko/ai/prompts/README.md).
+
+## Development
+
+| Command | What it does |
+| --- | --- |
+| `task dev` | Run backend and frontend with hot reload |
+| `task test` | Fast backend, repository, and frontend tests |
+| `task test:all` | Backend unit, integration, property, API E2E, and frontend unit tests |
+| `task check` | Lint, architecture, types, complexity, unit tests |
+| `task verify` | Full gate including browser journeys and the production build |
+| `task lint:api` | Regenerate and lint the OpenAPI contract |
+| `task test:e2e` | Run Playwright journeys against the real backend |
+| `task --list` | Every available task |
+
+**Stack:** FastAPI, LiteLLM, Langfuse, Azure Monitor OpenTelemetry, React 19,
+TypeScript, Vite, Tailwind CSS v4, shadcn/ui, and TanStack Query. See
+[docs/architecture.md](docs/architecture.md) for the layer rules.
+
+Browser tests use the Playwright browsers installed by `task install`.
+The tests exercise the real prompt catalog and summary-request validation;
+successful summaries and provider failures are mocked, with no paid model calls.
+Browser tests start isolated servers on ports 8001 and 4173, leaving the
+normal development API on 8000 alone.
+
+Package-specific code and tooling live in [`backend/`](backend/README.md)
+and [`frontend/`](frontend/README.md), including their tests and build outputs.
+Root files only orchestrate: `Taskfile.yml`, pre-commit, CI, and the shared
+agent configuration (validated by `.agents/guard/`).
+
+## Project status
+
+One end-to-end flow ships today: paste a transcript and get an anonymized
+summary back. Persistent conversation history, live-audio wiring in the
+UI, and code-signed releases are next — see the
+[roadmap](docs/modernization-roadmap.md).
+
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md),
+check the [open issues](https://github.com/lfr-ai/ekko/issues), and follow the
+[code of conduct](CODE_OF_CONDUCT.md). Questions go through
+[SUPPORT.md](SUPPORT.md); vulnerabilities through [SECURITY.md](SECURITY.md).
+Decision-making is described in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE) © Laurits Fromberg

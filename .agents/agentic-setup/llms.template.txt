@@ -7,7 +7,7 @@ human `docs/` index, following the llms.txt convention (https://llmstxt.org).
 Agent operating policy is canonical in `AGENTS.md`; project-specific facts live in
 `PROJECT.md`; durable, synthesized codebase knowledge lives in
 `.agents/knowledge-base/`. Read those before changing code, and verify claims
-against the code (GitNexus `gitnexus_*` tools) rather than folder names.
+against source references, callers, and tests rather than folder names.
 
 ## Policy and project facts
 
@@ -23,8 +23,7 @@ against the code (GitNexus `gitnexus_*` tools) rather than folder names.
 
 ## Specs and conventions
 
-- [openspec/specs/](openspec/specs/): Living specification of behavior (capabilities and Given-When-Then scenarios); validate with `openspec validate --all`.
-- [openspec/changes/](openspec/changes/): In-flight change proposals with design notes and delta specs.
+- [docs/specs/](docs/specs/): Application behavior requirements; verify scenarios against focused automated tests.
 - [.github/instructions/](.github/instructions/): Path-scoped coding conventions, auto-loaded by glob and paired with `.claude/rules/`.
 
 ## Optional

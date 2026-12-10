@@ -8,17 +8,16 @@ from fastapi import APIRouter, Depends
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from ekko.application.services import TranscriptBroadcaster
-from ekko.core.registry_constants import ROUTE_TRANSCRIPT_STREAM
 from ekko.presentation.api.dependencies import get_transcript_broadcaster
+from ekko.presentation.api.enums import APIRoute, APITag
 from ekko.presentation.api.schemas.transcript import TranscriptResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterable
 
-_TRANSCRIPT_TAG = "transcript"
 _TRANSCRIPT_EVENT = "transcript"
 
-router = APIRouter(tags=[_TRANSCRIPT_TAG])
+router = APIRouter(tags=[APITag.TRANSCRIPT])
 
 type TranscriptBroadcasterDependency = Annotated[
     TranscriptBroadcaster,
@@ -26,7 +25,9 @@ type TranscriptBroadcasterDependency = Annotated[
 ]
 
 
-@router.get(ROUTE_TRANSCRIPT_STREAM, response_class=EventSourceResponse, response_model=None)
+@router.get(
+    APIRoute.TRANSCRIPT_STREAM, response_class=EventSourceResponse, response_model=None
+)
 async def transcript_stream(
     broadcaster: TranscriptBroadcasterDependency,
 ) -> AsyncIterable[ServerSentEvent]:

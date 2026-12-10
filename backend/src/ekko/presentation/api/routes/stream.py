@@ -7,13 +7,18 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from ekko.core.ports import AudioStreamerControllerPort
-from ekko.core.registry_constants import ROUTE_PAUSE_STREAM, ROUTE_START_STREAM
 from ekko.presentation.api.dependencies import get_stream_controller
+from ekko.presentation.api.enums import APIRoute, APITag, StandardErrorDetail
+from ekko.presentation.api.responses import error_responses
 from ekko.presentation.api.schemas.responses import StreamResponse
 
-_STREAM_TAG = "stream"
-
-router = APIRouter(tags=[_STREAM_TAG])
+router = APIRouter(
+    tags=[APITag.STREAM],
+    responses=error_responses(
+        StandardErrorDetail.STREAM_CONTROLLER_UNAVAILABLE,
+        StandardErrorDetail.AUDIO_DEVICE_UNAVAILABLE,
+    ),
+)
 
 type StreamControllerDependency = Annotated[
     AudioStreamerControllerPort,
@@ -21,7 +26,7 @@ type StreamControllerDependency = Annotated[
 ]
 
 
-@router.post(ROUTE_START_STREAM, response_model=StreamResponse)
+@router.post(APIRoute.START_STREAM)
 async def start_stream(controller: StreamControllerDependency) -> StreamResponse:
     """Start audio streaming."""
     await controller.device_check()
@@ -29,7 +34,7 @@ async def start_stream(controller: StreamControllerDependency) -> StreamResponse
     return StreamResponse(status="started")
 
 
-@router.post(ROUTE_PAUSE_STREAM, response_model=StreamResponse)
+@router.post(APIRoute.PAUSE_STREAM)
 async def pause_stream(controller: StreamControllerDependency) -> StreamResponse:
     """Pause audio streaming."""
     await controller.send_command("pause_stream")

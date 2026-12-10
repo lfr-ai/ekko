@@ -28,9 +28,9 @@ Exit status is non-zero when any violation is found.
 from __future__ import annotations
 
 import ast
-import sys
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -459,8 +459,7 @@ def _report(violations: list[OrderingViolation]) -> int:
     sys.stderr.write("method-ordering: violations found:\n")
     for violation in sorted(violations, key=lambda v: (str(v.file), v.line)):
         sys.stderr.write(
-            f"  - {violation.file}:{violation.line} [{violation.rule}] "
-            f"{violation.message}\n"
+            f"  - {violation.file}:{violation.line} [{violation.rule}] {violation.message}\n"
         )
     return 1
 

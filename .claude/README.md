@@ -11,5 +11,5 @@ turn imports `AGENTS.md`. Keep project-specific facts in `PROJECT.md`.
 - Settings and hooks: `settings.json`, using shared TypeScript hooks under
   `.agents/guard/`.
 
-Run the parity and policy check with `task tools:agent-config:validate` or
+Run the parity and policy check with `task agent-config:validate` or
 `uv run --project backend python .agents/guard/verify_agent_config.py`.

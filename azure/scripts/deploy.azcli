@@ -23,8 +23,8 @@ for env in dev prod; do
   echo "Deploying $env..."
   az deployment sub create \
     --location swedencentral \
-    --template-file azure/iac/deploy.bicep \
-    --parameters "azure/iac/parameters/$env/deploy.$env.bicepparam" \
+    --template-file azure/iac/bicep/deploy.bicep \
+    --parameters "azure/iac/bicep/parameters/$env/deploy.$env.bicepparam" \
     --parameters projectName="$PROJECT" \
     --parameters imageName="$IMAGE_NAME" \
     --parameters imageTag="$IMAGE_TAG" \

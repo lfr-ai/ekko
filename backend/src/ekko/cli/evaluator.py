@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import argparse
+from datetime import UTC, datetime
 import json
 import re
 import sys
-from datetime import UTC, datetime
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
-from ekko.ai.prompts import PromptVersionInfo, get_active_prompt_versions
+from ekko.composition.container import Container
+from ekko.config.base import get_config
+from ekko.core.enums import Prompt
+
+if TYPE_CHECKING:
+    from ekko.core.value_objects import ResolvedPrompt
 
 DEFAULT_BACKTEST_PREFIX: Final[str] = "backtest"
 _MAX_SEGMENT_LENGTH = 48
+_JSON_INDENT = 2
 _MAX_RUN_NAME_LENGTH = 180
 _INVALID_SLUG_PATTERN = re.compile(r"[^a-z0-9]+")
 
@@ -23,6 +29,12 @@ PROMPT_KEY_ALIASES: Final[dict[str, str]] = {
 NO_PROMPTS_SEGMENT: Final[str] = "noprompts"
 
 
+def resolve_active_prompts() -> dict[str, ResolvedPrompt]:
+    """Resolve every prompt through the configured prompt source, keyed by prompt name."""
+    client = Container(settings=get_config()).prompt_client
+    return {prompt.value: client.resolve(prompt) for prompt in Prompt}
+
+
 def _slugify(*, value: str, fallback: str) -> str:
     lowered = value.strip().lower()
     normalized = _INVALID_SLUG_PATTERN.sub("-", lowered).strip("-")
@@ -31,7 +43,7 @@ def _slugify(*, value: str, fallback: str) -> str:
     return normalized[:_MAX_SEGMENT_LENGTH]
 
 
-def _build_prompt_version_segment(*, prompt_versions: dict[str, PromptVersionInfo]) -> str:
+def _build_prompt_version_segment(*, prompt_versions: dict[str, ResolvedPrompt]) -> str:
     if not prompt_versions:
         return NO_PROMPTS_SEGMENT
 
@@ -50,11 +62,13 @@ def build_backtest_run_name(
     dataset_label: str,
     model_label: str,
     prefix: str = DEFAULT_BACKTEST_PREFIX,
-    prompt_versions: dict[str, PromptVersionInfo] | None = None,
+    prompt_versions: dict[str, ResolvedPrompt] | None = None,
     now_utc: datetime | None = None,
 ) -> str:
     """Build a deterministic, prompt-version-aware backtest run name."""
-    active_prompt_versions = get_active_prompt_versions() if prompt_versions is None else prompt_versions
+    active_prompt_versions = (
+        resolve_active_prompts() if prompt_versions is None else prompt_versions
+    )
     timestamp = (now_utc or datetime.now(tz=UTC)).strftime("%Y%m%d-%H%M%S")
 
     segments = [
@@ -76,7 +90,7 @@ def build_backtest_metadata(
     now_utc: datetime | None = None,
 ) -> dict[str, object]:
     """Build structured backtest metadata with prompt version traceability."""
-    active_prompt_versions = get_active_prompt_versions()
+    active_prompt_versions = resolve_active_prompts()
     effective_now = now_utc or datetime.now(tz=UTC)
 
     run_name = build_backtest_run_name(
@@ -90,8 +104,6 @@ def build_backtest_metadata(
         prompt_key: {
             "version": info.version,
             "checksum": info.checksum,
-            "source_name": info.source_name,
-            "created_at": info.created_at.isoformat(),
         }
         for prompt_key, info in sorted(active_prompt_versions.items())
     }
@@ -115,8 +127,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "run-name",
         help="Generate a backtest run name that includes prompt versions",
     )
-    run_name_parser.add_argument("--dataset-label", required=True, help="Dataset identifier")
-    run_name_parser.add_argument("--model-label", required=True, help="Model identifier")
+    run_name_parser.add_argument(
+        "--dataset-label", required=True, help="Dataset identifier"
+    )
+    run_name_parser.add_argument(
+        "--model-label", required=True, help="Model identifier"
+    )
     run_name_parser.add_argument(
         "--prefix",
         default=DEFAULT_BACKTEST_PREFIX,
@@ -127,8 +143,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "metadata",
         help="Generate backtest metadata payload including prompt versions",
     )
-    metadata_parser.add_argument("--dataset-label", required=True, help="Dataset identifier")
-    metadata_parser.add_argument("--model-label", required=True, help="Model identifier")
+    metadata_parser.add_argument(
+        "--dataset-label", required=True, help="Dataset identifier"
+    )
+    metadata_parser.add_argument(
+        "--model-label", required=True, help="Model identifier"
+    )
     metadata_parser.add_argument(
         "--prefix",
         default=DEFAULT_BACKTEST_PREFIX,
@@ -139,7 +159,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _emit_json(payload: object) -> None:
-    json.dump(payload, sys.stdout, indent=2)
+    json.dump(payload, sys.stdout, indent=_JSON_INDENT)
     sys.stdout.write("\n")
 
 

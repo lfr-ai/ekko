@@ -1,16 +1,14 @@
 ---
 name: cypher
-description: Write safe, efficient Cypher queries against any property-graph engine (GitNexus's embedded graph, Neo4j, Memgraph, Kùzu). Use when writing or reviewing a raw Cypher query — including `gitnexus_cypher` calls — covering parameterization, indexes, and EXPLAIN/PROFILE tuning.
+description: Write safe, efficient Cypher queries against property-graph engines such as Neo4j, Memgraph, and Kùzu. Use when writing or reviewing a raw Cypher query, covering parameterization, indexes, and EXPLAIN/PROFILE tuning.
 ---
 
 # Cypher
 
-Portable Cypher language conventions — independent of which graph engine runs
-the query. In this repo the only active consumer is the GitNexus MCP `cypher`
-tool; see [`gitnexus/guide`](../gitnexus/guide/SKILL.md) for this repo's
-concrete node/edge schema and worked query examples. This skill is the
-language-level knowledge behind those queries, and applies equally to any
-future real Neo4j/Memgraph work.
+Portable Cypher language conventions, independent of which graph engine runs
+the query. Confirm the engine's supported syntax and the application's actual
+node/edge schema before writing queries. This skill does not require a repository
+index or a particular MCP server.
 
 ## Core patterns
 
@@ -29,7 +27,7 @@ future real Neo4j/Memgraph work.
 
 Never interpolate a variable into Cypher text — this is the same injection
 class as SQL injection, and it applies even when the query is built
-programmatically before being passed to `gitnexus_cypher` or a driver call.
+programmatically before being passed to a database driver.
 
 ```cypher
 // Good — parameterized, plan-cacheable, injection-safe
@@ -69,8 +67,3 @@ MATCH (f:Function {name: "` + functionName + `"}) RETURN f.filePath
   product) instead of one connected pattern.
 - Building the query string with f-strings/concatenation instead of `$params`.
 - Using `CREATE` where `MERGE` was intended (silent duplicate nodes).
-
-## References
-
-- [`gitnexus/guide`](../gitnexus/guide/SKILL.md) — this repo's concrete graph
-  schema, `gitnexus_cypher` tool, and worked examples against it.

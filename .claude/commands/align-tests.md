@@ -38,8 +38,8 @@ cover the entire `tests/` tree.
   and method signatures, value objects, enums, protocols/ports, DTOs, and routes.
 - Identify drift signals: recently renamed, moved, removed, or re-signatured
   symbols; changed defaults; relocated constants; new/removed enums.
-- Use `Grep`, `Glob`, and read tools; if GitNexus is available, use it for
-  call-graph and impact context.
+- Use available semantic search, language-server references, and scoped source
+  searches to inspect callers and affected tests.
 
 ## Phase 2 — Deep-dive the tests folder
 
@@ -56,9 +56,9 @@ cover the entire `tests/` tree.
 
 ## Phase 3 — Research (web + documentation)
 
-- Use Context7 for version-accurate library/framework docs: pytest, Hypothesis,
-  FastAPI `TestClient`, Pydantic, SQLAlchemy, Alembic, testcontainers,
-  factory-boy — whatever the suite touches.
+- Use Context7 (`mcp_context7_*`) for version-accurate library/framework docs:
+  pytest, Hypothesis, FastAPI `TestClient`, Pydantic, SQLAlchemy, Alembic,
+  testcontainers, factory-boy — whatever the suite touches.
 - Fetch official docs / the web for anything version-specific or ambiguous.
   Prefer authoritative sources; cite them in the plan.
 

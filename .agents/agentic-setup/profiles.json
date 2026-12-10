@@ -13,25 +13,7 @@
         "cypher",
         "documentation",
         "dry-refactoring",
-        "gitnexus/cli",
-        "gitnexus/debugging",
-        "gitnexus/exploring",
-        "gitnexus/guide",
-        "gitnexus/impact-analysis",
-        "gitnexus/refactoring",
         "jscpd",
-        "opsx/apply-change",
-        "opsx/archive-change",
-        "opsx/bulk-archive-change",
-        "opsx/continue-change",
-        "opsx/explore",
-        "opsx/ff-change",
-        "opsx/new-change",
-        "opsx/onboard",
-        "opsx/propose",
-        "opsx/sync-specs",
-        "opsx/update-change",
-        "opsx/verify-change",
         "parallel-agents",
         "ponytail/audit",
         "ponytail/debt",
@@ -77,9 +59,9 @@
       ],
       "mcpServers": [
         "context7",
-        "gitnexus",
         "github",
-        "microsoft-learn"
+        "microsoft-learn",
+        "terraform"
       ],
       "optionalMcpServers": [],
       "assets": [
@@ -99,7 +81,6 @@
         "infrastructure-validation",
         "jinja2",
         "litellm",
-        "observability-stack",
         "pyinstaller",
         "python-conventions",
         "rag",
@@ -128,7 +109,8 @@
         "testing"
       ],
       "mcpServers": [
-        "postman"
+        "postman",
+        "langfuse-docs"
       ],
       "optionalMcpServers": [],
       "assets": [
@@ -163,8 +145,7 @@
       "mcpServers": [
         "chrome-devtools",
         "playwright",
-        "shadcn",
-        "storybook"
+        "shadcn"
       ],
       "optionalMcpServers": [
         "figma",
@@ -177,8 +158,7 @@
     "project": {
       "extends": [],
       "skills": [
-        "project/deploy-check",
-        "project/naming-registry"
+        "project/deploy-check"
       ],
       "agents": [],
       "instructions": [],

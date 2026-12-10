@@ -16,8 +16,8 @@ Run each step and verify it passes:
 1. **All tests pass**: `task test`
 2. **No lint errors**: `task lint`
 3. **Type check clean**: `task typecheck`
-4. **Change scope reviewed**: inspect the IDE source-control view or GitNexus change detection
-5. **Database migrations up to date**: `task db:migrate`
+4. **Change scope reviewed**: inspect the IDE source-control view and affected references
+5. **Security scan clean**: `task security`
 
 ## Build
 

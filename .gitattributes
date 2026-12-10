@@ -21,6 +21,10 @@
 *.tsx text eol=lf
 *.env.example text eol=lf
 
+# Generated dependency snapshots
+bun.lock linguist-generated
+uv.lock linguist-generated
+
 # Keep binary assets untouched by line-ending normalization
 *.png binary
 *.jpg binary
