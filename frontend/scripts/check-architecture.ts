@@ -105,7 +105,7 @@ function main(): number {
   for (const file of collectSourceFiles(_SRC)) {
     const relFromSrc = relative(_SRC, file);
     const sourceLayer = layerOf(relFromSrc);
-    if (sourceLayer === null) continue; // App.tsx / main.tsx composition root
+    if (sourceLayer === null) continue; // app.ts / bootstrap.tsx composition root
 
     const text = readFileSync(file, "utf8");
     for (const spec of extractSpecifiers(text)) {

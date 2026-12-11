@@ -7,7 +7,6 @@ import logging
 from typing import TYPE_CHECKING, Protocol, final
 
 from ekko.core.enums import Prompt
-from ekko.core.exceptions import PIIPolicyViolationError
 from ekko.core.types import MaxTokens, ModelDeploymentName, Temperature
 
 if TYPE_CHECKING:
@@ -88,7 +87,5 @@ class SummarizerService:
     def _anonymize(self, chunk: str) -> str:
         """Apply the PII policy to one chunk, failing closed on policy errors."""
         outcome = self.pii_service.anonymize(chunk)
-        if outcome.errors:
-            message = "; ".join(error.message for error in outcome.errors)
-            raise PIIPolicyViolationError(message)
+        outcome.raise_for_errors()
         return outcome.anonymized_text

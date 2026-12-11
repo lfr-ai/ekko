@@ -14,6 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import hook_io
 import license_guardian
 from run_hook import main as run_hook
 from tool_guardian import evaluate
@@ -21,6 +22,7 @@ from tool_guardian import evaluate
 _GIT_DENIAL = "Git commands are disabled for agents in this repository."
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _MISSING_RUNTIME = "ekko-missing-runtime"
+_LICENSE_POLICY = '[tool.pip-licenses]\nallow-only = "MIT"\n'
 
 
 def _configured_hook_commands() -> list[str]:
@@ -107,6 +109,7 @@ def test_license_failure_is_fed_back_without_nonzero_exit(
     tmp_path: Path,
 ) -> None:
     """Report a license violation as ``additionalContext`` and exit ``0``."""
+    (tmp_path / "pyproject.toml").write_text(_LICENSE_POLICY, encoding="utf-8")
     payload = {"cwd": str(tmp_path), "tool_input": {"command": "uv add gpl-pkg"}}
     failing = subprocess.CompletedProcess(
         args=(), returncode=1, stdout="GPL", stderr=""
@@ -122,3 +125,52 @@ def test_license_failure_is_fed_back_without_nonzero_exit(
     assert (
         output["hookSpecificOutput"]["additionalContext"] == output["additionalContext"]
     )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("cd backend && uv add httpx --dev", "uv add"),
+        ("uv pip install rich", "uv pip install"),
+        ("uv run pytest", None),
+    ],
+)
+def test_dependency_change_is_extracted_from_the_command(
+    command: str, expected: str | None
+) -> None:
+    """Match only the ``uv`` invocation that changes dependencies."""
+    assert license_guardian.dependency_change_in(command) == expected
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("policy_location", "expected"),
+    [("backend", "backend"), (".", "."), (None, None)],
+)
+def test_license_project_is_resolved_from_the_declared_policy(
+    tmp_path: Path, policy_location: str | None, expected: str | None
+) -> None:
+    """Run the check from the directory declaring the policy."""
+    if policy_location is not None:
+        project = tmp_path / policy_location
+        project.mkdir(exist_ok=True)
+        (project / "pyproject.toml").write_text(_LICENSE_POLICY, encoding="utf-8")
+
+    resolved = license_guardian.license_project_for(tmp_path)
+
+    assert resolved == (None if expected is None else tmp_path / expected)
+
+
+@pytest.mark.unit
+def test_audit_log_rolls_over_at_the_size_cap(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Move a full ``guard.log`` to ``guard.log.1`` before appending."""
+    monkeypatch.setattr(hook_io, "_MAX_LOG_BYTES", 10)
+    (tmp_path / "guard.log").write_text("x" * 10, encoding="utf-8")
+
+    hook_io.append_audit_log(str(tmp_path), {"outcome": "clean"})
+
+    assert (tmp_path / "guard.log.1").read_text(encoding="utf-8") == "x" * 10
+    assert '"outcome": "clean"' in (tmp_path / "guard.log").read_text(encoding="utf-8")

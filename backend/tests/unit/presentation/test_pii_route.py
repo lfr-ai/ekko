@@ -31,7 +31,7 @@ def _client(*, anonymizer: PIIAnonymizerPort | None = None) -> TestClient:
     app.include_router(router)
     register_exception_handlers(app)
     app.state.pii_service = PIIService(
-        anonymizer=anonymizer or PIIAnonymizer(), profile="strict"
+        anonymizer=anonymizer or PIIAnonymizer(), strict=True
     )
     return TestClient(app)
 

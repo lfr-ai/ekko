@@ -48,4 +48,5 @@ resource acrPullAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' 
   }
 }
 
+@description('Azure Container Registry login server.')
 output acrLoginServer string = acr.properties.loginServer

@@ -2,42 +2,17 @@
 
 from __future__ import annotations
 
-import os
 from typing import TYPE_CHECKING
 
 import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Iterator
+    from collections.abc import Iterator
 
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
     from ekko.config.base import AppConfig
-
-
-@pytest.fixture(autouse=True)
-def _integration_environment() -> Generator[None]:
-    """Force deterministic settings for integration test execution."""
-    from ekko.config.base import get_config
-
-    previous_environment = os.environ.get("EKKO_ENVIRONMENT")
-    previous_disable_audio = os.environ.get("EKKO_AUDIO__DISABLED")
-    os.environ["EKKO_ENVIRONMENT"] = "test"
-    os.environ["EKKO_AUDIO__DISABLED"] = "true"
-    get_config.cache_clear()
-
-    yield
-
-    get_config.cache_clear()
-    if previous_environment is None:
-        os.environ.pop("EKKO_ENVIRONMENT", None)
-    else:
-        os.environ["EKKO_ENVIRONMENT"] = previous_environment
-    if previous_disable_audio is None:
-        os.environ.pop("EKKO_AUDIO__DISABLED", None)
-    else:
-        os.environ["EKKO_AUDIO__DISABLED"] = previous_disable_audio
 
 
 @pytest.fixture

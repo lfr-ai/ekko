@@ -289,8 +289,8 @@ class TestMetricsPortIntegration:
     """Tests for chat-client usage and cost metrics recording."""
 
     @pytest.mark.unit
-    def test_successful_request_records_usage_and_cost_only_when_enabled(self) -> None:
-        """Verify successful request records usage and cost only when enabled."""
+    def test_successful_request_records_usage_and_cost(self) -> None:
+        """Verify successful request records token usage and cost."""
         response = _response(
             "response",
             usage=litellm.types.utils.Usage(
@@ -311,9 +311,7 @@ class TestMetricsPortIntegration:
                 return_value=0.02,
             ),
         ):
-            ChatClient(
-                settings=ChatSettings(), metrics_port=metrics, track_costs=True
-            ).chat(
+            ChatClient(settings=ChatSettings(), metrics_port=metrics).chat(
                 system_prompt="system",
                 user_prompt="user",
                 model="gpt-4o-mini",
@@ -322,6 +320,40 @@ class TestMetricsPortIntegration:
         assert len(metrics.successes) == 1
         assert metrics.token_usage == [("chat", 5, 3)]
         assert metrics.costs == [("chat", 0.02)]
+
+    @pytest.mark.unit
+    def test_unpriced_model_records_usage_without_failing(self) -> None:
+        """Verify an unpriced deployment still succeeds and records tokens only."""
+        response = _response(
+            "response",
+            usage=litellm.types.utils.Usage(
+                prompt_tokens=5,
+                completion_tokens=3,
+                total_tokens=8,
+            ),
+        )
+        metrics = _MetricsRecorder()
+
+        with (
+            patch(
+                "ekko.infrastructure.clients.chat.litellm.completion",
+                return_value=response,
+            ),
+            patch(
+                "ekko.infrastructure.clients.chat.litellm.completion_cost",
+                side_effect=Exception("model not mapped"),
+            ),
+        ):
+            result = ChatClient(settings=ChatSettings(), metrics_port=metrics).chat(
+                system_prompt="system",
+                user_prompt="user",
+                model="custom-deployment",
+            )
+
+        assert result == "response"
+        assert len(metrics.successes) == 1
+        assert metrics.token_usage == [("chat", 5, 3)]
+        assert metrics.costs == []
 
     @pytest.mark.unit
     def test_failed_request_records_failure_without_content(self) -> None:

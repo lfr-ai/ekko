@@ -12,7 +12,13 @@ from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
-from ekko.config.enums import Environment, LogFormat, LogLevel, PromptSource
+from ekko.config.enums import (
+    Environment,
+    LogFormat,
+    LogLevel,
+    PIIPolicyProfile,
+    PromptSource,
+)
 from ekko.config.settings import (
     AudioSettings,
     ChatSettings,
@@ -21,7 +27,7 @@ from ekko.config.settings import (
     ServerSettings,
     SpeechSettings,
 )
-from ekko.config.settings._shared import APP_ROOT, ConfiguredSettings
+from ekko.config.settings._shared import DEFAULT_LOGS_DIR, ConfiguredSettings
 
 
 class AppConfig(ConfiguredSettings):
@@ -31,8 +37,8 @@ class AppConfig(ConfiguredSettings):
     log_level: LogLevel = LogLevel.INFO
     log_format: LogFormat = LogFormat.TEXT
     log_to_file: bool = True
-    logs_dir: Path = APP_ROOT / "logs"
-    pii_policy_profile: str = "standard"
+    logs_dir: Path = DEFAULT_LOGS_DIR
+    pii_policy_profile: PIIPolicyProfile = PIIPolicyProfile.STANDARD
     # Standard Azure variable (no EKKO_ prefix); enables Application Insights export.
     applicationinsights_connection_string: Annotated[
         str | None,

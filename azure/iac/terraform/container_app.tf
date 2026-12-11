@@ -1,10 +1,3 @@
-ephemeral "azapi_resource_action" "log_analytics_keys" {
-  type                   = "Microsoft.OperationalInsights/workspaces@2025-07-01"
-  resource_id            = azapi_resource.log_analytics.id
-  action                 = "sharedKeys"
-  response_export_values = ["primarySharedKey"]
-}
-
 resource "azapi_resource" "container_environment" {
   type      = "Microsoft.App/managedEnvironments@2025-07-01"
   parent_id = azapi_resource.resource_group.id
@@ -14,24 +7,25 @@ resource "azapi_resource" "container_environment" {
   body = {
     properties = {
       workloadProfiles = [{ name = "Consumption", workloadProfileType = "Consumption" }]
-      appLogsConfiguration = {
-        destination = "log-analytics"
-        logAnalyticsConfiguration = {
-          customerId = azapi_resource.log_analytics.output.properties.customerId
-        }
-      }
+      # Azure Monitor routes logs through the diagnostic setting below, so no
+      # workspace shared key is read or stored in the environment.
+      appLogsConfiguration = { destination = "azure-monitor" }
     }
   }
-  sensitive_body = {
+}
+
+# Newest diagnosticSettings API supporting categoryGroup.
+resource "azapi_resource" "container_environment_logs" {
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  parent_id = azapi_resource.container_environment.id
+  name      = "app-logs"
+  body = {
     properties = {
-      appLogsConfiguration = {
-        logAnalyticsConfiguration = {
-          sharedKey = ephemeral.azapi_resource_action.log_analytics_keys.output.primarySharedKey
-        }
-      }
+      workspaceId                 = azapi_resource.log_analytics.id
+      logAnalyticsDestinationType = "Dedicated"
+      logs                        = [{ categoryGroup = "allLogs", enabled = true }]
     }
   }
-  sensitive_body_version = { "properties.appLogsConfiguration.logAnalyticsConfiguration.sharedKey" = "1" }
 }
 
 locals {
@@ -42,11 +36,9 @@ locals {
 
   settings = merge(
     {
+      # Host, audio, and file-logging container defaults are baked into the image.
       EKKO_ENVIRONMENT        = var.environment
-      EKKO_SERVER__HOST       = "0.0.0.0"
       EKKO_SERVER__PORT       = tostring(local.target_port)
-      EKKO_AUDIO__DISABLED    = "true"
-      EKKO_LOG_TO_FILE        = "false"
       EKKO_LOG_LEVEL          = local.is_prod ? "WARNING" : "INFO"
       EKKO_PII_POLICY_PROFILE = local.is_prod ? "strict" : "standard"
       EKKO_PROMPTS__SOURCE    = local.use_langfuse ? "langfuse" : "filesystem"
@@ -113,7 +105,7 @@ resource "azapi_resource" "container_app" {
           probes = [
             { type = "Startup", httpGet = { path = "/health", port = local.target_port }, periodSeconds = 5, failureThreshold = 60 },
             { type = "Liveness", httpGet = { path = "/health", port = local.target_port }, periodSeconds = 30 },
-            { type = "Readiness", httpGet = { path = "/health", port = local.target_port }, periodSeconds = 15 },
+            { type = "Readiness", httpGet = { path = "/readiness", port = local.target_port }, periodSeconds = 15 },
           ]
         }]
         # Single instance by design: transcripts fan out in-process to this replica's clients.

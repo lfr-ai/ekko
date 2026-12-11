@@ -34,7 +34,7 @@ _logger = logging.getLogger(__name__)
 # Starlette picks the handler of the closest class in the exception's MRO.
 _EXCEPTION_ERRORS = {
     RequestValidationError: StandardErrorDetail.REQUEST_VALIDATION_FAILURE,
-    ResponseValidationError: StandardErrorDetail.INTERNAL_ERROR,
+    ResponseValidationError: StandardErrorDetail.RESPONSE_VALIDATION_FAILURE,
     ValidationError: StandardErrorDetail.INTERNAL_ERROR,
     ConfigurationError: StandardErrorDetail.CONFIGURATION_ERROR,
     AudioDeviceError: StandardErrorDetail.AUDIO_DEVICE_UNAVAILABLE,
@@ -70,23 +70,22 @@ def _loggable(exc: Exception) -> Exception:
     return exc
 
 
-def _log_failure(request: Request, exc: Exception, *, status_code: int) -> None:
+def _log_failure(exc: Exception, *, status_code: int) -> None:
     """Log a failed request: 5xx at ERROR with a traceback, others at WARNING without.
 
     Client errors are expected outcomes, so a traceback would only add noise.
     Server tracebacks suppress known sensitive exception details. Request
     validation failures log field locations and error types, never input values.
+    Method and route live on the correlated ``ekko.access`` record (same
+    ``request_id``), so raw paths are never logged.
 
     Args:
-        request (Request): Incoming HTTP request.
         exc (Exception): Exception that ended the request.
         status_code (int): HTTP status code sent to the client.
     """
     extra: dict[str, object] = {
-        "method": request.method,
-        "path": request.url.path,
-        "status_code": status_code,
-        "error": type(exc).__name__,
+        "http_status": status_code,
+        "error_type": type(exc).__name__,
     }
     if isinstance(exc, RequestValidationError):
         extra["validation_errors"] = [
@@ -103,10 +102,10 @@ def _log_failure(request: Request, exc: Exception, *, status_code: int) -> None:
 
 
 async def _handle_error(
-    request: Request, exc: Exception, *, error: StandardErrorDetail
+    _request: Request, exc: Exception, *, error: StandardErrorDetail
 ) -> JSONResponse:
     """Send the mapped API error for an exception."""
-    _log_failure(request, exc, status_code=error.status_code)
+    _log_failure(exc, status_code=error.status_code)
     return JSONResponse(status_code=error.status_code, content={"detail": error})
 
 
@@ -114,7 +113,7 @@ async def _handle_http_exception(
     request: Request, exc: StarletteHTTPException
 ) -> Response:
     """Send an HTTP exception exactly as FastAPI would, logging it first."""
-    _log_failure(request, exc, status_code=exc.status_code)
+    _log_failure(exc, status_code=exc.status_code)
     return await http_exception_handler(request, exc)
 
 

@@ -15,7 +15,9 @@ tool per environment; both provision:
   revision, so there is no first-deploy race.
 - Log Analytics and workspace-based Application Insights; the app exports
   requests, dependencies, logs, and exceptions through the Azure Monitor
-  OpenTelemetry distro.
+  OpenTelemetry distro. The Container Apps environment sends console and
+  system logs to the workspace through an Azure Monitor diagnostic setting,
+  so no workspace shared key is read or stored.
 - An optional API Management gateway, enabled in production.
 - Optional alerting: when `ALERT_EMAIL` (`alert_email` in Terraform) is set,
   an action group emails that address if the app returns more than five HTTP
@@ -112,10 +114,12 @@ an operator action; see `azure/iac/` for the source of truth.
 
 ## Runtime configuration
 
-The image is environment-neutral. The IaC injects
-`EKKO_SERVER__HOST=0.0.0.0`, port `8000`, disabled desktop audio, stdout
-logging, and `APPLICATIONINSIGHTS_CONNECTION_STRING`. Startup, liveness, and
-readiness probes all use `/health`.
+The image is environment-neutral and bakes in the container defaults:
+`EKKO_SERVER__HOST=0.0.0.0`, port `8000`, disabled desktop audio, and stdout-only
+logging. The IaC adds the environment, log level, PII profile, chat settings,
+and `APPLICATIONINSIGHTS_CONNECTION_STRING`. Startup and liveness
+probes use `/health`; the readiness probe uses the hidden `/readiness` alias
+of the same handler.
 
 Chat is keyless: the IaC sets `EKKO_CHAT__PROVIDER=azure_openai`, the endpoint,
 the deployment name, and `AZURE_CLIENT_ID` (the workload identity), and the app

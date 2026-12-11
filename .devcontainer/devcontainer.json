@@ -61,7 +61,6 @@
         "DavidAnson.vscode-markdownlint",
         "streetsidesoftware.code-spell-checker",
         "streetsidesoftware.code-spell-checker-danish",
-        "timonwong.shellcheck",
         "github.copilot-chat",
         "upstash.context7-mcp",
         "waderyan.gitblame",
@@ -82,7 +81,7 @@
       }
     }
   },
-  "postCreateCommand": "zsh .devcontainer/post-create.zsh",
-  "postStartCommand": "zsh .devcontainer/post-start.zsh",
+  "postCreateCommand": "python3 .devcontainer/post_create.py",
+  "postStartCommand": "python3 .devcontainer/post_start.py",
   "remoteUser": "vscode"
 }

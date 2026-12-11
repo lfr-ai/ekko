@@ -8,7 +8,6 @@ apis:
 rules:
   operation-operationId: error # Generated clients need a name for every operation.
   operation-description: warn # Flag operations the API reference cannot describe.
-  security-defined: "off" # The local-only app has no OpenAPI security scheme.
-  no-server-example.com: "off" # The local-only app is served from localhost by design.
+  security-defined: "off" # API Management validates Entra tokens upstream of the app.
 
 telemetry: "off" # Disable telemetry in the CLI and generated docs.

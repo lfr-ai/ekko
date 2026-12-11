@@ -36,6 +36,12 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
   }
 }
 
+@description('Log Analytics workspace resource ID.')
 output workspaceId string = logAnalytics.id
+
+@description('Log Analytics workspace name.')
 output workspaceName string = logAnalytics.name
+
+@description('Application Insights connection string.')
+@secure()
 output connectionString string = appInsights.properties.ConnectionString

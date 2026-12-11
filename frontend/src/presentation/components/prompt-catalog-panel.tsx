@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import { usePromptCatalog } from "@/application/hooks/use-prompt-catalog";
-import type { LoadPromptCatalog } from "@/domain/models/prompt-catalog";
+import { usePromptCatalog } from "@/application/hooks";
+import type { LoadPromptCatalog } from "@/domain/models";
 import { Alert, AlertDescription, AlertTitle } from "@/presentation/components/ui/alert";
 import { Badge } from "@/presentation/components/ui/badge";
 import {
@@ -22,11 +22,11 @@ function formatVersion(version: string): string {
   return _NUMERIC_VERSION.test(version) ? `v${version}` : version;
 }
 
-interface PromptCatalogPageProps {
+interface PromptCatalogPanelProps {
   readonly loadCatalog: LoadPromptCatalog;
 }
 
-export function PromptCatalogPage({ loadCatalog }: PromptCatalogPageProps): React.JSX.Element {
+export function PromptCatalogPanel({ loadCatalog }: PromptCatalogPanelProps): React.JSX.Element {
   const [includeContent, setIncludeContent] = useState(false);
   const catalog = usePromptCatalog(loadCatalog, includeContent);
   const headingId = useId();

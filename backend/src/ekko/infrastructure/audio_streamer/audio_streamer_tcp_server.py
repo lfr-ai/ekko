@@ -41,7 +41,7 @@ async def _audio_send_loop(
                 break
             writer_sock.write(data)
             await writer_sock.drain()
-    except Exception as exc:  # noqa: BLE001  # send loop logs and exits on any stream error
+    except Exception as exc:  # noqa: BLE001 - send loop logs and exits on any stream error
         _logger.debug(
             "Audio send loop error", extra={"label": label, "error": str(exc)}
         )
@@ -143,7 +143,7 @@ async def _ipc_handler(
         _logger.exception("IPC handler error")
         try:
             await _reply(writer, StreamReply.ERROR)
-        except Exception as exc:  # noqa: BLE001  # best-effort error reply on a failed writer
+        except Exception as exc:  # noqa: BLE001 - best-effort error reply on a failed writer
             _logger.debug("Failed to close IPC writer", extra={"error": str(exc)})
 
 

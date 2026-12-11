@@ -2,11 +2,11 @@
 
 Re-exports every enum from the sub-modules (``from ekko.core.enums import X``).
 
-Configuration-level enums (Environment, ChatModel, ChatProvider, LogLevel,
-PromptSource) live in ``ekko.config.enums`` and are imported from there.
+Configuration-level enums (Environment, ChatProvider, PromptSource, LogLevel,
+LogFormat, PIIPolicyProfile) live in ``ekko.config.enums`` and are imported from there.
 """
 
-from ekko.core.enums.ai import Prompt
+from ekko.core.enums.ai import LLMOperation, Prompt
 from ekko.core.enums.audio import (
     AudioChannel,
     AudioQueueName,
@@ -15,10 +15,13 @@ from ekko.core.enums.audio import (
     StreamReply,
 )
 from ekko.core.enums.messaging import RecognitionMode
+from ekko.core.enums.pii import PIIPolicyErrorCode
 
 __all__ = [
     "AudioChannel",
     "AudioQueueName",
+    "LLMOperation",
+    "PIIPolicyErrorCode",
     "Prompt",
     "RecognitionMode",
     "SampleRate",

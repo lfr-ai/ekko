@@ -2,12 +2,13 @@ target-version = "py314"
 line-length = 88
 # Every invocation (`task`, pre-commit, CI) runs from backend/.
 src = ["src", "tests", "scripts"]
-exclude = [".venv", ".tox", "dist", "build"]
+# APM-installed agent-kit skill projections are generated, never edited.
+extend-exclude = ["../.agents/skills", "../.claude", "../.github"]
 
 [format]
+# Format code examples in docstrings like other code.
 docstring-code-format = true
-quote-style = "double"
-indent-style = "space"
+# Match .gitattributes `eol=lf` even for files created with CRLF on Windows.
 line-ending = "lf"
 
 [lint]
@@ -112,6 +113,10 @@ banned-from = [
   "litellm",
 ]
 
+[lint.flake8-tidy-imports]
+# Absolute imports only (default bans only parent-relative ones).
+ban-relative-imports = "all"
+
 [lint.flake8-tidy-imports.banned-api]
 # project-wide banned symbols with custom messages
 "typing.Any".msg = "Use concrete types or object at parsing boundaries."
@@ -139,43 +144,18 @@ property-decorators = ["functools.cached_property"]
   "SLF001",  # tests legitimately reach into private members to verify internals
   "PLR2004", # literal expected values in assertions are not "magic"
   "PLC0415", # deferred imports inside fixtures/parametrized helpers are deliberate
-  "S105",    # fake credentials in test fixtures are not real secrets
-  "S106",    # fake credentials passed as call/fixture arguments, not real secrets
-  "ARG001",  # stub/mock functions commonly match an interface signature unused here
-  "ARG002",  # same, for unused arguments on stub/mock methods
-  "ARG005",  # same, for unused arguments on stub/mock lambdas
   "INP001",  # no __init__.py needed under --import-mode=importlib
-  # Tests intentionally construct naive business-date fixtures; production
-  # code remains covered by these rules.
-  "DTZ001", # datetime.datetime() called without a tzinfo argument
-  "DTZ005", # datetime.datetime.now() called without a tz argument
-  # Boolean positional args/values are idiomatic in tests: parametrized bool
-  # cases and deliberate rejection tests. The boolean-trap rules target
-  # production API ergonomics, not tests.
-  "FBT001",
-  "FBT002",
-  "FBT003",
+  "FBT001",  # boolean positional args are idiomatic in parametrized tests
+  "FBT003",  # deliberate bool values in rejection tests
 ]
 # CLI entry points write human-facing output and run trusted, fixed-argv
 # subprocesses (no shell).
-"**/scripts/**/*.py" = ["INP001", "T201", "S603"]
-# Agent tooling lives outside backend/, so its globs are `../`-relative.
-# Agent skill tool scripts are standalone CLIs executed by path (never imported
-# as a package) that print their findings to stdout; their module/function
-# summaries are intentionally descriptive, and raw-string docstring pedantry is
-# noise for internal tooling that no library consumer imports.
-"../{.agents,.github,.claude}/skills/**/scripts/**" = [
-  "T201",
-  "INP001",
-  "D205",
-  "D301",
-  "S603",
-]
-# Operator-run tools invoke `git`/`uv` by name from PATH by design.
-"../{.agents,.github,.claude}/skills/parallel-agents/scripts/new_agent_worktree.py" = [
-  "S607",
-]
+"scripts/**/*.py" = ["T201", "S603"]
+# Operator-run audit invokes `uv` by name from PATH by design.
 "scripts/dependency_audit.py" = ["S607"]
+# Globs resolve from backend/, so tooling outside it needs `../`-relative paths.
 # Agent-config guard scripts run by path and print validation results.
 "../.agents/guard/**" = ["T201", "INP001"]
 "../.agents/guard/tests/**" = ["S101"]
+# Devcontainer lifecycle scripts run by path and shell out to fixed toolchain commands.
+"../.devcontainer/*.py" = ["INP001", "T201", "S603"]

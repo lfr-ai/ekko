@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import final, override
+from typing import TYPE_CHECKING, final, override
 
 from ekko.core.ports.external.metrics_port import MetricsPort
 from ekko.infrastructure.metrics import (
@@ -10,6 +10,9 @@ from ekko.infrastructure.metrics import (
     LLM_OPERATION_DURATION,
     LLM_TOKEN_USAGE,
 )
+
+if TYPE_CHECKING:
+    from ekko.core.enums import LLMOperation
 
 _OPERATION_ATTRIBUTE = "gen_ai.operation.name"
 _USAGE_KIND_ATTRIBUTE = "gen_ai.token.type"
@@ -25,7 +28,7 @@ class OpenTelemetryMetricsAdapter(MetricsPort):
     def record_request_success(
         self,
         *,
-        operation: str,
+        operation: LLMOperation,
         duration_seconds: float,
     ) -> None:
         """Record the duration of a successful LLM request."""
@@ -37,7 +40,7 @@ class OpenTelemetryMetricsAdapter(MetricsPort):
     def record_request_failure(
         self,
         *,
-        operation: str,
+        operation: LLMOperation,
         duration_seconds: float,
     ) -> None:
         """Record the duration of a failed LLM request with an error type."""
@@ -50,7 +53,7 @@ class OpenTelemetryMetricsAdapter(MetricsPort):
     def record_token_usage(
         self,
         *,
-        operation: str,
+        operation: LLMOperation,
         input_tokens: int,
         output_tokens: int,
     ) -> None:
@@ -68,7 +71,7 @@ class OpenTelemetryMetricsAdapter(MetricsPort):
     def record_cost(
         self,
         *,
-        operation: str,
+        operation: LLMOperation,
         cost_usd: float,
     ) -> None:
         """Record the estimated request cost in USD."""

@@ -77,6 +77,15 @@
     }
   },
   "files": {
-    "includes": ["src/**", "tests/**", "e2e/**", "scripts/**", "*.ts", "*.tsx", "*.json"]
+    "includes": [
+      "src/**",
+      "tests/**",
+      "e2e/**",
+      "scripts/**",
+      ".storybook/**",
+      "*.ts",
+      "*.tsx",
+      "*.json"
+    ]
   }
 }

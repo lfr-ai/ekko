@@ -9,11 +9,11 @@ from typing import TYPE_CHECKING, Protocol, Self, final
 
 from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 import litellm
-import litellm.types.llms.openai
 import litellm.types.utils
 import openai
 
 from ekko.config.enums import ChatProvider
+from ekko.core.enums import LLMOperation
 from ekko.core.exceptions import LLMError
 from ekko.core.types import MaxTokens, Temperature
 from ekko.infrastructure.helpers.retry import api_retry
@@ -166,6 +166,22 @@ def _extract_content(response: litellm.ModelResponse) -> str:
     return content
 
 
+def _estimate_cost(response: litellm.ModelResponse) -> float | None:
+    """Estimate USD cost from LiteLLM's price map; ``None`` for unpriced models.
+
+    Args:
+        response (litellm.ModelResponse): Completed provider response.
+
+    Returns:
+        float | None: Estimated cost, or ``None`` when the model has no price.
+    """
+    # Cost is telemetry, so it must never fail a successful request.
+    try:
+        return litellm.completion_cost(response)
+    except Exception:  # noqa: BLE001 - LiteLLM raises a bare Exception for unpriced deployments
+        return None
+
+
 @final
 class ChatClient:
     """Provider-agnostic chat adapter with optional fallback routing."""
@@ -176,20 +192,17 @@ class ChatClient:
         settings: _ChatProviderConfig,
         router: ChatRouter | None = None,
         metrics_port: MetricsPort | None = None,
-        track_costs: bool = False,
     ):
         """Initialize client dependencies.
 
         Args:
             settings (_ChatProviderConfig): Typed chat provider settings view.
             router (ChatRouter | None): Cached LiteLLM Router for the configured default model.
-            metrics_port (MetricsPort | None): Provider-neutral request telemetry port.
-            track_costs (bool): Record token usage and estimated cost through the metrics port.
+            metrics_port (MetricsPort | None): Request, token, and cost telemetry port.
         """
         self._settings = settings
         self._router = router
         self._metrics_port = metrics_port
-        self._track_costs = track_costs
 
     @classmethod
     def from_config(
@@ -199,10 +212,7 @@ class ChatClient:
         router: ChatRouter | None = None,
         metrics_port: MetricsPort | None = None,
     ) -> Self:
-        """Build the adapter from typed configuration and composed ports.
-
-        Cost tracking defaults to False when created from config.
-        """
+        """Build the adapter from typed configuration and composed ports."""
         return cls(settings=config, router=router, metrics_port=metrics_port)
 
     def chat(
@@ -215,7 +225,7 @@ class ChatClient:
         temperature: Temperature = _DEFAULT_TEMPERATURE,
     ) -> str:
         """Complete a chat prompt synchronously."""
-        with self._observe("chat"):
+        with self._observe(LLMOperation.CHAT):
             response = self._complete(
                 model_name=_build_model_name(model=model, settings=self._settings),
                 messages=_build_messages(
@@ -227,7 +237,7 @@ class ChatClient:
                     model=model, settings=self._settings
                 ),
             )
-            self._record_usage(operation="chat", response=response)
+            self._record_usage(operation=LLMOperation.CHAT, response=response)
             return _extract_content(response)
 
     def _complete(
@@ -281,7 +291,7 @@ class ChatClient:
         return _require_model_response(response)
 
     @contextlib.contextmanager
-    def _observe(self, operation: str) -> Iterator[None]:
+    def _observe(self, operation: LLMOperation) -> Iterator[None]:
         """Time one provider call, translate LiteLLM errors, and record the outcome."""
         start = time.perf_counter()
         succeeded = False
@@ -301,7 +311,7 @@ class ChatClient:
     def _record_outcome(
         self,
         *,
-        operation: str,
+        operation: LLMOperation,
         duration_seconds: float,
         succeeded: bool,
     ) -> None:
@@ -322,10 +332,10 @@ class ChatClient:
     def _record_usage(
         self,
         *,
-        operation: str,
+        operation: LLMOperation,
         response: litellm.ModelResponse,
     ) -> None:
-        if not self._track_costs or self._metrics_port is None:
+        if self._metrics_port is None:
             return
 
         usage: object = getattr(response, "usage", None)
@@ -337,6 +347,6 @@ class ChatClient:
             input_tokens=usage.prompt_tokens or 0,
             output_tokens=usage.completion_tokens or 0,
         )
-        cost = litellm.completion_cost(response)
-        if cost > 0:
+        cost = _estimate_cost(response)
+        if cost:
             self._metrics_port.record_cost(operation=operation, cost_usd=cost)

@@ -36,7 +36,6 @@
     "markdownlint",
     "yamllint",
     "hadolint",
-    "shellcheck",
     "pyproject",
     "htmlcov",
     "dotenv",

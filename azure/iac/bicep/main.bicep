@@ -154,11 +154,9 @@ var image = empty(imageDigest)
 
 var settings = union(
   {
+    // Host, audio, and file-logging container defaults are baked into the image.
     EKKO_ENVIRONMENT: environment
-    EKKO_SERVER__HOST: '0.0.0.0'
     EKKO_SERVER__PORT: string(targetPort)
-    EKKO_AUDIO__DISABLED: 'true'
-    EKKO_LOG_TO_FILE: 'false'
     EKKO_LOG_LEVEL: isProd ? 'WARNING' : 'INFO'
     EKKO_PII_POLICY_PROFILE: isProd ? 'strict' : 'standard'
     EKKO_PROMPTS__SOURCE: useLangfuse ? 'langfuse' : 'filesystem'
@@ -228,13 +226,33 @@ module apiManagement 'modules/apiManagement.bicep' = if (enableApiManagement) {
   }
 }
 
+@description('Log Analytics workspace resource ID.')
 output logAnalyticsWorkspaceId string = observability.outputs.workspaceId
+
+@description('Application Insights connection string.')
+@secure()
 output applicationInsightsConnectionString string = observability.outputs.connectionString
+
+@description('Container Apps environment resource ID.')
 output containerAppsEnvironmentId string = containerEnvironment.outputs.environmentId
+
+@description('Container App name.')
 output containerAppName string = containerApp.outputs.containerAppName
+
+@description('Container App ingress FQDN.')
 output containerAppFqdn string = containerApp.outputs.containerAppFqdn
+
+@description('API Management gateway URL, or empty when disabled.')
 output apiManagementGatewayUrl string = apiManagement.?outputs.gatewayUrl ?? ''
+
+@description('Azure Container Registry login server.')
 output acrLoginServer string = registry.outputs.acrLoginServer
+
+@description('Key Vault name.')
 output keyVaultName string = keyVaultName
+
+@description('Client ID of the app\'s user-assigned managed identity.')
 output workloadIdentityClientId string = workloadIdentity.properties.clientId
+
+@description('Azure OpenAI endpoint.')
 output azureOpenAiEndpoint string = openAi.outputs.endpoint

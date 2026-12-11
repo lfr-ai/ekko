@@ -17,7 +17,7 @@ from ekko.application.services.pii_service import PIIService
 from ekko.application.services.prompt_catalog_service import PromptCatalogService
 from ekko.application.services.summarizer_service import SummarizerService
 from ekko.application.services.transcript_broadcaster import TranscriptBroadcaster
-from ekko.config.enums import PromptSource
+from ekko.config.enums import PIIPolicyProfile, PromptSource
 from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
     AudioStreamerController,
 )
@@ -108,7 +108,7 @@ class Container:
         """Lazily build the PII policy service."""
         return PIIService(
             anonymizer=self.pii_anonymizer,
-            profile=self.settings.pii_policy_profile,
+            strict=self.settings.pii_policy_profile is PIIPolicyProfile.STRICT,
         )
 
     # ── Prompts ────────────────────────────────────────────────

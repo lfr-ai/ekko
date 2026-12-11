@@ -7,6 +7,7 @@ update_changelog_on_bump = true
 changelog_file = "CHANGELOG.md"
 version_files = [
   "backend/pyproject.toml:^version",
+  "CITATION.cff:^version",
   "backend/src/ekko/__init__.py:__version__",
   "frontend/package.json:\"version\"",
 ]

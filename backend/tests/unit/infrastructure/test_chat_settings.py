@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import SecretStr
 import pytest
 
-from ekko.config.enums import ChatModel, ChatProvider
+from ekko.config.enums import ChatProvider
 from ekko.config.settings.chat import ChatSettings
 
 
@@ -17,7 +17,7 @@ class TestChatSettings:
         """Test default values when no configuration is provided."""
         settings = ChatSettings()
         assert settings.provider == ChatProvider.OPENAI
-        assert settings.default_deployment == ChatModel.GPT_4O_MINI
+        assert settings.default_deployment == "gpt-4.1-mini"
         assert settings.fallback_deployments is None
         assert settings.litellm_api_key is None
         assert settings.litellm_api_base is None

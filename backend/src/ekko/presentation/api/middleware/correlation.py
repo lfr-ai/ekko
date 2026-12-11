@@ -11,13 +11,14 @@ from typing import TYPE_CHECKING, Final, final
 from starlette.datastructures import Headers, MutableHeaders
 
 from ekko.core.correlation_context import bound_request_id, resolve_request_id
+from ekko.presentation.api.enums import ASGIMessageType, ASGIScopeType
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 REQUEST_ID_HEADER: Final[str] = "X-Request-ID"
 
-_CORRELATED_SCOPES = frozenset({"http", "websocket"})
+_CORRELATED_SCOPES = frozenset(ASGIScopeType)
 
 
 @final
@@ -53,7 +54,7 @@ class RequestCorrelationMiddleware:
         )
 
         async def send_with_request_id(message: Message) -> None:
-            if message["type"] == "http.response.start":
+            if message["type"] == ASGIMessageType.HTTP_RESPONSE_START:
                 message.setdefault("headers", [])
                 MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
             await send(message)

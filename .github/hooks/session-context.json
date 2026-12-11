@@ -1,12 +1,12 @@
 {
-    "version": 1,
-    "hooks": {
-        "SessionStart": [
-            {
-                "type": "command",
-                "command": "uv run --no-project --quiet --python 3.14 python .agents/guard/run_hook.py session_context; exit 0",
-                "timeout": 30
-            }
-        ]
-    }
+  "version": 1,
+  "hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "uv run --no-project --quiet --python 3.14 python .agents/guard/run_hook.py session_context; exit 0",
+        "timeout": 30
+      }
+    ]
+  }
 }

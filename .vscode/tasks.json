@@ -5,10 +5,23 @@
   "problemMatcher": [],
   "tasks": [
     {
+      "label": "bootstrap",
+      "detail": "Install locked dependencies, Playwright browsers, and hooks (task bootstrap).",
+      "args": ["bootstrap"],
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
       "label": "check",
-      "detail": "Fast gate: lint, types, unit tests (task check).",
+      "detail": "Fast inner loop: format (writes files), lint, types, fast unit tests (task check).",
       "args": ["check"],
       "group": { "kind": "build", "isDefault": true },
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "verify",
+      "detail": "Full read-only gate incl. contract, security, all suites, build (task verify).",
+      "args": ["verify"],
+      "group": "build",
       "presentation": { "panel": "dedicated", "clear": true }
     },
     {
@@ -43,6 +56,13 @@
       "presentation": { "panel": "dedicated", "clear": true }
     },
     {
+      "label": "test: all",
+      "detail": "Every backend, guard, and frontend test below the browser layer (task test:all).",
+      "args": ["test:all"],
+      "group": "test",
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
       "label": "test: backend path",
       "detail": "pytest for a path relative to backend/ (task test:backend).",
       "args": ["test:backend", "--", "${input:backendTestPath}"],
@@ -68,6 +88,18 @@
       "detail": "Backend and frontend dev servers (task dev).",
       "args": ["dev"],
       "isBackground": true
+    },
+    {
+      "label": "storybook",
+      "detail": "Storybook component workbench on localhost:6006 (task frontend:storybook).",
+      "args": ["frontend:storybook"],
+      "isBackground": true
+    },
+    {
+      "label": "commit",
+      "detail": "Interactive Conventional Commit for the staged changes (task commit).",
+      "args": ["commit"],
+      "presentation": { "focus": true, "panel": "dedicated", "clear": true }
     },
     {
       "label": "docker: up",

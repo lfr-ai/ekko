@@ -108,7 +108,9 @@ jobs:
         id: push
         run: |
           az acr login --name "$ACR_NAME"
-          docker build -f docker/Containerfile -t "$IMAGE_REPO:$IMAGE_TAG" .
+          docker build -f docker/Containerfile \
+            --build-arg VERSION="$IMAGE_TAG" --build-arg VCS_REF="$GITHUB_SHA" \
+            -t "$IMAGE_REPO:$IMAGE_TAG" .
           docker push "$IMAGE_REPO:$IMAGE_TAG"
           PUSHED_REFERENCE=$(docker image inspect "$IMAGE_REPO:$IMAGE_TAG" --format '{{index .RepoDigests 0}}')
           IMAGE_DIGEST="${PUSHED_REFERENCE##*@}"

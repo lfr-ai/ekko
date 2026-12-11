@@ -41,7 +41,11 @@ var backendUrl = 'https://${backendFqdn}'
 // Both tiers support the rate-limit-by-key policy; Consumption does not.
 var skuName = environment == 'prod' ? 'StandardV2' : 'Developer'
 
-var apiPolicyBase = replace(loadTextContent('../../policies/api.xml'), '{requests-per-minute}', string(requestsPerMinute))
+var apiPolicyBase = replace(
+  loadTextContent('../../policies/api.xml'),
+  '{requests-per-minute}',
+  string(requestsPerMinute)
+)
 
 var tokenValidation = replace(
   replace(loadTextContent('../../policies/validate-token.xml'), '{tenant-id}', entraTenantId),

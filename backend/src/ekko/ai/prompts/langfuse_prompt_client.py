@@ -7,7 +7,7 @@ falling back to another version. The SDK's TTL cache absorbs repeated lookups.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final, Protocol, Self, final
+from typing import TYPE_CHECKING, Protocol, Self, final
 
 import httpx
 from langfuse import Langfuse
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
     from ekko.core.enums import Prompt
 
-LATEST_LABEL: Final[str] = "latest"
+_LATEST_LABEL = "latest"
 _FETCH_ERRORS = (ApiError, httpx.HTTPError)
 
 
@@ -197,7 +197,7 @@ class LangfusePromptClient:
         try:
             latest = self._langfuse.get_prompt(
                 prompt.value,
-                label=LATEST_LABEL,
+                label=_LATEST_LABEL,
                 type="text",
                 cache_ttl_seconds=0,
                 fetch_timeout_seconds=self._fetch_timeout_seconds,

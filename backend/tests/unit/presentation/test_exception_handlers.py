@@ -78,6 +78,9 @@ class TestRequestValidationError:
         record = caplog.records[-1]
         assert record.exc_info is None
         assert record.__dict__["validation_errors"] == ["body.value:int_parsing"]
+        assert record.__dict__["http_status"] == 422
+        assert record.__dict__["error_type"] == "RequestValidationError"
+        assert "path" not in record.__dict__
         assert "010190-1234" not in caplog.text
 
 

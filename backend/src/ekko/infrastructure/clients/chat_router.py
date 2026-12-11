@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Protocol, Self, final
 
 import litellm
 
+from ekko.core.exceptions import ConfigurationError
 from ekko.infrastructure.clients.chat import (
     _build_model_name,
     _build_provider_kwargs,
@@ -46,7 +47,17 @@ class ChatRouter:
 
     @classmethod
     def from_config(cls, config: _ChatRouterConfig, /) -> Self | None:
-        """Build a Router when one or more fallback deployments are configured."""
+        """Build a Router when one or more fallback deployments are configured.
+
+        Args:
+            config (_ChatRouterConfig): Chat provider and fallback settings.
+
+        Returns:
+            Self | None: Router wrapper, or ``None`` without fallbacks.
+
+        Raises:
+            ConfigurationError: If a fallback duplicates another model group.
+        """
         fallback_deployments = config.fallback_deployments or []
         if not fallback_deployments:
             return None
@@ -75,7 +86,7 @@ class ChatRouter:
             model_name = _build_model_name(model=deployment, settings=config)
             if model_name in seen_model_names:
                 msg = "Fallback deployments must not duplicate another model group."
-                raise ValueError(msg)
+                raise ConfigurationError(msg)
 
             seen_model_names.add(model_name)
             fallback_model_names.append(model_name)
@@ -94,7 +105,7 @@ class ChatRouter:
 
         if not fallback_model_names:
             msg = "Fallback configuration must include another deployment."
-            raise ValueError(msg)
+            raise ConfigurationError(msg)
 
         router = litellm.Router(
             model_list=model_list,

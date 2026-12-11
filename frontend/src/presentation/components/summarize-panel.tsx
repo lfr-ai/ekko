@@ -1,8 +1,8 @@
 import { CheckIcon, CopyIcon, Loader2Icon, SparklesIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
-import { useSummarize } from "@/application/hooks/use-summarize";
-import type { SummarizeChunks } from "@/domain/models/summary";
+import { useSummarize } from "@/application/hooks";
+import type { SummarizeChunks } from "@/domain/models";
 import { Alert, AlertDescription, AlertTitle } from "@/presentation/components/ui/alert";
 import { Button } from "@/presentation/components/ui/button";
 import {
@@ -25,7 +25,7 @@ const _COPIED_RESET_MS = 2000;
 const _NUMBER_FORMAT = new Intl.NumberFormat();
 const _MODIFIER_KEY = /mac|iphone|ipad/i.test(navigator.userAgent) ? "⌘" : "Ctrl";
 
-interface SummarizePageProps {
+interface SummarizePanelProps {
   readonly summarize: SummarizeChunks;
 }
 
@@ -51,7 +51,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function SummarizePage({ summarize }: SummarizePageProps): React.JSX.Element {
+export function SummarizePanel({ summarize }: SummarizePanelProps): React.JSX.Element {
   const [transcript, setTranscript] = useState("");
   const [copied, setCopied] = useState(false);
   const mutation = useSummarize(summarize);

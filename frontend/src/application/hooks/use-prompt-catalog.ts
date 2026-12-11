@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { LoadPromptCatalog, PromptCatalog } from "@/domain/models/prompt-catalog";
+import type { LoadPromptCatalog, PromptCatalog } from "@/domain/models";
 
 const _PROMPT_CATALOG_QUERY_KEY = "prompt-catalog";
 

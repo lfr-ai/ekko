@@ -1,4 +1,4 @@
-"""Health-check endpoint."""
+"""Health and readiness probes."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from ekko.presentation.api.schemas.responses import HealthDetails, HealthRespons
 router = APIRouter(tags=[APITag.HEALTH])
 
 
+@router.get(APIRoute.READINESS, include_in_schema=False)
 @router.get(APIRoute.HEALTH)
 async def health(request: Request) -> HealthResponse:
     """Process liveness and audio-server diagnostics without dependency I/O."""

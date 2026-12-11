@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import type { SummarizeChunks } from "@/domain/models/summary";
+import type { SummarizeChunks } from "@/domain/models";
 
 export function useSummarize(summarize: SummarizeChunks) {
   return useMutation({

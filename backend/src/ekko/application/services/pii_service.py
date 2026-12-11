@@ -5,11 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
-from ekko.core.policies.pii_policy import (
-    PIIPolicyConfig,
-    PIIPolicyOutcome,
-    apply_pii_policy,
-)
+from ekko.core.policies.pii_policy import PIIPolicyOutcome, apply_pii_policy
 
 if TYPE_CHECKING:
     from ekko.core.ports import PIIAnonymizerPort
@@ -21,12 +17,12 @@ class PIIService:
     """Apply the configured PII policy to text."""
 
     anonymizer: PIIAnonymizerPort
-    profile: str
+    strict: bool
 
     def anonymize(self, text: str) -> PIIPolicyOutcome:
         """Anonymize text according to the configured policy."""
         return apply_pii_policy(
             text=text,
             anonymizer=self.anonymizer,
-            settings=PIIPolicyConfig(profile=self.profile),
+            strict=self.strict,
         )

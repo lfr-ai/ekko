@@ -2,20 +2,30 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+import os
+from pathlib import Path
+import sys
+from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from ekko import PACKAGE_ROOT
-
-if TYPE_CHECKING:
-    from pathlib import Path
+from ekko import APP_NAME, PACKAGE_ROOT
 
 # Source checkout: <repo>/backend/src/ekko; container image: /app/src/ekko.
-APP_ROOT: Final[Path] = PACKAGE_ROOT.parent.parent
+_APP_ROOT = PACKAGE_ROOT.parent.parent
+# The executable unpacks into a per-run temp directory, so it keeps logs in the
+# per-user app data folder and reads configuration from the process environment only.
+_IS_FROZEN = getattr(sys, "frozen", False)
+_USER_DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / APP_NAME
+
+DEFAULT_LOGS_DIR: Final[Path] = (
+    _USER_DATA_DIR / "logs" if _IS_FROZEN else _APP_ROOT / "logs"
+)
 # Local development only; containers inject the same variables directly.
-_ENV_FILES = (APP_ROOT.parent / ".env", APP_ROOT.parent / ".env.local")
+_ENV_FILES = (
+    () if _IS_FROZEN else (_APP_ROOT.parent / ".env", _APP_ROOT.parent / ".env.local")
+)
 
 
 class ConfiguredSettings(BaseSettings):

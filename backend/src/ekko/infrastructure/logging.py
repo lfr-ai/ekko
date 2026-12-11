@@ -1,7 +1,7 @@
 """Structured logging foundation.
 
-Configures the stdlib ``logging`` root logger with a rotating file sink and
-an optional console sink. Text output appends structured ``extra`` fields to
+Configures the stdlib ``logging`` root logger with optional rotating file and
+console sinks. Text output appends structured ``extra`` fields to
 each line as ``key=value`` tokens; JSON output emits one object per line for
 log aggregators. Both redact the complete emitted text. An optional filter
 injects contextual values (such as the request and trace ids) at emit time.

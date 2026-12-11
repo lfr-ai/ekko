@@ -14,15 +14,15 @@ Project-specific overlay for the portable agent configuration.
 
 - Backend package manager/task runner: `uv` + Task
 - Frontend package manager: Bun (`frontend/package.json` pins the version)
-- Main commands: `task dev`, `task test`, `task lint`, `task lint:api`,
-  `task typecheck`, `task check`, `task pre-commit`,
-  `task agent-config:validate`
+- Main commands: `task bootstrap`, `task dev`, `task check`, `task test`,
+  `task lint`, `task lint:api`, `task typecheck`, `task security`,
+  `task pre-commit`, `task commit`, `task agent-config:validate`
 
 ## Architecture
 
 - Backend dependency flow: `config → core → {ai | infrastructure} → application → presentation → composition → cli`
 - Frontend dependency flow: `domain → infrastructure → application → presentation`; `lib` is shared
-- Composition roots: `ekko.composition.app_factory:create_app` and `frontend/src/main.tsx`
+- Composition roots: `ekko.composition.app_factory:create_app` and `frontend/src/bootstrap.tsx`
 - Boundary contracts: `core/ports` and REST/OpenAPI
 
 ## Ubiquitous language

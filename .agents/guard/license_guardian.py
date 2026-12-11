@@ -1,9 +1,9 @@
 """License Guardian: PostToolUse dependency-license feedback.
 
-Reruns the repository license policy right after ``uv`` or ``bun`` changes the
-dependency set, so a disallowed license surfaces in the same turn. Wired through
-``.agents/guard/run_hook.py`` from ``.claude/settings.json`` and
-``.github/hooks/license-guardian.json``.
+Reruns the repository license policy (``[tool.pip-licenses]``) right after
+``uv`` changes the dependency set, so a disallowed license surfaces in the same
+turn. Wired through ``.agents/guard/run_hook.py`` from ``.claude/settings.json``
+and ``.github/hooks/license-guardian.json``.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from hook_io import (
     append_audit_log,
     command_from,
     cwd_from,
-    is_object,
     read_stdin_json,
     tool_input_from,
 )
@@ -27,44 +26,51 @@ from hook_io import (
 if TYPE_CHECKING:
     from pathlib import Path
 
-_DEFAULT_LOG_DIR = "logs/copilot/tool-guardian"
-_UV_DEPENDENCY_COMMAND = re.compile(
+_DEFAULT_LOG_DIR = "logs/copilot/license-guardian"
+_DEPENDENCY_COMMAND = re.compile(
     r"\buv\s+(?:add|remove|sync|lock)\b|\buv\s+pip\s+(?:install|uninstall)\b",
     re.IGNORECASE,
 )
-_BUN_DEPENDENCY_COMMAND = re.compile(
-    r"\bbun\s+(?:add|install|remove|update)\b", re.IGNORECASE
-)
-_UV_LICENSE_CHECK = ("uv", "run", "--with", "pip-licenses", "pip-licenses")
-_BUN_LICENSE_CHECK = ("bun", "run", "license:check")
+_POLICY_TABLE = "[tool.pip-licenses]"
+_PROJECT_SUBDIRECTORIES = (".", "backend")
+_LICENSE_CHECK = ("uv", "run", "pip-licenses")
 
 
-def _has_bun_license_script(cwd: Path) -> bool:
-    try:
-        manifest: object = json.loads(
-            (cwd / "package.json").read_text(encoding="utf-8")
-        )
-    except OSError, json.JSONDecodeError:
-        return False
-    scripts = manifest.get("scripts") if is_object(manifest) else None
-    return is_object(scripts) and isinstance(scripts.get("license:check"), str)
-
-
-def license_check_for(command: str, cwd: Path) -> tuple[str, ...] | None:
-    """Select the license check matching a dependency-changing command.
+def dependency_change_in(command: str) -> str | None:
+    """Extract the ``uv`` invocation that changes dependencies, if any.
 
     Args:
         command (str): Shell command the agent ran.
+
+    Returns:
+        str | None: Matched invocation such as ``uv add``, or ``None``.
+    """
+    match = _DEPENDENCY_COMMAND.search(command)
+    return match.group(0) if match else None
+
+
+def license_project_for(cwd: Path) -> Path | None:
+    """Locate the project whose license policy a dependency change must pass.
+
+    pip-licenses reads its policy only from ``pyproject.toml`` in its working
+    directory, so the check runs from the first candidate declaring
+    ``[tool.pip-licenses]``: ``cwd`` itself, then ``cwd/backend``.
+
+    Args:
         cwd (Path): Directory the command ran in.
 
     Returns:
-        tuple[str, ...] | None: License-check argv, or ``None`` when the
-            command does not change dependencies.
+        Path | None: Project directory to check, or ``None`` when no license
+            policy is declared.
     """
-    if _UV_DEPENDENCY_COMMAND.search(command):
-        return _UV_LICENSE_CHECK
-    if _BUN_DEPENDENCY_COMMAND.search(command) and _has_bun_license_script(cwd):
-        return _BUN_LICENSE_CHECK
+    for subdirectory in _PROJECT_SUBDIRECTORIES:
+        project = cwd / subdirectory
+        try:
+            manifest = (project / "pyproject.toml").read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if _POLICY_TABLE in manifest:
+            return project
     return None
 
 
@@ -86,19 +92,20 @@ def main() -> int:
         int: Process exit code; always ``0``.
     """
     payload = read_stdin_json()
-    command = command_from(tool_input_from(payload))
-    cwd = cwd_from(payload)
-    check = license_check_for(command, cwd)
-    if check is None:
+    change = dependency_change_in(command_from(tool_input_from(payload)))
+    if change is None:
+        return 0
+    project = license_project_for(cwd_from(payload))
+    if project is None:
         return 0
     result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-        check, cwd=cwd, capture_output=True, text=True, check=False
+        _LICENSE_CHECK, cwd=project, capture_output=True, text=True, check=False
     )
     if result.returncode == 0:
-        _audit("clean", f"{check[0]}: {command} passed the dependency license policy")
+        _audit("clean", f"`{change}` passed the dependency license policy")
         return 0
     reason = (
-        f"The dependency change from `{command}` fails the repository's {check[0]} "
+        f"The dependency change from `{change}` fails the repository's "
         f"license policy:\n{(result.stdout + result.stderr).strip()}\n"
         "Replace the package, or add an explicit, documented allow-only/ignore-packages "
         "entry once the license risk has been reviewed."

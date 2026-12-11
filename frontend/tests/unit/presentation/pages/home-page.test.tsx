@@ -1,31 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "@/App";
+import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/presentation/components/ui/tooltip";
+import { HomePage } from "@/presentation/pages";
 
-describe("App", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
+describe("HomePage", () => {
   it("renders the summarize view and switches to the prompt catalog", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        Response.json({
-          prompts: [{ content: null, key: "summary_chunks", version: null }],
-          selector: "filesystem",
-        }),
-      ),
-    );
+    const loadCatalog = vi.fn().mockResolvedValue({
+      prompts: [{ content: null, key: "summary_chunks", version: null }],
+      selector: "filesystem",
+    });
 
     render(
       <QueryClientProvider client={new QueryClient()}>
         <TooltipProvider>
-          <App />
+          <HomePage loadCatalog={loadCatalog} summarize={vi.fn()} />
         </TooltipProvider>
       </QueryClientProvider>,
     );

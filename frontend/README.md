@@ -1,17 +1,20 @@
 # Ekko frontend
 
 React, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, and TanStack Query.
-Run `task install` from the repository root before using package scripts.
+Run `task bootstrap` from the repository root before using package scripts.
 
 ## Architecture
 
 - `domain/`: shared UI data contracts and value types
-- `application/`: hooks, state, and query orchestration
-- `infrastructure/`: API clients and runtime environment wiring
-- `presentation/`: pages and UI components only
+- `application/`: hooks that take their API functions as parameters
+- `infrastructure/`: the zod-validated `apiClient` and runtime environment wiring
+- `presentation/`: `pages/` holds the top-level page; `components/` holds its sections
+  and `components/ui/` the shadcn primitives
 - `lib/`: small shared utilities
 
-`src/main.tsx` composes providers; `src/App.tsx` composes the tabbed UI.
+Each layer folder exposes an `index.ts` barrel; import from it, not from individual files.
+`src/app.ts` is the entry point; `src/bootstrap.tsx` is the composition root that wires
+providers and injects `apiClient` methods into `presentation/pages/home-page.tsx`.
 Add shadcn primitives with `bun run ui:add <component>`; compose application
 behavior outside `src/presentation/components/ui/`.
 
@@ -23,6 +26,12 @@ behavior outside `src/presentation/components/ui/`.
 - Keep logic shallow in components; move complexity to hooks/utilities
 - No magic numbers in runtime logic; use named constants
 
+## Component workbench
+
+Browse UI components in isolation with Storybook: `task frontend:storybook`
+runs the dev server on port 6006. Stories are colocated next to components as
+`*.stories.tsx` and use typed CSF3 format.
+
 ## Quality Checks
 
 Run these before merging:
@@ -33,8 +42,9 @@ Run these before merging:
 - `bun run test:coverage`
 - `bun run arch:check`
 - `bun run build`
-- `bun run test:e2e` (mocked browser journeys; Vite only, no backend)
-- `bun run test:e2e:fullstack` (Playwright against the real API)
+- `task frontend:storybook:build` (verify Storybook compiles)
+- `bun run test:browser` (mocked browser journeys; Vite only, no backend)
+- `bun run test:e2e` (Playwright against the real API)
 
 ## Test suites
 
@@ -44,10 +54,10 @@ Run these before merging:
 | Browser (mocked) | `tests/browser/` | Playwright (`playwright.config.ts`) | routes mocked in `tests/browser/fixtures.ts` |
 | Full-stack E2E | `e2e/` | Playwright (`e2e/playwright.config.ts`) | real FastAPI app |
 
-Install browsers once with `bun run test:e2e:install`. The browser suite uses
+Install browsers once with `bun run playwright:install`. The browser suite uses
 UI port 4173 (`PLAYWRIGHT_FRONTEND_PORT`); the full-stack suite uses API port
 8001 (`PLAYWRIGHT_BACKEND_PORT`) and UI port 4175 (`PLAYWRIGHT_FULLSTACK_PORT`)
-and needs the backend's Python dependencies (`task install`). The development
+and needs the backend's Python dependencies (`task bootstrap`). The development
 proxy uses `EKKO_SERVER__PORT` when set (default 8000); it is server-only and
 never exposed through Vite's public environment prefix.
 

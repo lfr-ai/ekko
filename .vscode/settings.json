@@ -113,9 +113,6 @@
     "editor.defaultFormatter": "DavidAnson.vscode-markdownlint",
     "files.trimTrailingWhitespace": false
   },
-  "[shellscript]": {
-    "editor.codeActionsOnSave": { "source.fixAll.shellcheck": "explicit" }
-  },
   "[bicep]": { "editor.defaultFormatter": "ms-azuretools.vscode-bicep" },
   "[bicep-params]": { "editor.defaultFormatter": "ms-azuretools.vscode-bicep" },
   "[terraform]": { "editor.defaultFormatter": "hashicorp.terraform" },

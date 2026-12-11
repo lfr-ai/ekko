@@ -72,8 +72,7 @@ def _client(
     app.state.summarizer_service = SummarizerService(
         gateway=gateway,
         prompt_client=_StaticPromptClient(),
-        pii_service=pii_service
-        or PIIService(anonymizer=PIIAnonymizer(), profile="standard"),
+        pii_service=pii_service or PIIService(anonymizer=PIIAnonymizer(), strict=False),
         model="test-model",
     )
     return TestClient(app)
@@ -115,7 +114,7 @@ def test_summarize_never_sends_raw_pii_to_the_gateway() -> None:
 def test_summarize_fails_closed_when_strict_anonymization_breaks() -> None:
     """Anonymizer failure yields the PII 503 detail without a gateway call."""
     gateway = _RecordingGateway()
-    pii_service = PIIService(anonymizer=_FailingAnonymizer(), profile="strict")
+    pii_service = PIIService(anonymizer=_FailingAnonymizer(), strict=True)
 
     response = _client(gateway=gateway, pii_service=pii_service).post(
         "/summarize", json={"chunks": ["secret"]}

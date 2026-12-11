@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 import json
 import re
 import sys
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 
 from ekko.composition.container import Container
 from ekko.config.base import get_config
@@ -16,17 +16,17 @@ from ekko.core.enums import Prompt
 if TYPE_CHECKING:
     from ekko.core.value_objects import ResolvedPrompt
 
-DEFAULT_BACKTEST_PREFIX: Final[str] = "backtest"
+_DEFAULT_BACKTEST_PREFIX = "backtest"
 _MAX_SEGMENT_LENGTH = 48
 _JSON_INDENT = 2
 _MAX_RUN_NAME_LENGTH = 180
 _INVALID_SLUG_PATTERN = re.compile(r"[^a-z0-9]+")
 
-PROMPT_KEY_ALIASES: Final[dict[str, str]] = {
+_PROMPT_KEY_ALIASES = {
     "summary_chunks": "sum",
     "summarizer_system": "sys",
 }
-NO_PROMPTS_SEGMENT: Final[str] = "noprompts"
+_NO_PROMPTS_SEGMENT = "noprompts"
 
 
 def resolve_active_prompts() -> dict[str, ResolvedPrompt]:
@@ -45,11 +45,11 @@ def _slugify(*, value: str, fallback: str) -> str:
 
 def _build_prompt_version_segment(*, prompt_versions: dict[str, ResolvedPrompt]) -> str:
     if not prompt_versions:
-        return NO_PROMPTS_SEGMENT
+        return _NO_PROMPTS_SEGMENT
 
     segments = []
     for prompt_key, info in sorted(prompt_versions.items()):
-        alias = PROMPT_KEY_ALIASES.get(prompt_key, prompt_key)
+        alias = _PROMPT_KEY_ALIASES.get(prompt_key, prompt_key)
         alias_slug = _slugify(value=alias, fallback="prompt")
         version_slug = _slugify(value=info.version, fallback="source")
         segments.append(f"{alias_slug}{version_slug}")
@@ -61,7 +61,7 @@ def build_backtest_run_name(
     *,
     dataset_label: str,
     model_label: str,
-    prefix: str = DEFAULT_BACKTEST_PREFIX,
+    prefix: str = _DEFAULT_BACKTEST_PREFIX,
     prompt_versions: dict[str, ResolvedPrompt] | None = None,
     now_utc: datetime | None = None,
 ) -> str:
@@ -72,7 +72,7 @@ def build_backtest_run_name(
     timestamp = (now_utc or datetime.now(tz=UTC)).strftime("%Y%m%d-%H%M%S")
 
     segments = [
-        _slugify(value=prefix, fallback=DEFAULT_BACKTEST_PREFIX),
+        _slugify(value=prefix, fallback=_DEFAULT_BACKTEST_PREFIX),
         _slugify(value=dataset_label, fallback="dataset"),
         _slugify(value=model_label, fallback="model"),
         _build_prompt_version_segment(prompt_versions=active_prompt_versions),
@@ -86,7 +86,7 @@ def build_backtest_metadata(
     *,
     dataset_label: str,
     model_label: str,
-    prefix: str = DEFAULT_BACKTEST_PREFIX,
+    prefix: str = _DEFAULT_BACKTEST_PREFIX,
     now_utc: datetime | None = None,
 ) -> dict[str, object]:
     """Build structured backtest metadata with prompt version traceability."""
@@ -135,7 +135,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     run_name_parser.add_argument(
         "--prefix",
-        default=DEFAULT_BACKTEST_PREFIX,
+        default=_DEFAULT_BACKTEST_PREFIX,
         help="Optional run name prefix",
     )
 
@@ -151,7 +151,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     metadata_parser.add_argument(
         "--prefix",
-        default=DEFAULT_BACKTEST_PREFIX,
+        default=_DEFAULT_BACKTEST_PREFIX,
         help="Optional run name prefix",
     )
 

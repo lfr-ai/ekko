@@ -8,7 +8,7 @@ from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
 import pytest
 
-from ekko.presentation.api.routes.health import router
+from ekko.presentation.api.routes.root import router
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -45,3 +45,12 @@ class TestHealthRoute:
             "ok": True,
             "details": {"sys_server_listening": False, "mic_server_listening": False},
         }
+
+    def test_readiness_serves_the_same_probe_hidden_from_openapi(
+        self, health_app: FastAPI, health_client: TestClient
+    ) -> None:
+        """Verify readiness mirrors health and stays out of the schema."""
+        resp = health_client.get("/readiness")
+
+        assert resp.json() == health_client.get("/health").json()
+        assert "/readiness" not in health_app.openapi()["paths"]

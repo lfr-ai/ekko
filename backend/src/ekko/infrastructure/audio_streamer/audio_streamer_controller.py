@@ -126,7 +126,7 @@ class AudioStreamerController:
         if self.subprocess and self.subprocess.returncode is None:
             try:
                 await self.send_command(StreamCommand.STOP)
-            except Exception as exc:  # noqa: BLE001  # best-effort stop before force-terminate
+            except Exception as exc:  # noqa: BLE001 - best-effort stop before force-terminate
                 _logger.debug("Failed to send stop command", extra={"error": str(exc)})
             try:
                 await asyncio.wait_for(

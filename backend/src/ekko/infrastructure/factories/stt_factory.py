@@ -106,8 +106,7 @@ def create_azure_speech_stt(
         STTPort: Azure Speech adapter or stub.
     """
     try:
-        # Imported lazily so test collection does not require the Azure SDK.
-        from ekko.infrastructure.stt.azure_speech_stt import (  # noqa: PLC0415
+        from ekko.infrastructure.stt.azure_speech_stt import (  # noqa: PLC0415 - Azure SDK is optional
             AZURE_SPEECH_AVAILABLE,
             AzureSpeechSTT,
         )

@@ -107,14 +107,36 @@ module main 'main.bicep' = {
   }
 }
 
+@description('Resource group holding every ekko resource.')
 output resourceGroupName string = rg.name
+
+@description('Log Analytics workspace resource ID.')
 output logAnalyticsWorkspaceId string = main.outputs.logAnalyticsWorkspaceId
+
+@description('Application Insights connection string.')
+@secure()
 output applicationInsightsConnectionString string = main.outputs.applicationInsightsConnectionString
+
+@description('Container Apps environment resource ID.')
 output containerAppsEnvironmentId string = main.outputs.containerAppsEnvironmentId
+
+@description('Container App name.')
 output containerAppName string = main.outputs.containerAppName
+
+@description('Container App ingress FQDN.')
 output containerAppFqdn string = main.outputs.containerAppFqdn
+
+@description('API Management gateway URL, or empty when disabled.')
 output apiManagementGatewayUrl string = main.outputs.apiManagementGatewayUrl
+
+@description('Azure Container Registry login server.')
 output acrLoginServer string = main.outputs.acrLoginServer
+
+@description('Key Vault name.')
 output keyVaultName string = main.outputs.keyVaultName
+
+@description('Client ID of the app\'s user-assigned managed identity.')
 output workloadIdentityClientId string = main.outputs.workloadIdentityClientId
+
+@description('Azure OpenAI endpoint.')
 output azureOpenAiEndpoint string = main.outputs.azureOpenAiEndpoint

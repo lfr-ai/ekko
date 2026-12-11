@@ -94,5 +94,8 @@ resource auditLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = 
   }
 }
 
+@description('Azure OpenAI endpoint.')
 output endpoint string = account.properties.endpoint
+
+@description('Chat model deployment name.')
 output deploymentName string = deployment.name

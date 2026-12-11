@@ -6,10 +6,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from fastapi import status
+from fastapi.testclient import TestClient
 import pytest
 
+import ekko.composition.app_factory as app_factory_module
+
 if TYPE_CHECKING:
-    from fastapi.testclient import TestClient
+    from fastapi import FastAPI
 
     from ekko.core.enums import StreamCommand
 
@@ -48,10 +51,30 @@ def test_pii_anonymization_uses_rest(integration_client: TestClient) -> None:
     assert "integration-test@example.com" not in payload["anonymized_text"]
 
 
-def test_stream_commands_use_rest(integration_client: TestClient) -> None:
+def test_oversized_request_body_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject declared and streamed body overflow with 413 before routing."""
+    monkeypatch.setattr(app_factory_module, "_MAX_REQUEST_BODY_BYTES", 32)
+    with TestClient(app_factory_module.create_app()) as client:
+        declared = client.post(
+            "/pii/anonymize",
+            headers={"Content-Type": "application/json", "Content-Length": "33"},
+        )
+        streamed = client.post(
+            "/pii/anonymize",
+            headers={"Content-Type": "application/json"},
+            content=iter([b"{", b"x" * 40]),
+        )
+
+    assert declared.status_code == status.HTTP_413_CONTENT_TOO_LARGE
+    assert streamed.status_code == status.HTTP_413_CONTENT_TOO_LARGE
+
+
+def test_stream_commands_use_rest(
+    integration_app: FastAPI, integration_client: TestClient
+) -> None:
     """Start and pause audio through canonical REST commands."""
     controller = _FakeStreamController()
-    integration_client.app.state.controller = controller
+    integration_app.state.controller = controller
 
     start_response = integration_client.post("/stream/start")
     pause_response = integration_client.post("/stream/pause")

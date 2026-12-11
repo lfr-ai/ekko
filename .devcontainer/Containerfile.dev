@@ -38,7 +38,6 @@ RUN rm -f /etc/apt/sources.list.d/yarn.list \
     jq \
     unzip \
     zsh \
-    shellcheck \
     && rm -rf /var/lib/apt/lists/*
 
 # Checksum-verified Task release instead of piping an install script to a shell.

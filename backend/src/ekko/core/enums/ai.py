@@ -18,4 +18,15 @@ class Prompt(StrEnum):
     SUMMARIZER_SYSTEM = auto()
 
 
-__all__ = ["Prompt"]
+@unique
+class LLMOperation(StrEnum):
+    """LLM operation names recorded as OpenTelemetry ``gen_ai.operation.name``.
+
+    Members:
+        CHAT (str): Chat completion request.
+    """
+
+    CHAT = auto()
+
+
+__all__ = ["LLMOperation", "Prompt"]

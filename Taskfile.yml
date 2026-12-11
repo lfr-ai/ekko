@@ -4,13 +4,13 @@ version: "3"
 
 vars:
   # Python paths relative to backend/, which owns ruff.toml, ty.toml, and pytest.ini.
-  PY_PATHS: src tests scripts ../.agents/guard
+  PY_PATHS: src tests scripts ../.agents/guard ../.devcontainer
   GUARD_TESTS: ../.agents/guard/tests
 
 env:
   UV_PROJECT: "{{.ROOT_DIR}}/backend"
   UV_LOCKED: "1"
-  UV_NO_SYNC: "1" # `task install` syncs explicitly.
+  UV_NO_SYNC: "1" # `task bootstrap` syncs explicitly.
 
 tasks:
   default:
@@ -20,12 +20,17 @@ tasks:
 
   # Setup
 
-  install:
+  bootstrap:
     desc: "Install locked dependencies, Playwright browsers, and pre-commit hooks"
+    preconditions:
+      - sh: uv --version
+        msg: Install uv (see CONTRIBUTING.md), then rerun `task bootstrap`.
+      - sh: bun --version
+        msg: Install Bun (see CONTRIBUTING.md), then rerun `task bootstrap`.
     cmds:
-      - uv sync --all-extras --dev
+      - uv sync
       - bun install --cwd frontend --frozen-lockfile
-      - bun run --cwd frontend playwright install
+      - bun run --cwd frontend playwright:install
       - uv run pre-commit install --install-hooks
 
   # Run
@@ -46,6 +51,16 @@ tasks:
     dir: frontend
     cmd: bun run dev
 
+  frontend:storybook:
+    desc: "Start Storybook dev server on localhost:6006 (optional component workbench)"
+    dir: frontend
+    cmd: bun run storybook
+
+  frontend:storybook:build:
+    desc: "Build Storybook static output for deployment"
+    dir: frontend
+    cmd: bun run build-storybook
+
   docker:up:
     desc: "Build and run the local container stack (pass compose up flags after --)"
     cmds:
@@ -56,11 +71,13 @@ tasks:
   # Quality gates
 
   check:
-    desc: "Fast gate: lint, types, and unit tests"
+    desc: "Fast inner loop: format (writes files), lint, types, then fast unit tests, last failures first"
     cmds:
+      - task: format
       - task: lint
       - task: typecheck
-      - task: test
+      - cd backend && uv run pytest tests/unit {{.GUARD_TESTS}} -n auto -m "not slow" --failed-first -q
+      - bun run --cwd frontend test
 
   verify:
     desc: "Full gate: check plus agent config, API contract, security, all suites, build"
@@ -78,6 +95,17 @@ tasks:
   pre-commit:
     desc: "Run commit-stage hooks on all files (pass a hook id or --hook-stage after --)"
     cmd: uv run pre-commit run --all-files {{.CLI_ARGS}}
+
+  commit:
+    desc: "Write a Conventional Commit interactively"
+    interactive: true
+    cmd: uv run cz commit
+
+  version:preview:
+    desc: "Preview the next version and changelog without writing files"
+    cmds:
+      - uv run cz bump --dry-run --yes
+      - uv run cz changelog --dry-run
 
   lint:
     desc: "Lint Python (Ruff, Xenon), YAML, and the frontend (Biome, layer boundaries)"
@@ -109,7 +137,7 @@ tasks:
       - bun run --cwd frontend typecheck
 
   security:
-    desc: "Run the dependency audit and the secrets scan"
+    desc: "Run the dependency vulnerability and license audit, and the secrets scan"
     cmds:
       - uv run python backend/scripts/dependency_audit.py
       - uv run detect-secrets scan --baseline .secrets.baseline
@@ -125,13 +153,13 @@ tasks:
   test:
     desc: "Unit tests: backend (incl. architecture contracts), agent-config guard, frontend"
     cmds:
-      - cd backend && uv run pytest tests/unit {{.GUARD_TESTS}}
+      - cd backend && uv run pytest tests/unit {{.GUARD_TESTS}} -n auto
       - bun run --cwd frontend test
 
   test:all:
     desc: "Every backend (incl. API e2e), guard, and frontend test below the browser layer"
     cmds:
-      - cd backend && uv run pytest tests {{.GUARD_TESTS}}
+      - cd backend && uv run pytest tests {{.GUARD_TESTS}} -n auto
       - bun run --cwd frontend test
 
   test:backend:
@@ -147,12 +175,12 @@ tasks:
   test:browser:
     desc: "Mocked Playwright browser journeys (Vite only, API mocked), e.g. -- --project=chromium"
     dir: frontend
-    cmd: bun run test:e2e {{.CLI_ARGS}}
+    cmd: bun run test:browser {{.CLI_ARGS}}
 
   test:e2e:
     desc: "Full-stack Playwright journeys against the real backend"
     dir: frontend
-    cmd: bun run test:e2e:fullstack {{.CLI_ARGS}}
+    cmd: bun run test:e2e {{.CLI_ARGS}}
 
   # Packaging
 

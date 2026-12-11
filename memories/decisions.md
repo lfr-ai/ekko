@@ -15,4 +15,4 @@ that established it instead of re-arguing it here.
   Host keybindings are user-scoped; the example is
   [`keybindings.example.jsonc`](../.vscode/keybindings.example.jsonc), while
   container-only bindings are applied by
-  [`post-start.zsh`](../.devcontainer/post-start.zsh).
+  [`post_start.py`](../.devcontainer/post_start.py).

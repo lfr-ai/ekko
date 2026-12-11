@@ -1,11 +1,10 @@
 import { FileTextIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react";
-import type { LoadPromptCatalog } from "@/domain/models/prompt-catalog";
-import type { SummarizeChunks } from "@/domain/models/summary";
+import type { LoadPromptCatalog, SummarizeChunks } from "@/domain/models";
 import { AppShell } from "@/presentation/components/app-shell";
+import { PromptCatalogPanel } from "@/presentation/components/prompt-catalog-panel";
+import { SummarizePanel } from "@/presentation/components/summarize-panel";
 import { Badge } from "@/presentation/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/presentation/components/ui/tabs";
-import { PromptCatalogPage } from "@/presentation/pages/prompt-catalog-page";
-import { SummarizePage } from "@/presentation/pages/summarize-page";
 
 interface HomePageProps {
   readonly loadCatalog: LoadPromptCatalog;
@@ -39,10 +38,10 @@ export function HomePage({ loadCatalog, summarize }: HomePageProps): React.JSX.E
           </TabsTrigger>
         </TabsList>
         <TabsContent value="summarize">
-          <SummarizePage summarize={summarize} />
+          <SummarizePanel summarize={summarize} />
         </TabsContent>
         <TabsContent value="prompts">
-          <PromptCatalogPage loadCatalog={loadCatalog} />
+          <PromptCatalogPanel loadCatalog={loadCatalog} />
         </TabsContent>
       </Tabs>
     </AppShell>

@@ -82,10 +82,12 @@ jobs:
           if len(package_versions) != 1:
               raise SystemExit("The backend package must define exactly one literal __version__.")
           project = tomllib.loads(Path("backend/pyproject.toml").read_text(encoding="utf-8"))
+          citation = re.search(r"^version: (\S+)$", Path("CITATION.cff").read_text(encoding="utf-8"), re.MULTILINE)
           versions = {
               "backend/pyproject.toml": project["project"]["version"],
               str(package_path): package_versions[0],
               "frontend/package.json": json.loads(Path("frontend/package.json").read_text(encoding="utf-8"))["version"],
+              "CITATION.cff": citation.group(1) if citation else None,
           }
           mismatches = {path: value for path, value in versions.items() if value != version}
           if mismatches:
@@ -100,7 +102,7 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: backend
-        run: uv sync --locked --all-extras --dev
+        run: uv sync --locked
 
       - name: Build and smoke frozen application
         shell: pwsh
@@ -124,7 +126,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           $assetName = "ekko-$($env:VERSION)-windows-x64.exe"
-          Copy-Item "backend/dist/ekko.exe" "backend/dist/$assetName" -Force
+          Move-Item "backend/dist/ekko.exe" "backend/dist/$assetName" -Force
           "asset-name=$assetName" >> $env:GITHUB_OUTPUT
 
       - name: Generate SBOM

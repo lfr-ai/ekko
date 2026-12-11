@@ -62,8 +62,10 @@ a = Analysis(
 pyz = PYZ(a.pure)
 
 # Onefile: frontend, prompts, and native libraries all ship inside ekko.exe and
-# unpack to a per-run temp directory (sys._MEIPASS). UPX stays off: compressed
-# DLLs trigger antivirus false positives and break some native extensions.
+# unpack to a per-run temp directory (sys._MEIPASS). Each running instance shows
+# as two ekko.exe processes: the bootloader that unpacks and later cleans up, and
+# the Python child that serves. UPX stays off: compressed DLLs trigger antivirus
+# false positives and break some native extensions.
 exe = EXE(
     pyz,
     a.scripts,
@@ -71,6 +73,7 @@ exe = EXE(
     a.datas,
     [],
     name="ekko",
+    icon=str(ROOT / "frontend" / "public" / "favicon.ico"),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

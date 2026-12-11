@@ -383,8 +383,6 @@ def main() -> int:
     if reason:
         _audit(tool_name, "denied", reason)
         sys.stdout.write(_deny_output(reason) + "\n")
-    else:
-        _audit(tool_name, "allowed", "read-only or workspace-local operation")
     return 0
 
 

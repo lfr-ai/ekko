@@ -7,50 +7,49 @@ import json
 from pathlib import Path
 import re
 import sys
-from typing import Final
 
 import yaml
 
-ROOT: Final[Path] = Path(__file__).resolve().parents[2]
-GITHUB_AGENTS_DIR: Final[Path] = Path(".github/agents")
-GITHUB_AGENT_PATTERN: Final[str] = "*.agent.md"
-SKILL_FILENAME: Final[str] = "SKILL.md"
-SKILL_ROOTS: Final[tuple[Path, ...]] = (
+_ROOT = Path(__file__).resolve().parents[2]
+_GITHUB_AGENTS_DIR = Path(".github/agents")
+_GITHUB_AGENT_PATTERN = "*.agent.md"
+_SKILL_FILENAME = "SKILL.md"
+_SKILL_ROOTS = (
     Path(".github/skills"),
     Path(".claude/skills"),
     Path(".agents/skills"),
 )
-CUSTOMIZATION_GROUPS: Final[tuple[tuple[Path, str, str], ...]] = (
-    (GITHUB_AGENTS_DIR, GITHUB_AGENT_PATTERN, "copilot-agent"),
+_CUSTOMIZATION_GROUPS = (
+    (_GITHUB_AGENTS_DIR, _GITHUB_AGENT_PATTERN, "copilot-agent"),
     (Path(".claude/agents"), "*.md", "claude-agent"),
     (Path(".github/instructions"), "*.instructions.md", "instruction"),
     (Path(".claude/rules"), "*.md", "rule"),
     (Path(".github/prompts"), "*.prompt.md", "prompt"),
 )
-MCP_MANIFESTS: Final[tuple[tuple[Path, str], ...]] = (
+_MCP_MANIFESTS = (
     (Path(".vscode/mcp.json"), "servers"),
     (Path(".mcp.json"), "mcpServers"),
     (Path(".claude/mcp.json"), "mcpServers"),
 )
-SKILL_NAME_PATTERN: Final[re.Pattern[str]] = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-AGENT_NAME_PATTERN: Final[re.Pattern[str]] = re.compile(r"[a-z][a-z0-9-]*")
-MCP_TOOL_PATTERN: Final[re.Pattern[str]] = re.compile(r"['\"]([a-z0-9-]+)/\*['\"]")
-EXTENSION_TOOL_NAMESPACES: Final[frozenset[str]] = frozenset(
+_SKILL_NAME_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_AGENT_NAME_PATTERN = re.compile(r"[a-z][a-z0-9-]*")
+_MCP_TOOL_PATTERN = re.compile(r"['\"]([a-z0-9-]+)/\*['\"]")
+_EXTENSION_TOOL_NAMESPACES = frozenset(
     {"azure-mcp", "bicep", "foundry-mcp", "postgresql-mcp"}
 )
-PROHIBITED_GIT_COMMAND_PATTERN: Final[re.Pattern[str]] = re.compile(
+_PROHIBITED_GIT_COMMAND_PATTERN = re.compile(
     r"\bgit\s+(?:commit|diff|log|merge|status)\b",
     re.IGNORECASE,
 )
-STALE_GUIDANCE: Final[tuple[tuple[str, str], ...]] = (
+_STALE_GUIDANCE = (
     ("Python 3.12", "references the retired Python 3.12 runtime"),
     ("dict[str, Any]", "recommends Any-based dictionary typing"),
     ("utils -> config", "references the removed utils architecture layer"),
     ("faster-whisper", "references the retired speech provider"),
 )
-MOJIBAKE_MARKERS: Final[tuple[str, ...]] = ("â", "Â", "Ã", "Γ")
-PROJECT_PORTABILITY_LINE_PREFIX: Final[str] = "- Agent portability tokens:"
-PROFILE_CAPABILITIES: Final[tuple[str, ...]] = (
+_MOJIBAKE_MARKERS = ("â", "Â", "Ã", "Γ")
+_PROJECT_PORTABILITY_LINE_PREFIX = "- Agent portability tokens:"
+_PROFILE_CAPABILITIES = (
     "skills",
     "agents",
     "instructions",
@@ -161,7 +160,7 @@ def _skill_ids(*, root: Path) -> set[str]:
     skill_root = root / ".agents/skills"
     return {
         path.parent.relative_to(skill_root).as_posix()
-        for path in skill_root.rglob(SKILL_FILENAME)
+        for path in skill_root.rglob(_SKILL_FILENAME)
     }
 
 
@@ -169,7 +168,7 @@ def _agent_ids(*, root: Path) -> set[str]:
     """Collect provider agent identifiers."""
     github_ids = {
         path.name.removesuffix(".agent.md")
-        for path in (root / GITHUB_AGENTS_DIR).rglob(GITHUB_AGENT_PATTERN)
+        for path in (root / _GITHUB_AGENTS_DIR).rglob(_GITHUB_AGENT_PATTERN)
     }
     claude_ids = {path.stem for path in (root / ".claude/agents").rglob("*.md")}
     return github_ids | claude_ids
@@ -286,7 +285,7 @@ def _validate_profile_capabilities(
 ) -> list[Violation]:
     """Validate a profile's capability lists and accumulate them into `declared`."""
     violations: list[Violation] = []
-    for capability in PROFILE_CAPABILITIES:
+    for capability in _PROFILE_CAPABILITIES:
         values = profile.get(capability)
         if not isinstance(values, list) or not all(
             isinstance(value, str) for value in values
@@ -327,7 +326,7 @@ def _validate_uncategorized_capabilities(
     """
     return [
         Violation(path=path, message=f"uncategorized {capability} capability {value!r}")
-        for capability in PROFILE_CAPABILITIES
+        for capability in _PROFILE_CAPABILITIES
         for value in sorted(inventory[capability] - declared[capability])
     ]
 
@@ -346,7 +345,7 @@ def _validate_profiles(*, root: Path) -> list[Violation]:
     inventory, inventory_violations = _profile_inventory(root=root)
     violations.extend(inventory_violations)
     declared: dict[str, set[str]] = {
-        capability: set() for capability in PROFILE_CAPABILITIES
+        capability: set() for capability in _PROFILE_CAPABILITIES
     }
     profile_names = {str(name) for name in profiles}
     for name, profile in profiles.items():
@@ -381,11 +380,11 @@ def _validate_skill_parity(*, root: Path) -> list[Violation]:
             for path in (root / skill_root).rglob("*")
             if path.is_file() and "__pycache__" not in path.parts
         }
-        for skill_root in SKILL_ROOTS
+        for skill_root in _SKILL_ROOTS
     ]
     expected_paths = inventories[0]
     violations: list[Violation] = []
-    for skill_root, paths in zip(SKILL_ROOTS[1:], inventories[1:], strict=True):
+    for skill_root, paths in zip(_SKILL_ROOTS[1:], inventories[1:], strict=True):
         if paths != expected_paths:
             violations.append(
                 Violation(
@@ -395,7 +394,7 @@ def _validate_skill_parity(*, root: Path) -> list[Violation]:
             )
 
     for relative_path in sorted(expected_paths):
-        files = [root / skill_root / relative_path for skill_root in SKILL_ROOTS]
+        files = [root / skill_root / relative_path for skill_root in _SKILL_ROOTS]
         if (
             all(path.is_file() for path in files)
             and len({path.read_bytes() for path in files}) != 1
@@ -418,7 +417,7 @@ def _validate_skill(path: Path) -> list[Violation]:
                 path=path, message=f"skill name {name!r} must match its directory"
             )
         )
-    if not isinstance(name, str) or SKILL_NAME_PATTERN.fullmatch(name) is None:
+    if not isinstance(name, str) or _SKILL_NAME_PATTERN.fullmatch(name) is None:
         violations.append(
             Violation(
                 path=path,
@@ -445,7 +444,7 @@ def _validate_claude_agent(path: Path, metadata: dict[str, object]) -> list[Viol
     name = metadata.get("name")
     normalized_name = name.lower().replace(" ", "-") if isinstance(name, str) else ""
     invalid_name = normalized_name != expected_id
-    invalid_identifier = AGENT_NAME_PATTERN.fullmatch(expected_id) is None
+    invalid_identifier = _AGENT_NAME_PATTERN.fullmatch(expected_id) is None
     if invalid_name or invalid_identifier:
         violations.append(
             Violation(
@@ -497,17 +496,17 @@ def _validate_guidance(path: Path) -> list[Violation]:
     text = path.read_text(encoding="utf-8-sig")
     violations = [
         Violation(path=path, message=message)
-        for stale_text, message in STALE_GUIDANCE
+        for stale_text, message in _STALE_GUIDANCE
         if stale_text in text
     ]
-    if PROHIBITED_GIT_COMMAND_PATTERN.search(text):
+    if _PROHIBITED_GIT_COMMAND_PATTERN.search(text):
         violations.append(
             Violation(
                 path=path,
                 message="instructs an agent to run prohibited Git shell commands",
             )
         )
-    if any(marker in text for marker in MOJIBAKE_MARKERS):
+    if any(marker in text for marker in _MOJIBAKE_MARKERS):
         violations.append(
             Violation(path=path, message="contains likely UTF-8 mojibake")
         )
@@ -520,7 +519,7 @@ def _project_tokens(*, root: Path) -> tuple[str, ...]:
     if not project_path.is_file():
         return ()
     for line in project_path.read_text(encoding="utf-8-sig").splitlines():
-        if line.startswith(PROJECT_PORTABILITY_LINE_PREFIX):
+        if line.startswith(_PROJECT_PORTABILITY_LINE_PREFIX):
             return tuple(re.findall(r"`([^`]+)`", line))
     return ()
 
@@ -535,9 +534,9 @@ def _validate_portable_skills(*, root: Path) -> list[Violation]:
         re.IGNORECASE,
     )
     violations: list[Violation] = []
-    for skill_root in SKILL_ROOTS:
+    for skill_root in _SKILL_ROOTS:
         absolute_root = root / skill_root
-        for path in absolute_root.rglob(SKILL_FILENAME):
+        for path in absolute_root.rglob(_SKILL_FILENAME):
             relative_parts = path.relative_to(absolute_root).parts
             if relative_parts and relative_parts[0] == "project":
                 continue
@@ -568,7 +567,7 @@ def _check_mcp_parity(
         return []
     return [
         Violation(
-            path=root / MCP_MANIFESTS[0][0],
+            path=root / _MCP_MANIFESTS[0][0],
             message="MCP server keys differ across manifests",
         )
     ]
@@ -587,8 +586,8 @@ def _check_server_references(
         list[Violation]: Reference violations.
     """
     violations: list[Violation] = []
-    for path in sorted((root / GITHUB_AGENTS_DIR).rglob(GITHUB_AGENT_PATTERN)):
-        referenced_servers = MCP_TOOL_PATTERN.findall(
+    for path in sorted((root / _GITHUB_AGENTS_DIR).rglob(_GITHUB_AGENT_PATTERN)):
+        referenced_servers = _MCP_TOOL_PATTERN.findall(
             path.read_text(encoding="utf-8-sig")
         )
         violations.extend(
@@ -597,19 +596,19 @@ def _check_server_references(
             )
             for server_name in referenced_servers
             if server_name not in configured_servers
-            and server_name not in EXTENSION_TOOL_NAMESPACES
+            and server_name not in _EXTENSION_TOOL_NAMESPACES
         )
     return violations
 
 
-def validate(*, root: Path = ROOT) -> list[Violation]:
+def validate(*, root: Path = _ROOT) -> list[Violation]:
     """Validate customization metadata, MCP parity, and skill mirrors."""
     violations: list[Violation] = []
-    for skill_root in SKILL_ROOTS:
-        for path in sorted((root / skill_root).rglob(SKILL_FILENAME)):
+    for skill_root in _SKILL_ROOTS:
+        for path in sorted((root / skill_root).rglob(_SKILL_FILENAME)):
             violations.extend(_validate_skill(path))
 
-    for directory, pattern, kind in CUSTOMIZATION_GROUPS:
+    for directory, pattern, kind in _CUSTOMIZATION_GROUPS:
         for path in sorted((root / directory).rglob(pattern)):
             violations.extend(_validate_customization(path, kind=kind))
 
@@ -639,7 +638,7 @@ def _validate_mcp(*, root: Path) -> list[Violation]:
     """
     violations: list[Violation] = []
     server_sets: list[set[str]] = []
-    for relative_path, key in MCP_MANIFESTS:
+    for relative_path, key in _MCP_MANIFESTS:
         servers, manifest_violations = _load_mcp_servers(root / relative_path, key=key)
         server_sets.append(servers)
         violations.extend(manifest_violations)
@@ -658,7 +657,7 @@ def main() -> int:
 
     print(f"Agent customization violations ({len(violations)}):")
     for violation in violations:
-        print(f"  {violation.format(root=ROOT)}")
+        print(f"  {violation.format(root=_ROOT)}")
     return 1
 
 

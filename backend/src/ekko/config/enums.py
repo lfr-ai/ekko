@@ -24,7 +24,16 @@ class Environment(StrEnum):
 
 @unique
 class ChatProvider(StrEnum):
-    """Chat provider options."""
+    """Chat providers routed through LiteLLM.
+
+    Members:
+        OPENAI (str): OpenAI API.
+        AZURE_OPENAI (str): Azure OpenAI deployments.
+        ANTHROPIC (str): Anthropic API.
+        COHERE (str): Cohere API.
+        GOOGLE (str): Google Gemini API.
+        OTHER (str): Any other LiteLLM-supported provider.
+    """
 
     OPENAI = auto()
     AZURE_OPENAI = auto()
@@ -32,17 +41,6 @@ class ChatProvider(StrEnum):
     COHERE = auto()
     GOOGLE = auto()
     OTHER = auto()
-
-
-@unique
-class ChatModel(StrEnum):
-    """Chat deployment model identifiers."""
-
-    GPT_4O = "gpt-4o"
-    GPT_4O_MINI = "gpt-4o-mini"
-    GPT_5 = "gpt-5"
-    GPT_5_4_MINI = "gpt-5.4-mini"
-    GPT_5_5 = "gpt-5.5"
 
 
 @unique
@@ -56,6 +54,19 @@ class PromptSource(StrEnum):
 
     FILESYSTEM = auto()
     LANGFUSE = auto()
+
+
+@unique
+class PIIPolicyProfile(StrEnum):
+    """PII policy strictness.
+
+    Members:
+        STANDARD (str): Pass text through unchanged if the anonymizer fails.
+        STRICT (str): Fail closed when the anonymizer fails.
+    """
+
+    STANDARD = auto()
+    STRICT = auto()
 
 
 @unique

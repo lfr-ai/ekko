@@ -322,8 +322,10 @@ class AzureSpeechSTT:
         """Release a completed emission task and observe unexpected failures."""
         self._emission_tasks.discard(task)
         if not task.cancelled() and (error := task.exception()) is not None:
+            # The message may quote transcript text, so only the type is logged.
             _logger.error(
-                "Transcript emission task failed", extra={"error": str(error)}
+                "Transcript emission task failed",
+                extra={"error_type": type(error).__name__},
             )
 
     async def _emit_transcript(self, transcript: TranscriptSegment) -> None:

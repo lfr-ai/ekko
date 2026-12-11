@@ -16,35 +16,27 @@ if TYPE_CHECKING:
 
     from ekko.config.base import AppConfig
 
-# Force deterministic test environment
-os.environ.setdefault("EKKO_ENVIRONMENT", "test")
-os.environ.setdefault("EKKO_AUDIO__DISABLED", "true")
+# Deterministic test environment; tests never write to the developer's log file.
+_TEST_ENVIRONMENT = {
+    "EKKO_ENVIRONMENT": "test",
+    "EKKO_AUDIO__DISABLED": "true",
+    "EKKO_LOG_TO_FILE": "false",
+}
+for _name, _value in _TEST_ENVIRONMENT.items():
+    os.environ.setdefault(_name, _value)
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _test_environment() -> Generator[None]:
-    """Force deterministic environment for all tests."""
+    """Force the deterministic test environment for the whole session."""
     from ekko.config.base import get_config
 
-    previous_environment = os.environ.get("EKKO_ENVIRONMENT")
-    previous_disable_audio = os.environ.get("EKKO_AUDIO__DISABLED")
-
-    os.environ["EKKO_ENVIRONMENT"] = "test"
-    os.environ["EKKO_AUDIO__DISABLED"] = "true"
+    with pytest.MonkeyPatch.context() as session_patch:
+        for name, value in _TEST_ENVIRONMENT.items():
+            session_patch.setenv(name, value)
+        get_config.cache_clear()
+        yield
     get_config.cache_clear()
-
-    yield
-
-    get_config.cache_clear()
-    if previous_environment is None:
-        os.environ.pop("EKKO_ENVIRONMENT", None)
-    else:
-        os.environ["EKKO_ENVIRONMENT"] = previous_environment
-
-    if previous_disable_audio is None:
-        os.environ.pop("EKKO_AUDIO__DISABLED", None)
-    else:
-        os.environ["EKKO_AUDIO__DISABLED"] = previous_disable_audio
 
 
 @pytest.fixture(autouse=True)

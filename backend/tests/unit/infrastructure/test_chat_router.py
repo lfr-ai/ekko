@@ -8,6 +8,7 @@ from pydantic import SecretStr
 import pytest
 
 from ekko.config.settings.chat import ChatSettings
+from ekko.core.exceptions import ConfigurationError
 from ekko.infrastructure.clients.chat_router import ChatRouter
 
 
@@ -47,7 +48,7 @@ class TestChatRouter:
             fallback_deployments=["openai/gpt-4o"],
         )
 
-        with pytest.raises(ValueError, match="must not duplicate"):
+        with pytest.raises(ConfigurationError, match="must not duplicate"):
             ChatRouter.from_config(settings)
 
     @pytest.mark.unit

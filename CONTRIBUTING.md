@@ -3,16 +3,16 @@
 ## Quick Reference
 
 1. Fork and create a branch (`feature/...`, `fix/...`, `chore/...`)
-2. Install: `task install`
+2. Install: `task bootstrap`
 3. Develop following project conventions
 4. Validate: `task verify`
-5. Commit: `cz commit` (Conventional Commits enforced)
+5. Commit: `task commit` (Conventional Commits enforced)
 6. Push and open a pull request
 
 ## Setup
 
 ```bash
-task install
+task bootstrap
 cp .env.example .env  # Add your API keys
 ```
 
@@ -21,11 +21,11 @@ cp .env.example .env  # Add your API keys
 ## Validation
 
 ```bash
-task check      # Fast gate: lint, architecture, types, complexity, unit tests
+task check      # Fast inner loop: format (writes files), lint, architecture, types, fast unit tests
 task verify     # Full gate: also API contract, security, all tests, browser E2E, build
 ```
 
-Pre-commit hooks install automatically via `task install`. They enforce formatting, linting, type checking, security scanning, and architecture boundaries.
+Pre-commit hooks install automatically via `task bootstrap`. They enforce formatting, linting, type checking, security scanning, and architecture boundaries.
 
 Run `task pre-commit -- jscpd --hook-stage manual` to check for copy-paste
 duplication across Python, JavaScript, TypeScript, and Bicep.
@@ -54,7 +54,7 @@ See [docs/architecture.md](docs/architecture.md) for the full layer breakdown.
 - `task test:backend -- tests/unit` or `task test:frontend` for focused feedback
 - `task test:backend -- tests/e2e` for composed API flows
 - `task test:browser` for mocked browser journeys; `task test:e2e` for full-stack journeys against the real API
-- `task install` installs the Playwright browsers
+- `task bootstrap` installs the Playwright browsers
 - Provider calls are mocked at the external boundary; tests need no paid credentials
 
 ### Frontend

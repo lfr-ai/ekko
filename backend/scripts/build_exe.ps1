@@ -107,7 +107,7 @@ $previousEnvironment = @{
     LOCALAPPDATA = $env:LOCALAPPDATA
     PYTHONUTF8 = $env:PYTHONUTF8
 }
-$process = $null
+$launches = @()
 
 try {
     $env:EKKO_AUDIO__DISABLED = "true"
@@ -119,18 +119,21 @@ try {
     $env:LOCALAPPDATA = $smokeDirectory
     $env:PYTHONUTF8 = "1"
 
-    $process = Start-Process `
-        -FilePath $exePath `
-        -WorkingDirectory $smokeDirectory `
-        -PassThru `
-        -RedirectStandardOutput $stdoutPath `
-        -RedirectStandardError $stderrPath
+    # Two simultaneous cold launches race for the port: exactly one must serve.
+    $launches = foreach ($suffix in "", ".second") {
+        Start-Process `
+            -FilePath $exePath `
+            -WorkingDirectory $smokeDirectory `
+            -PassThru `
+            -RedirectStandardOutput "$stdoutPath$suffix" `
+            -RedirectStandardError "$stderrPath$suffix"
+    }
 
     $deadline = [DateTime]::UtcNow.AddSeconds($SmokeTimeoutSeconds)
     $healthResponse = $null
     while ([DateTime]::UtcNow -lt $deadline) {
-        if ($process.HasExited) {
-            throw "Executable exited before becoming healthy with code $($process.ExitCode)"
+        if (@($launches | Where-Object { -not $_.HasExited }).Count -eq 0) {
+            throw "Both launches exited before becoming healthy"
         }
 
         try {
@@ -166,35 +169,27 @@ try {
         throw "Bundled frontend returned HTTP $($frontendResponse.StatusCode)"
     }
 
-    $secondInstance = Start-Process `
-        -FilePath $exePath `
-        -WorkingDirectory $smokeDirectory `
-        -PassThru `
-        -RedirectStandardOutput "$stdoutPath.second" `
-        -RedirectStandardError "$stderrPath.second"
-    if (-not $secondInstance.WaitForExit($SmokeTimeoutSeconds * 1000)) {
-        Stop-Process -Id $secondInstance.Id -Force
-        throw "Second launch started another server instead of reusing the running one"
-    }
-    if ($secondInstance.ExitCode -ne 0 -or $process.HasExited) {
-        throw "Second launch failed (exit $($secondInstance.ExitCode)) or stopped the running instance"
+    $reused = @($launches | Where-Object { $_.WaitForExit(5000) })
+    $serving = @($launches | Where-Object { -not $_.HasExited })
+    if ($serving.Count -ne 1 -or $reused.Count -ne 1 -or $reused[0].ExitCode -ne 0) {
+        throw "Expected one serving instance and one clean reuse, got $($serving.Count) serving"
     }
 
     Write-Host "   Health, bundled prompts, frontend, and single-instance reuse verified" -ForegroundColor Green
 } catch {
-    if (Test-Path $stdoutPath) {
-        Write-Host "`n--- executable stdout ---" -ForegroundColor DarkYellow
-        Get-Content $stdoutPath
-    }
-    if (Test-Path $stderrPath) {
-        Write-Host "`n--- executable stderr ---" -ForegroundColor DarkYellow
-        Get-Content $stderrPath
+    foreach ($logPath in $stdoutPath, $stderrPath, "$stdoutPath.second", "$stderrPath.second") {
+        if (Test-Path $logPath) {
+            Write-Host "`n--- $(Split-Path -Leaf $logPath) ---" -ForegroundColor DarkYellow
+            Get-Content $logPath
+        }
     }
     throw
 } finally {
-    if ($null -ne $process -and -not $process.HasExited) {
-        $process.Kill($true)
-        $process.WaitForExit()
+    foreach ($launch in $launches) {
+        if (-not $launch.HasExited) {
+            $launch.Kill($true)
+            $launch.WaitForExit()
+        }
     }
     foreach ($name in $previousEnvironment.Keys) {
         [System.Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], "Process")

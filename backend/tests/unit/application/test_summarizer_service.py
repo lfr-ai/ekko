@@ -3,7 +3,7 @@
 import pytest
 
 from ekko.application.services.summarizer_service import SummarizerService
-from ekko.core.enums import Prompt
+from ekko.core.enums import PIIPolicyErrorCode, Prompt
 from ekko.core.exceptions import PIIPolicyViolationError, PromptError
 from ekko.core.policies.pii_policy import PIIPolicyError, PIIPolicyOutcome
 from ekko.core.value_objects import ResolvedPrompt
@@ -84,7 +84,11 @@ class BlockingPIIService:
             anonymized_text="",
             pii_found=False,
             match_count=0,
-            errors=(PIIPolicyError(code="PII_POLICY_VIOLATION", message="blocked"),),
+            errors=(
+                PIIPolicyError(
+                    code=PIIPolicyErrorCode.ANONYMIZER_FAILURE, message="blocked"
+                ),
+            ),
         )
 
 

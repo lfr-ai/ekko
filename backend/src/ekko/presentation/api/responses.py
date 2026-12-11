@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Annotated, Final
 
 from fastapi import HTTPException
@@ -12,7 +13,6 @@ from ekko.presentation.api.enums import StandardErrorDetail
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from http import HTTPStatus
 
     from ekko.core.types import BaseDict
 
@@ -20,11 +20,17 @@ if TYPE_CHECKING:
 type ResponseMap = dict[int | str, BaseDict]
 
 _MIME_JSON = "application/json"
-# Errors any route can produce regardless of its dependencies; documented app-wide.
+# Errors any route can produce regardless of its dependencies (body limit,
+# validation, unhandled failures); documented app-wide.
 _GLOBAL_ERRORS = (
+    StandardErrorDetail.CONTENT_TOO_LARGE,
     StandardErrorDetail.REQUEST_VALIDATION_FAILURE,
     StandardErrorDetail.INTERNAL_ERROR,
+    StandardErrorDetail.RESPONSE_VALIDATION_FAILURE,
 )
+# The body-limit middleware rejects oversized requests before routing, as text/plain.
+_PLAIN_TEXT_STATUS = HTTPStatus.CONTENT_TOO_LARGE
+_MIME_TEXT = "text/plain"
 
 
 class _ErrorResponse(BaseModel):
@@ -46,17 +52,22 @@ def _build_error_response(
     status_code: HTTPStatus, details: tuple[StandardErrorDetail, ...]
 ) -> BaseDict:
     """Build one OpenAPI error response with a named example per detail."""
+    content: BaseDict = {
+        _MIME_JSON: {
+            "examples": {
+                detail.name: {"value": {"detail": detail.value}} for detail in details
+            }
+        }
+    }
+    if status_code is _PLAIN_TEXT_STATUS:
+        content[_MIME_TEXT] = {
+            "schema": {"type": "string"},
+            "example": status_code.phrase,
+        }
     return {
         "description": status_code.phrase,
         "model": _ErrorResponse,
-        "content": {
-            _MIME_JSON: {
-                "examples": {
-                    detail.name: {"value": {"detail": detail.value}}
-                    for detail in details
-                }
-            },
-        },
+        "content": content,
     }
 
 

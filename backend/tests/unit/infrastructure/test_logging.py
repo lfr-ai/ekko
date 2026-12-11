@@ -68,7 +68,9 @@ def test_create_app_logging_masks_cpr_preserves_numeric_metadata_and_caps_noisy_
     """Verify create app logging masks cpr preserves numeric metadata and caps noisy loggers."""
     import ekko.composition.app_factory as app_factory_module
 
-    settings = settings.model_copy(update={"logs_dir": tmp_path, "log_level": "DEBUG"})
+    settings = settings.model_copy(
+        update={"logs_dir": tmp_path, "log_to_file": True, "log_level": "DEBUG"}
+    )
     monkeypatch.setattr(app_factory_module, "get_config", lambda: settings)
     monkeypatch.setattr(app_factory_module, "Container", _stop_composition)
 

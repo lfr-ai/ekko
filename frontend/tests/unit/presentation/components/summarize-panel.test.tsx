@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { SummarizeChunks } from "@/domain/models/summary";
-import { SummarizePage } from "@/presentation/pages/summarize-page";
+import type { SummarizeChunks } from "@/domain/models";
+import { SummarizePanel } from "@/presentation/components/summarize-panel";
 
 function _renderPage(summarize: SummarizeChunks) {
   const queryClient = new QueryClient({
@@ -11,12 +11,12 @@ function _renderPage(summarize: SummarizeChunks) {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <SummarizePage summarize={summarize} />
+      <SummarizePanel summarize={summarize} />
     </QueryClientProvider>,
   );
 }
 
-describe("SummarizePage", () => {
+describe("SummarizePanel", () => {
   it("submits the pasted transcript and renders the summary", async () => {
     const summarize = vi.fn<SummarizeChunks>().mockResolvedValue({ summary: "A concise summary." });
     const user = userEvent.setup();

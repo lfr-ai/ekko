@@ -6,13 +6,13 @@ import hashlib
 from pathlib import Path
 from typing import Final, final
 
-from ekko.core.enums import Prompt  # noqa: TC001  # used at runtime as a cache key
+from ekko.core.enums import Prompt  # noqa: TC001 - used at runtime as a cache key
 from ekko.core.exceptions import PromptError
 from ekko.core.value_objects import ResolvedPrompt
 
 TEMPLATES_DIR: Final[Path] = Path(__file__).parent / "templates"
-TEMPLATE_SUFFIX: Final[str] = ".prompt.md"
-SELECTOR: Final[str] = "filesystem"
+_TEMPLATE_SUFFIX = ".prompt.md"
+_SELECTOR = "filesystem"
 _LOCAL_VERSION_DIGEST_LENGTH = 8
 
 
@@ -32,13 +32,13 @@ class FilesystemPromptClient:
     @property
     def selector(self) -> str:
         """Human-readable description of the active prompt source."""
-        return SELECTOR
+        return _SELECTOR
 
     def resolve(self, prompt: Prompt) -> ResolvedPrompt:
         """Read a bundled template versioned by content digest; raise ``PromptError`` if unreadable."""
         if cached := self._cache.get(prompt):
             return cached
-        path = self._templates_dir / f"{prompt.value}{TEMPLATE_SUFFIX}"
+        path = self._templates_dir / f"{prompt.value}{_TEMPLATE_SUFFIX}"
         try:
             text = path.read_text(encoding="utf-8")
         except OSError as exc:

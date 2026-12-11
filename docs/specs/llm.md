@@ -32,9 +32,10 @@ port/adapter boundaries.
 - THEN the adapter falls back to an alternative deployment
 - AND retry behavior is configurable through settings
 
-### Scenario: LLM observability callbacks are configurable
+### Scenario: LLM calls emit request, token, and cost metrics
 
-- GIVEN observability integration settings
-- WHEN LLM calls are made
-- THEN success and failure callbacks can emit telemetry to configured sinks
-- AND cost-per-request tracking is available when enabled
+- GIVEN a metrics port is wired (production uses OpenTelemetry)
+- WHEN an LLM call completes
+- THEN request outcome, duration, and token usage are recorded
+- AND estimated cost is recorded when the model is in LiteLLM's price map
+- AND an unpriced deployment never fails the request

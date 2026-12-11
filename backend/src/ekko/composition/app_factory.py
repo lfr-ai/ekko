@@ -8,6 +8,8 @@ import sys
 from typing import TYPE_CHECKING
 
 from opentelemetry import trace
+from starlette.middleware.body_limit import RequestBodyLimitMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.staticfiles import StaticFiles
 
 from ekko import APP_NAME, __version__
@@ -36,12 +38,7 @@ from ekko.presentation.api.exception_handlers import register_exception_handlers
 from ekko.presentation.api.middleware.cors import setup_cors
 from ekko.presentation.api.middleware.stack import CorrelatedFastAPI
 from ekko.presentation.api.responses import GLOBAL_ERROR_RESPONSES
-from ekko.presentation.api.routes.health import router as health_router
-from ekko.presentation.api.routes.pii import router as pii_router
-from ekko.presentation.api.routes.prompts import router as prompts_router
-from ekko.presentation.api.routes.stream import router as stream_router
-from ekko.presentation.api.routes.summarize import router as summarize_router
-from ekko.presentation.api.routes.transcript import router as transcript_router
+from ekko.presentation.api.router import api_router
 
 if TYPE_CHECKING:
     import fastapi
@@ -66,6 +63,10 @@ _NOISY_LOGGERS = (
 _REQUEST_ID_FIELD = "request_id"
 _TRACE_ID_FIELD = "trace_id"
 _CONTEXT_FIELD_ORDER = (_REQUEST_ID_FIELD, _TRACE_ID_FIELD)
+_BYTES_PER_KIB = 1024
+_GZIP_MINIMUM_SIZE_BYTES = _BYTES_PER_KIB
+# Fits hours of transcript text while bounding memory per request.
+_MAX_REQUEST_BODY_BYTES = _BYTES_PER_KIB * _BYTES_PER_KIB
 _CPR_LOG_PATTERN = next(pattern for pattern in PII_PATTERNS if pattern.name == "cpr")
 
 
@@ -101,13 +102,19 @@ _CONTEXT_FIELD_PROVIDERS = (
 
 
 def _register_middleware(app: fastapi.FastAPI) -> None:
-    """Register exception handlers and CORS.
+    """Register exception handlers, CORS, compression, and the body-size limit.
 
-    Correlation, security headers, and access logging wrap the whole stack via
-    `CorrelatedFastAPI` so they also cover unhandled 500 responses.
+    The last middleware added runs first: the body limit rejects oversized
+    requests before compression or CORS run. Correlation, security headers, and
+    access logging wrap the whole stack via `CorrelatedFastAPI` so they also
+    cover unhandled 500 responses.
     """
     register_exception_handlers(app)
     setup_cors(app)
+    app.add_middleware(GZipMiddleware, minimum_size=_GZIP_MINIMUM_SIZE_BYTES)
+    app.add_middleware(
+        RequestBodyLimitMiddleware, max_body_size=_MAX_REQUEST_BODY_BYTES
+    )
 
 
 def _mount_frontend(app: fastapi.FastAPI, *, directory: Path | None = None) -> None:
@@ -136,9 +143,10 @@ def _enable_azure_monitor(app: fastapi.FastAPI, connection_string: str | None) -
     """
     if not connection_string:
         return
-    # Deferred: the exporters are heavy and only load when telemetry is enabled.
-    from azure.monitor.opentelemetry import configure_azure_monitor  # noqa: PLC0415
-    from opentelemetry.instrumentation.fastapi import (  # noqa: PLC0415
+    from azure.monitor.opentelemetry import (  # noqa: PLC0415 - heavy exporters load only with telemetry
+        configure_azure_monitor,
+    )
+    from opentelemetry.instrumentation.fastapi import (  # noqa: PLC0415 - loads only with telemetry
         FastAPIInstrumentor,
     )
 
@@ -151,28 +159,16 @@ def _enable_azure_monitor(app: fastapi.FastAPI, connection_string: str | None) -
     _logger.info("Azure Monitor telemetry enabled")
 
 
-# ── Router registration ──────────────────────────────────────
-
-
-def _register_routers(app: fastapi.FastAPI) -> None:
-    """Register all API routers on the application."""
-    app.include_router(health_router)
-    app.include_router(pii_router)
-    app.include_router(prompts_router)
-    app.include_router(stream_router)
-    app.include_router(summarize_router)
-    app.include_router(transcript_router)
-
-
 # ── Factory ──────────────────────────────────────────────────
 
 
 def create_app() -> fastapi.FastAPI:
     """Create and return a FastAPI application wired with routers."""
     settings = get_config()
+    log_dir_path = settings.logs_dir if settings.log_to_file else None
     log_filename = resolve_process_log_filename(APP_NAME)
     configure_logging(
-        log_dir_path=settings.logs_dir if settings.log_to_file else None,
+        log_dir_path=log_dir_path,
         log_filename=log_filename,
         formatter=_build_log_formatter(settings.log_format),
         log_level=logging.getLevelNamesMapping()[settings.log_level],
@@ -204,7 +200,7 @@ def create_app() -> fastapi.FastAPI:
     app.state.transcript_broadcaster = container.transcript_broadcaster
 
     _register_middleware(app)
-    _register_routers(app)
+    app.include_router(api_router)
     _enable_azure_monitor(app, settings.applicationinsights_connection_string)
 
     _mount_frontend(app, directory=settings.server.frontend_directory)
@@ -214,9 +210,7 @@ def create_app() -> fastapi.FastAPI:
         extra={
             "environment": settings.environment,
             "version": __version__,
-            "log_file": settings.logs_dir / log_filename
-            if settings.log_to_file
-            else None,
+            "log_file": log_dir_path / log_filename if log_dir_path else None,
         },
     )
     return app

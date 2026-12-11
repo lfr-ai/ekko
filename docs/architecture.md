@@ -35,8 +35,10 @@ OpenTelemetry API. Setting `APPLICATIONINSIGHTS_CONNECTION_STRING` exports
 requests, dependencies, logs, metrics, and exceptions to Application Insights;
 the Azure deployment sets it.
 
-Ekko runs as a single instance: one `ekko.exe` on the desktop (a second launch
-reuses the running server) and `maxReplicas: 1` on Container Apps. Live
+Ekko runs as a single instance: one `ekko.exe` on the desktop and
+`maxReplicas: 1` on Container Apps. The desktop launcher claims its port with an
+exclusive bind before loading the app, so a second or racing launch reuses the
+running server. Live
 transcripts fan out in-process through `TranscriptBroadcaster`, so no shared
 broker is needed. Cloud rate limiting is enforced at the API Management edge
 (`azure/iac/policies/api.xml`), not in the app.
@@ -51,4 +53,4 @@ frontend/e2e/        # Playwright full-stack journeys against the real backend
 ```
 
 CI uploads backend and frontend coverage to Codecov on every push and pull
-request to `master` (requires the `CODECOV_TOKEN` repository secret).
+request to `master` through OIDC from an upload-only job; no Codecov token is stored.

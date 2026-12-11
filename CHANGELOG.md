@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Distinct "echo e" brand mark: an adaptive light/dark `icon.svg` plus one
+  multi-size `favicon.ico` that doubles as the `ekko.exe` Windows icon. The
+  header uses the same mark through a `BrandMark` component instead of a
+  generic Lucide icon.
+- App-wide 1 MiB request body limit (`413 CONTENT_TOO_LARGE`) and GZip
+  compression for responses of at least 1 KiB, both documented as global
+  OpenAPI errors.
+- Hidden `GET /readiness` alias of the health handler, used by the Container
+  App readiness probe. Routers are registered through one aggregator
+  (`presentation/api/router.py`), and the health module is now `routes/root.py`.
+- Storybook 11 component workbench with React-Vite integration, accessibility
+  audit addon, and CSF3 stories for core shadcn/ui primitives (Button, Badge,
+  Card, Label, Alert, Skeleton). Run `task frontend:storybook` to browse
+  components in isolation on port 6006.
 - zizmor GitHub Actions security audit as a pre-commit hook
   (`.github/zizmor.yml`), aligned with `lfr-ai/agent-kit`.
 - `GET /prompts?include_content=true` returns each prompt's resolved version
@@ -65,6 +79,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Windows executable wrote logs to `%TEMP%\logs` and looked for `.env`
+  files in `%LOCALAPPDATA%`, because paths were resolved from its per-run unpack
+  directory. It now logs to `%LOCALAPPDATA%\ekko\logs` and reads configuration
+  only from the process environment.
+- The dependency license policy (`[tool.pip-licenses]`) is now enforced. `task
+  security`, CI, and the pre-commit audit run pip-licenses from `backend/`
+  next to pip-audit, both pinned through the `audit` dependency group (now a
+  default uv group). The license-guardian hook finds the project that declares
+  the policy instead of running at the repository root, where it never checked
+  anything. It now logs to `logs/copilot/license-guardian`, and the unused
+  `bun` branch was removed. `uv sync` no longer passes the redundant
+  `--all-extras --dev` flags.
+- Agent hook audit logs (`logs/copilot/<guard>/guard.log`) roll over to
+  `guard.log.1` at 1 MiB instead of growing without bound, and license-guardian
+  entries record only the matched `uv` invocation rather than the whole shell
+  command.
+- The Azure README now says the image, not the IaC, sets the container host,
+  port, audio, and logging defaults.
+- Launching `ekko.exe` twice in quick succession no longer starts two servers
+  that race for the port, where the loser failed with `WinError 10048`. The
+  launcher claims the port with an exclusive bind before loading the app and
+  hands that socket to uvicorn, so the second launch always reuses the running
+  instance. The browser opens once the server has started. The release workflow
+  renames the build output instead of copying it, so `dist/` keeps one executable.
+- `generate_openapi.py` writes LF line endings with a final newline and skips
+  the runtime log file, so regenerating the spec no longer dirties the tree.
 - The summarizer sends the managed `summarizer_system` prompt instead of a
   hard-coded placeholder and fails closed instead of using an inline fallback.
 - Agent hooks no longer block every Copilot tool call ("Denied by preToolUse hook
@@ -114,6 +154,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The frontend summarize client validates the response shape at runtime, as the
+  prompt catalog client does, instead of casting untrusted JSON; both share a
+  `readErrorDetail` helper for error responses.
+- The Container Apps environment (Bicep and Terraform) now uses the
+  `azure-monitor` log destination with an `allLogs` diagnostic setting to Log
+  Analytics, instead of reading and storing the workspace shared key.
+- Codecov uploads authenticate with OIDC from an upload-only job that runs no
+  project code; the `CODECOV_TOKEN` secret is no longer needed.
 - PII anonymization is now mandatory before any text reaches the LLM gateway.
   `SummarizerService` runs every chunk through the PII policy first and fails
   closed (`PIIPolicyViolationError`, HTTP 422) instead of ever forwarding raw
@@ -138,7 +186,71 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Pytest uses `--import-mode=importlib` and keeps only failed-test temp dirs; ruff formats code in docstrings; `.editorconfig` Python width matches ruff (88); pre-commit hooks default to the `pre-commit` stage; the transcript card title is an `h2` like the other cards.
+- Domain values typed as enums and errors raised through the custom hierarchy: `PIIPolicyProfile`
+  (`EKKO_PII_POLICY_PROFILE` now rejects unknown values at startup), `PIIPolicyErrorCode`,
+  `LLMOperation` for GenAI metrics, and `ASGIScopeType`/`ASGIMessageType` for the middleware.
+  `PIIPolicyOutcome.raise_for_errors()` is the single fail-closed point for the PII route and the
+  summarizer, and invalid chat fallbacks raise `ConfigurationError` instead of `ValueError`.
+- Ruff config aligned with agent-kit: excludes the APM-installed skill projections, bans relative
+  imports, keeps the default exclusions, and drops per-file ignores that never fire. Lint and format
+  gates now also cover `.devcontainer/` scripts.
+- Frontend restructured to mirror the kris reference frontend:
+  - One zod-validated `apiClient` in `infrastructure/api/client.ts`, using `zod/mini` to keep the
+    bundle under 500 kB. It throws `ApiClientError` carrying `status`, and times requests out with
+    `AbortSignal.timeout`.
+  - The prompt and summarize sections are now `presentation/components/*-panel.tsx`, so `pages/` holds only `HomePage`.
+  - Layer folders export through `index.ts` barrels.
+  - The QueryClient is created in `bootstrap.tsx`.
+- The prompt catalog client accepts a missing `version` or `content`, as the OpenAPI schema allows; it previously rejected these as invalid.
+
+- Module-local constants are private and unannotated (Hard Rule 5): the
+  agent-config guard's path and registry constants and the evaluator's
+  `_DEFAULT_BACKTEST_PREFIX`.
+- Every `# noqa` names one rule and gives a reason, in agent-kit's
+  `# noqa: CODE - reason` style; the file-wide `# ruff: noqa` is gone. The
+  Python conventions rule documents this under "Lint Suppressions".
+- Every Bicep output has a `@description`, worded like its Terraform twin. The
+  Application Insights connection string is a `@secure()` output, matching
+  Terraform's `sensitive = true`.
+- Developer workflow mirrors agent-kit: `task install` is now `task bootstrap`
+  and checks that uv and Bun are installed. `task check` is the fast inner loop:
+  it formats, lints, type-checks, then runs fast unit tests in parallel, last
+  failures first. Backend suites run on pytest-xdist. New tasks: `task commit`
+  and `task version:preview`.
+- Frontend scripts are named after their suites. `test:browser` runs mocked
+  Playwright journeys, `test:e2e` runs full-stack journeys, and
+  `playwright:install` installs the browsers. `format` also applies Biome's safe
+  fixes and sorts imports, replacing `lint:fix`.
+- FastAPI 0.166 and Starlette 1.10. Tests use the `httpx2` transport that
+  Starlette's `TestClient` now expects.
+- Response-model validation failures return the distinct
+  `RESPONSE_VALIDATION_FAILURE` detail instead of the generic internal error.
+- Request-failure log records carry `http_status` and `error_type` instead of
+  the raw URL path; method and route stay on the correlated `ekko.access`
+  record. Transcript-emission failures log only the exception type, so
+  transcript text never reaches the logs.
+- The test suite disables file logging (`EKKO_LOG_TO_FILE=false`), so
+  intentional failure scenarios no longer pollute `backend/logs/ekko.log`.
+- The tool guardian audits only denied and skipped calls, keeping
+  `logs/copilot/tool-guardian/guard.log` small and decision-focused.
+- Container image aligned with the reference service image: native-platform
+  cached SPA build with source maps stripped, OCI `version`/`revision` labels
+  fed by the deploy workflow, bytecode precompiled, no extra apt layer, and the
+  SPA served from `/app/static`.
+- Devcontainer lifecycle scripts are now Python (`post_create.py`,
+  `post_start.py`); the script policy is Python or PowerShell only.
+- Redocly config comments describe the Azure deployment's upstream Entra auth.
+- Azure IaC no longer repeats the host, audio, and file-logging settings the
+  container image already sets.
+- Frontend entry follows the standard layered layout: `src/app.ts` imports the
+  `src/bootstrap.tsx` composition root, which wraps the app in a
+  `react-error-boundary` `ErrorBoundary` with a shadcn fallback and injects the
+  API functions into `presentation/pages/home-page.tsx` (exported from a pages
+  barrel). `index.html` gains a `<noscript>` message.
+- Pytest uses `--import-mode=importlib` and keeps only failed-test temp dirs;
+  ruff formats code in docstrings; `.editorconfig` Python width matches ruff
+  (88); pre-commit hooks default to the `pre-commit` stage; the transcript card
+  title is an `h2` like the other cards.
 - `POST /summarize` now fails closed with the same 503
   `PII anonymization unavailable` error as `POST /pii/anonymize` when the strict
   PII policy rejects input (previously a generic 422).
@@ -244,7 +356,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `EKKO_LOG_LEVEL` accepts only level names (`DEBUG`..`CRITICAL`), validated at
   startup; numeric values are rejected.
 - The summarizer model comes from `EKKO_CHAT__DEFAULT_DEPLOYMENT` (default
-  `gpt-4o-mini`) instead of a hard-coded name.
+  `gpt-4.1-mini`, matching the model the Azure IaC deploys) instead of a
+  hard-coded name.
 - `POST /pii/anonymize` failures return the standard 503 detail
   `PII anonymization unavailable`, documented in the OpenAPI contract.
 - Azure STT and audio capture raise `ConfigurationError`, `STTError`, and
@@ -293,9 +406,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.markdownlint-cli2.yaml` follow the agent-kit layout: short inline
   comments, `.gitignore`-driven exclusions, and no redundant ignore lists.
   Bun is the only JavaScript runtime prerequisite.
+- Module-internal constants in the prompt clients, prompt settings, and
+  evaluator CLI are now private and untyped, matching the other settings facets.
 
 ### Removed
 
+- `azure/scripts/deploy.azcli`, an unreferenced Bash script that duplicated the
+  GitHub deployment workflow and ignored its digest pinning and Terraform option.
+- Unreferenced `backend/scripts/run_device_probe.py`, the dead
+  `ensure_logs_dir` integration fixture, and the redundant integration
+  environment fixture.
+- Dead `shellcheck` CI job, pre-commit hook, devcontainer package, and editor
+  extension (no shell scripts remain), and the unused Redocly
+  `no-server-example.com` rule.
+- Unused `ekko.TITLE` and `ekko.SUMMARY` package constants.
+- `ChatClient(track_costs=...)`, which production never enabled. Token usage is now
+  always recorded when a metrics port is wired; cost is a best-effort estimate
+  that never fails a request for an unpriced deployment.
+- Unused `ChatModel` enum; `EKKO_CHAT__DEFAULT_DEPLOYMENT` is a free-form deployment
+  name, so only its default is kept as a private constant.
+- `frontend/src/main.tsx` and `frontend/src/App.tsx`, replaced by
+  `app.ts`/`bootstrap.tsx` and `HomePage`.
 - Unused `conversational_system` prompt, `ConversationSummary` and
   `IntentClassification` value objects, and the unused async/structured chat
   methods (`achat`, `achat_structured`) on the chat port and client.

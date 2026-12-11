@@ -11,6 +11,7 @@ class APIRoute(StrEnum):
     """HTTP route paths served by the API."""
 
     HEALTH = "/health"
+    READINESS = "/readiness"
     DOCS = "/docs"
     REDOC = "/redoc"
     OPENAPI_JSON = "/openapi.json"
@@ -50,6 +51,21 @@ _TAG_DESCRIPTIONS = {
 
 
 @unique
+class ASGIScopeType(StrEnum):
+    """ASGI connection scope types handled by the middleware stack."""
+
+    HTTP = "http"
+    WEBSOCKET = "websocket"
+
+
+@unique
+class ASGIMessageType(StrEnum):
+    """ASGI send-channel message types inspected by the middleware stack."""
+
+    HTTP_RESPONSE_START = "http.response.start"
+
+
+@unique
 class StreamStatus(StrEnum):
     """Audio stream state reported by the stream-control endpoints."""
 
@@ -64,7 +80,9 @@ class StandardErrorDetail(StrEnum):
     Members:
         REQUEST_VALIDATION_FAILURE (str): Request validation failed.
         REQUEST_NOT_PROCESSABLE (str): A domain rule rejected the request.
+        CONTENT_TOO_LARGE (str): Request body exceeded the maximum allowed size.
         INTERNAL_ERROR (str): Unexpected server-side error.
+        RESPONSE_VALIDATION_FAILURE (str): A response failed its declared schema.
         CONFIGURATION_ERROR (str): Server configuration is invalid or incomplete.
         AUDIO_DEVICE_UNAVAILABLE (str): No usable audio capture device.
         STREAM_CONTROLLER_UNAVAILABLE (str): Audio streaming is disabled.
@@ -76,7 +94,10 @@ class StandardErrorDetail(StrEnum):
 
     REQUEST_VALIDATION_FAILURE = "Request validation error"
     REQUEST_NOT_PROCESSABLE = "Request could not be processed"
+    # Matches the phrase Starlette's body-limit middleware sends on overflow.
+    CONTENT_TOO_LARGE = HTTPStatus.CONTENT_TOO_LARGE.phrase
     INTERNAL_ERROR = "Internal server error"
+    RESPONSE_VALIDATION_FAILURE = "Internal response validation failure"
     CONFIGURATION_ERROR = "Configuration error"
     AUDIO_DEVICE_UNAVAILABLE = "Audio device unavailable"
     STREAM_CONTROLLER_UNAVAILABLE = "Stream controller unavailable"
@@ -94,12 +115,14 @@ class StandardErrorDetail(StrEnum):
 _STATUS_CODES = {
     detail: status_code
     for status_code, details in {
+        HTTPStatus.CONTENT_TOO_LARGE: (StandardErrorDetail.CONTENT_TOO_LARGE,),
         HTTPStatus.UNPROCESSABLE_CONTENT: (
             StandardErrorDetail.REQUEST_VALIDATION_FAILURE,
             StandardErrorDetail.REQUEST_NOT_PROCESSABLE,
         ),
         HTTPStatus.INTERNAL_SERVER_ERROR: (
             StandardErrorDetail.INTERNAL_ERROR,
+            StandardErrorDetail.RESPONSE_VALIDATION_FAILURE,
             StandardErrorDetail.CONFIGURATION_ERROR,
         ),
         HTTPStatus.SERVICE_UNAVAILABLE: (

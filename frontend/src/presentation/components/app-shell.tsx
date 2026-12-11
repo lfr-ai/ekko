@@ -1,5 +1,6 @@
-import { AudioLinesIcon, GithubIcon } from "lucide-react";
+import { GithubIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { BrandMark } from "@/presentation/components/brand-mark";
 import { ThemeToggle } from "@/presentation/components/theme-toggle";
 import { Button } from "@/presentation/components/ui/button";
 
@@ -29,8 +30,8 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
             className="flex items-center gap-2 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             href="/"
           >
-            <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
-              <AudioLinesIcon aria-hidden="true" className="size-4" />
+            <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+              <BrandMark className="size-5" />
             </span>
             Ekko
           </a>

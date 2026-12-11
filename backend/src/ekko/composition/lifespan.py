@@ -58,7 +58,7 @@ async def _start_audio_servers(
                 if not data:
                     break
                 await app.state.stt.accept_bytes(queue_name, data)
-        except Exception as exc:  # noqa: BLE001  # receiver logs and exits on any stream error
+        except Exception as exc:  # noqa: BLE001 - receiver logs and exits on any stream error
             _logger.debug(
                 "Audio receiver error",
                 extra={"queue_name": queue_name, "error": str(exc)},
@@ -67,7 +67,7 @@ async def _start_audio_servers(
             try:
                 writer.close()
                 await writer.wait_closed()
-            except Exception as exc:  # noqa: BLE001  # best-effort writer cleanup
+            except Exception as exc:  # noqa: BLE001 - best-effort writer cleanup
                 _logger.debug("Failed to close audio writer", extra={"error": str(exc)})
 
     app.state.sys_server = await asyncio.start_server(

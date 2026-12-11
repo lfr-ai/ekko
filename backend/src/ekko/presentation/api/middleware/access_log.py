@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Final, final
 
 from starlette.routing import Mount, Route
 
-from ekko.presentation.api.enums import APIRoute
+from ekko.presentation.api.enums import APIRoute, ASGIMessageType, ASGIScopeType
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 ACCESS_LOGGER_NAME: Final[str] = "ekko.access"
 
 _ACCESS_LOGGER = logging.getLogger(ACCESS_LOGGER_NAME)
-_HEALTH_PATHS = frozenset({APIRoute.HEALTH})
+_HEALTH_PATHS = frozenset({APIRoute.HEALTH, APIRoute.READINESS})
 _MILLISECONDS_PER_SECOND = 1000
 _DURATION_DIGITS = 1
 # OpenTelemetry's placeholder for HTTP methods outside the known set.
@@ -49,7 +49,7 @@ class AccessLogMiddleware:
             receive (Receive): ASGI receive channel.
             send (Send): ASGI send channel.
         """
-        if scope["type"] != "http":
+        if scope["type"] != ASGIScopeType.HTTP:
             await self._app(scope, receive, send)
             return
 
@@ -59,7 +59,7 @@ class AccessLogMiddleware:
 
         async def send_with_status(message: Message) -> None:
             nonlocal status
-            if message["type"] == "http.response.start":
+            if message["type"] == ASGIMessageType.HTTP_RESPONSE_START:
                 status = message["status"]
             await send(message)
 

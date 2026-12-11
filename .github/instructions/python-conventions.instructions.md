@@ -98,6 +98,11 @@ public-block-then-private-block. Module functions: definition-before-use,
 entry point last; multi-class/mixed files order by dependency. Enforced by
 `check_method_ordering.py`; full rules: `references/method-ordering.md`.
 
+## Lint Suppressions
+
+Suppress one rule on one line with a reason: `# noqa: S603 - fixed argv`.
+Never a bare `# noqa`, and never a file-wide `# ruff: noqa`.
+
 ## Docstrings
 
 Google-style, triple-quoted even for one-liners. Never open a summary with
@@ -130,10 +135,3 @@ asyncio.to_thread(fn, ...)` or a native async client; await independent calls
 with `asyncio.gather(...)`, not sequential awaits. Cancel/drain sibling tasks
 (`asyncio.create_task`) on failure and guard a shared client's refresh with
 `asyncio.Lock`. Full patterns: `python-conventions` skill's `references/framework-patterns.md`.
-
-## Configuration & `from_config`
-
-Hard Rule 20: `*Settings`/`*Config` split; a component reads config through a
-private structural `_XConfig` Protocol (PEP 544), never importing `AppConfig`.
-Cognitive load: see `cognitive-load.instructions.md` (auto-loaded alongside
-this file for every `.py` change).

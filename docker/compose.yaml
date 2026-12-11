@@ -8,11 +8,11 @@ x-ekko-env-files: &ekko_env_files # Later files override earlier ones.
     required: false
 
 services:
-  app: # Serve the API.
+  app: # Serve the API and built SPA.
     build:
-      context: .. # Use the repo root so the Containerfile can copy backend/.
+      context: .. # Use the repo root so the Containerfile can copy backend/ and frontend/.
       dockerfile: docker/Containerfile # Resolve this path from the build context.
-    image: ekko:local
+    image: ekko:local # Reuse one local image for both Compose files.
     init: true # Forward shutdown signals and reap child processes.
     env_file: *ekko_env_files
     environment: # Override developer .env values that do not fit a container.
@@ -20,7 +20,7 @@ services:
       EKKO_SERVER__PORT: "8000"
       EKKO_AUDIO__DISABLED: "true"
       EKKO_LOG_TO_FILE: "false"
-    read_only: true # Block writes to the image filesystem.
+    read_only: true # Block writes outside explicitly mounted paths.
     tmpfs: # Keep temporary files writable without changing the image.
       - /tmp # Clear temporary files when the container stops.
     cap_drop:

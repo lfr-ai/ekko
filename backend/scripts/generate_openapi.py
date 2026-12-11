@@ -7,6 +7,7 @@ and a standalone Swagger UI page.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import sys
 from typing import TYPE_CHECKING
@@ -16,6 +17,8 @@ import yaml
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
 # The backend is not an installed package (`tool.uv.package = false`).
 sys.path.insert(0, str(_BACKEND_DIR / "src"))
+# Exporting the schema builds the app; keep that out of the runtime log file.
+os.environ.setdefault("EKKO_LOG_TO_FILE", "false")
 
 from ekko.composition.app_factory import create_app
 from ekko.config.openapi_config import OPENAPI_TITLE
@@ -59,7 +62,9 @@ def write_json_spec(spec: dict[str, object]) -> None:
         spec (dict[str, object]): OpenAPI specification document.
     """
     _OPENAPI_JSON.write_text(
-        json.dumps(spec, indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(spec, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     print(f"✓ Generated OpenAPI JSON: {_OPENAPI_JSON}")
 
@@ -70,7 +75,7 @@ def write_yaml_spec(spec: dict[str, object]) -> None:
     Args:
         spec (dict[str, object]): OpenAPI specification document.
     """
-    with _OPENAPI_YAML.open("w", encoding="utf-8") as f:
+    with _OPENAPI_YAML.open("w", encoding="utf-8", newline="\n") as f:
         yaml.dump(
             spec,
             f,
@@ -131,9 +136,10 @@ def write_html_docs(spec: dict[str, object], *, title: str) -> None:
         }};
     </script>
 </body>
-</html>"""
+</html>
+"""
 
-    _OPENAPI_HTML.write_text(html_content, encoding="utf-8")
+    _OPENAPI_HTML.write_text(html_content, encoding="utf-8", newline="\n")
     print(f"✓ Generated HTML docs: {_OPENAPI_HTML}")
 
 

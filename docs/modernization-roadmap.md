@@ -18,9 +18,9 @@ is not implemented.
 - Clean Architecture enforced on both backend (import-linter) and frontend
   (a dependency checker).
 - Frontend on a single Bun lockfile with reproducible installs; strict
-  TypeScript, Vitest, and the production build all pass.
-- Prompt browsing uses REST/OpenAPI; the unused GraphQL transport and Storybook
-  workbench have been removed.
+  TypeScript, Vitest, Storybook, and the production build all pass.
+- Prompt browsing uses REST/OpenAPI; the unused GraphQL transport has been
+  removed.
 - Agent/skill configs (Copilot, Claude, MCP) validated for schema and parity.
 - `POST /summarize` activates the previously dormant summarizer: every chunk
   is anonymized before it reaches the LLM gateway, and a policy violation

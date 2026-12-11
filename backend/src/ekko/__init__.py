@@ -12,7 +12,3 @@ __version__ = "0.1.0"
 
 PACKAGE_ROOT: Final[Path] = Path(__file__).resolve().parent
 APP_NAME: Final[str] = PACKAGE_ROOT.name
-TITLE: Final[str] = "Ekko"
-SUMMARY: Final[str] = (
-    "AI-powered voice assistant platform for desktop audio capture and transcription"
-)

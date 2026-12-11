@@ -2,15 +2,16 @@
   <title>Ekko</title>
   <style>
     .tile { fill: #18181b; }
-    .bubble { fill: #fafafa; }
-    .wave { stroke: #18181b; }
+    .mark { stroke: #fafafa; }
     @media (prefers-color-scheme: dark) {
       .tile { fill: #fafafa; }
-      .bubble { fill: #18181b; }
-      .wave { stroke: #fafafa; }
+      .mark { stroke: #18181b; }
     }
   </style>
   <rect class="tile" width="64" height="64" rx="14" />
-  <path class="bubble" d="M22 12h20a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10H28l-10 8v-9.2A10 10 0 0 1 12 34V22a10 10 0 0 1 10-10z" />
-  <path class="wave" d="M23 25v6M29 20v16M35 23v10M41 26v4" fill="none" stroke-linecap="round" stroke-width="4" />
+  <g class="mark" fill="none" stroke-linecap="round">
+    <path d="M13 32h24a12 12 0 1 0-2.8 7.7" stroke-width="6" />
+    <path d="M40.3 19.1a20 20 0 0 1 0 25.8" stroke-width="4" opacity=".65" />
+    <path d="M46.8 16.1a27 27 0 0 1 0 31.8" stroke-width="4" opacity=".35" />
+  </g>
 </svg>

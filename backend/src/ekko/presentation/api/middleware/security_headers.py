@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Final, final
 
 from starlette.datastructures import MutableHeaders
 
+from ekko.presentation.api.enums import ASGIMessageType, ASGIScopeType
+
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -50,12 +52,12 @@ class SecurityHeadersMiddleware:
             receive (Receive): ASGI receive channel.
             send (Send): ASGI send channel.
         """
-        if scope["type"] != "http":
+        if scope["type"] != ASGIScopeType.HTTP:
             await self._app(scope, receive, send)
             return
 
         async def send_with_headers(message: Message) -> None:
-            if message["type"] == "http.response.start":
+            if message["type"] == ASGIMessageType.HTTP_RESPONSE_START:
                 message.setdefault("headers", [])
                 headers = MutableHeaders(scope=message)
                 for name, value in SECURITY_HEADERS:

@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import importlib
 import os
+import sys
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 import pytest
 
+from ekko import PACKAGE_ROOT
 from ekko.config.base import AppConfig, get_config
-from ekko.config.enums import Environment, LogLevel, PromptSource
+from ekko.config.enums import Environment, LogLevel, PIIPolicyProfile, PromptSource
+import ekko.config.settings._shared as shared_module
 from ekko.config.settings.server import ServerSettings
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
+    from types import ModuleType
 
 
 @pytest.fixture(autouse=True)
@@ -54,7 +59,48 @@ class TestAppConfigDefaults:
     def test_default_pii_policy_profile(self) -> None:
         """PII policy profile defaults to ``standard``."""
         cfg = AppConfig(_env_file=None)
-        assert cfg.pii_policy_profile == "standard"
+        assert cfg.pii_policy_profile is PIIPolicyProfile.STANDARD
+
+    @pytest.mark.unit
+    def test_unknown_pii_policy_profile_fails_fast(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An unknown PII profile is rejected instead of silently weakening policy."""
+        monkeypatch.setenv("EKKO_PII_POLICY_PROFILE", "strcit")
+        with pytest.raises(ValidationError, match="pii_policy_profile"):
+            AppConfig(_env_file=None)
+
+
+class TestExecutablePaths:
+    """Test where the frozen executable keeps logs and finds configuration."""
+
+    @pytest.fixture
+    def frozen_shared(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> Iterator[ModuleType]:
+        """Shared settings module re-imported as if running inside ``ekko.exe``."""
+        monkeypatch.setattr(sys, "frozen", True, raising=False)
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        yield importlib.reload(shared_module)
+        monkeypatch.undo()
+        importlib.reload(shared_module)
+
+    @pytest.mark.unit
+    def test_source_checkout_logs_under_backend(self) -> None:
+        """A source checkout logs to ``backend/logs``."""
+        assert PACKAGE_ROOT.parent.parent / "logs" == shared_module.DEFAULT_LOGS_DIR
+
+    @pytest.mark.unit
+    def test_executable_logs_under_local_app_data(
+        self, frozen_shared: ModuleType, tmp_path: Path
+    ) -> None:
+        r"""The executable logs to ``%LOCALAPPDATA%\ekko\logs``, not its temp dir."""
+        assert tmp_path / "ekko" / "logs" == frozen_shared.DEFAULT_LOGS_DIR
+
+    @pytest.mark.unit
+    def test_executable_reads_no_dotenv_files(self, frozen_shared: ModuleType) -> None:
+        """The executable takes configuration from the process environment only."""
+        assert frozen_shared.ConfiguredSettings.model_config["env_file"] == ()
 
 
 class TestServerSettings:
@@ -71,9 +117,9 @@ class TestServerSettings:
     @pytest.mark.unit
     def test_server_host_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EKKO_SERVER__HOST sets server host."""
-        monkeypatch.setenv("EKKO_SERVER__HOST", "0.0.0.0")  # noqa: S104
+        monkeypatch.setenv("EKKO_SERVER__HOST", "0.0.0.0")  # noqa: S104 - parsed, never bound
         cfg = AppConfig(_env_file=None)
-        assert cfg.server.host == "0.0.0.0"  # noqa: S104
+        assert cfg.server.host == "0.0.0.0"  # noqa: S104 - parsed, never bound
 
     @pytest.mark.unit
     def test_server_port_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -149,10 +195,10 @@ class TestChatSettings:
 
     @pytest.mark.unit
     def test_default_chat_settings(self) -> None:
-        """Chat defaults to OpenAI with gpt-4o-mini."""
+        """Chat defaults to OpenAI with gpt-4.1-mini."""
         cfg = AppConfig(_env_file=None)
         assert cfg.chat.provider.value == "openai"
-        assert cfg.chat.default_deployment == "gpt-4o-mini"
+        assert cfg.chat.default_deployment == "gpt-4.1-mini"
         assert cfg.chat.fallback_deployments is None
         assert cfg.chat.openai_api_key is None
 

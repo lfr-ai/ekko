@@ -73,7 +73,7 @@ Requires Windows for audio capture, Python 3.14,
 
 ```bash
 git clone https://github.com/lfr-ai/ekko.git && cd ekko
-task install
+task bootstrap
 cp .env.example .env    # set EKKO_SPEECH__KEY and EKKO_CHAT__OPENAI_API_KEY
 task dev                # API on http://127.0.0.1:8000, UI on http://localhost:3000
 ```
@@ -89,13 +89,18 @@ not application debug/reload flags.
 
 ### Windows executable
 
-After `task install`, run `task build:exe`. It produces one self-contained
-file, `backend/dist/ekko.exe`, that bundles the API and the built UI. Launching it
-again while it runs opens the existing instance instead of starting a second server.
+After `task bootstrap`, run `task build:exe`. It produces one self-contained
+file, `backend/dist/ekko.exe`, that bundles the API and the built UI. The launcher
+claims its port before loading the app, so launching it again, even during a slow
+first start, opens the running instance instead of starting a second server. Task
+Manager shows two `ekko.exe` processes per instance: the PyInstaller bootloader
+and the server it starts.
 Configure providers with the same `EKKO_*` process environment variables;
 credentials are not bundled. Set `EKKO_AUDIO__DISABLED=true` for transcript-only use.
+The executable reads no `.env` files and writes logs to `%LOCALAPPDATA%\ekko\logs`.
 
-The build checks executable health, bundled prompts, the UI, and single-instance reuse.
+The build checks executable health, bundled prompts, the UI, and that two
+simultaneous launches leave exactly one running server.
 Binaries are unsigned; clean-machine validation and a published release are
 still required before recommending them for deployment.
 
@@ -140,7 +145,7 @@ Prompt publishing and rollback are described in the
 | `task dev` | Run backend and frontend with hot reload |
 | `task test` | Fast backend, repository, and frontend tests |
 | `task test:all` | Backend unit, integration, property, API E2E, and frontend unit tests |
-| `task check` | Lint, architecture, types, complexity, unit tests |
+| `task check` | Fast inner loop: format, lint, architecture, types, fast unit tests |
 | `task verify` | Full gate including browser and full-stack journeys and the production build |
 | `task lint:api` | Regenerate and lint the OpenAPI contract |
 | `task test:browser` | Run mocked Playwright browser journeys (no backend) |
@@ -151,7 +156,7 @@ Prompt publishing and rollback are described in the
 TypeScript, Vite, Tailwind CSS v4, shadcn/ui, and TanStack Query. See
 [docs/architecture.md](docs/architecture.md) for the layer rules.
 
-Browser tests use the Playwright browsers installed by `task install`.
+Browser tests use the Playwright browsers installed by `task bootstrap`.
 The tests exercise the real prompt catalog and summary-request validation;
 successful summaries and provider failures are mocked, with no paid model calls.
 Browser tests start isolated servers on ports 8001 and 4173, leaving the

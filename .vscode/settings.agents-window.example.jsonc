@@ -100,7 +100,6 @@
     "redhat.vscode-yaml": true,
     "tamasfe.even-better-toml": true,
     "sqlfluff.vscode-sqlfluff": true,
-    "timonwong.shellcheck": true,
     "davidanson.vscode-markdownlint": true,
     "graphql.vscode-graphql": true,
     "ms-azuretools.vscode-bicep": true,

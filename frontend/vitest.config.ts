@@ -22,7 +22,12 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "html", "json", "lcov"],
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.d.ts", "src/presentation/components/ui/**", "src/main.tsx"],
+      exclude: [
+        "src/**/*.d.ts",
+        "src/presentation/components/ui/**",
+        "src/app.ts",
+        "src/bootstrap.tsx",
+      ],
       thresholds: {
         statements: _COVERAGE_THRESHOLD_PERCENT,
         branches: _COVERAGE_THRESHOLD_PERCENT,

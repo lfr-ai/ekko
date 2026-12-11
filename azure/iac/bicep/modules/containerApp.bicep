@@ -113,7 +113,7 @@ resource containerApp 'Microsoft.App/containerApps@2025-07-01' = {
             {
               type: 'Readiness'
               httpGet: {
-                path: '/health'
+                path: '/readiness'
                 port: targetPort
               }
               periodSeconds: 15
@@ -140,6 +140,11 @@ resource containerApp 'Microsoft.App/containerApps@2025-07-01' = {
   }
 }
 
+@description('Container App resource ID.')
 output containerAppId string = containerApp.id
+
+@description('Container App name.')
 output containerAppName string = containerApp.name
+
+@description('Container App ingress FQDN.')
 output containerAppFqdn string = containerApp.properties.configuration.ingress.fqdn

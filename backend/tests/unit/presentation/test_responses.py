@@ -56,7 +56,13 @@ class TestErrorResponses:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
-        assert examples == ["INTERNAL_ERROR"]
+        assert examples == ["INTERNAL_ERROR", "RESPONSE_VALIDATION_FAILURE"]
+
+    def test_documents_plain_text_body_limit_response(self) -> None:
+        """The app-wide 413 also documents the middleware's plain-text body."""
+        content = GLOBAL_ERROR_RESPONSES[status.HTTP_413_CONTENT_TOO_LARGE]["content"]
+
+        assert content["text/plain"]["example"] == "Content Too Large"
 
 
 @pytest.mark.unit

@@ -2,19 +2,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { LoadPromptCatalog } from "@/domain/models/prompt-catalog";
-import { PromptCatalogPage } from "@/presentation/pages/prompt-catalog-page";
+import type { LoadPromptCatalog } from "@/domain/models";
+import { PromptCatalogPanel } from "@/presentation/components/prompt-catalog-panel";
 
 function _renderPage(loadCatalog: LoadPromptCatalog) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <PromptCatalogPage loadCatalog={loadCatalog} />
+      <PromptCatalogPanel loadCatalog={loadCatalog} />
     </QueryClientProvider>,
   );
 }
 
-describe("PromptCatalogPage", () => {
+describe("PromptCatalogPanel", () => {
   it("loads keys first and refetches content when selected", async () => {
     const loadCatalog = vi.fn<LoadPromptCatalog>().mockImplementation(async (includeContent) => ({
       prompts: [

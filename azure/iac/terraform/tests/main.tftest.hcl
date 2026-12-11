@@ -24,6 +24,11 @@ run "dev_defaults" {
     condition     = length(azapi_resource.server_error_alert) == 0
     error_message = "Alerting must be disabled without alert_email."
   }
+
+  assert {
+    condition     = azapi_resource.container_environment.body.properties.appLogsConfiguration.destination == "azure-monitor"
+    error_message = "Container Apps logs must route through Azure Monitor, not a workspace shared key."
+  }
 }
 
 run "alerts_with_email" {

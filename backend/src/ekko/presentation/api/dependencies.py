@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from fastapi import (
-    Request,  # noqa: TC002  # FastAPI resolves dependency annotations at runtime
+    Request,  # noqa: TC002 - FastAPI resolves dependency annotations at runtime
 )
 
 from ekko.presentation.api.enums import StandardErrorDetail
