@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/lfr-ai/ekko/actions/workflows/ci.yml/badge.svg)](https://github.com/lfr-ai/ekko/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/lfr-ai/ekko/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/lfr-ai/ekko/actions/workflows/codeql-analysis.yml)
-[![codecov](https://codecov.io/gh/lfr-ai/ekko/branch/master/graph/badge.svg)](https://codecov.io/gh/lfr-ai/ekko)
+[![codecov](https://codecov.io/gh/lfr-ai/ekko/branch/main/graph/badge.svg)](https://codecov.io/gh/lfr-ai/ekko)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/lfr-ai/ekko/badge)](https://securityscorecards.dev/viewer/?uri=github.com/lfr-ai/ekko)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)

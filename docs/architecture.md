@@ -53,4 +53,4 @@ frontend/e2e/        # Playwright full-stack journeys against the real backend
 ```
 
 CI uploads backend and frontend coverage to Codecov on every push and pull
-request to `master` through OIDC from an upload-only job; no Codecov token is stored.
+request to `main` through OIDC from an upload-only job; no Codecov token is stored.

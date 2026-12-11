@@ -2,13 +2,13 @@ name: Playwright
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - 'frontend/**'
       - 'backend/**'
       - '.github/workflows/playwright.yml'
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
       - 'frontend/**'
       - 'backend/**'

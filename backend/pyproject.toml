@@ -46,8 +46,8 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/lfr-ai/ekko"
-Documentation = "https://github.com/lfr-ai/ekko/tree/master/docs"
-Changelog = "https://github.com/lfr-ai/ekko/blob/master/CHANGELOG.md"
+Documentation = "https://github.com/lfr-ai/ekko/tree/main/docs"
+Changelog = "https://github.com/lfr-ai/ekko/blob/main/CHANGELOG.md"
 Issues = "https://github.com/lfr-ai/ekko/issues"
 
 [dependency-groups]

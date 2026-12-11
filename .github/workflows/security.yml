@@ -2,9 +2,9 @@ name: Security Scan
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
   schedule:
     # Run every Monday at 3:17 AM UTC
     - cron: '17 3 * * 1'

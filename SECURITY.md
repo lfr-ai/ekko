@@ -15,7 +15,7 @@ public disclosure.
 
 ## Supported versions
 
-Ekko is pre-release (0.x). Only the latest commit on `master` and the newest
+Ekko is pre-release (0.x). Only the latest commit on `main` and the newest
 release, if one exists, receive security fixes.
 
 ## Deployment boundaries

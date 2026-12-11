@@ -2,13 +2,13 @@ name: Bicep validation
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - "azure/iac/bicep/**"
       - "azure/iac/policies/**"
       - ".github/workflows/bicep-validation.yml"
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
       - "azure/iac/bicep/**"
       - "azure/iac/policies/**"

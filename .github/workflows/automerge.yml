@@ -34,7 +34,7 @@ jobs:
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # A merge queued with GITHUB_TOKEN triggers no push workflows on master; a
+          # A merge queued with GITHUB_TOKEN triggers no push workflows on main; a
           # fine-grained token stored as a Dependabot secret does.
           GH_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN || secrets.GITHUB_TOKEN }}
         run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"

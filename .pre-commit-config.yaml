@@ -43,7 +43,7 @@ repos:
         args: [--fix=lf]
         exclude: ^\.secrets\.baseline$
       - id: no-commit-to-branch
-        args: [--branch, master]
+        args: [--branch, main]
         stages: [pre-push]
       - id: debug-statements
       - id: name-tests-test

@@ -2,13 +2,13 @@ name: Terraform validation
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - "azure/iac/terraform/**"
       - "azure/iac/policies/**"
       - ".github/workflows/terraform-validation.yml"
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
       - "azure/iac/terraform/**"
       - "azure/iac/policies/**"

@@ -141,7 +141,7 @@ jobs log in with OIDC through `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and
 `AZURE_SUBSCRIPTION_ID` secrets, with no stored Azure credentials. The `build`
 job binds no environment, so it reads **repository** secrets for an identity
 that only holds `AcrPush`, with a federated credential for
-`repo:<owner>/<repo>:ref:refs/heads/master`. The `deploy` job reads the
+`repo:<owner>/<repo>:ref:refs/heads/main`. The `deploy` job reads the
 **environment** secrets for an identity that may deploy, federated on
 `repo:<owner>/<repo>:environment:<dev|prod>`. Protect `prod` with required
 reviewers.
