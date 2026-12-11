@@ -8,7 +8,7 @@ VS Code Dev Container configuration for local development.
 2. When prompted, click **Reopen in Container** (or use the command palette:
    `Dev Containers: Reopen in Container`).
 3. The container builds from `Containerfile.dev` (Python 3.14, Node 24, Bun
-   1.4.5, uv 0.12.5, and Task 3.48.0). `post_create.py` installs project
+   1.4.5, uv 0.13.14, and Task 3.48.0). `post_create.py` installs project
    dependencies and the Playwright Chromium browser.
 4. Start development tasks from inside the container.
 

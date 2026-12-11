@@ -18,7 +18,7 @@ import { Switch } from "@/presentation/components/ui/switch";
 const _SKELETON_ROW_COUNT = 3;
 const _NUMERIC_VERSION = /^\d+$/;
 
-function formatVersion(version: string): string {
+function _formatVersion(version: string): string {
   return _NUMERIC_VERSION.test(version) ? `v${version}` : version;
 }
 
@@ -78,7 +78,7 @@ export function PromptCatalogPanel({ loadCatalog }: PromptCatalogPanelProps): Re
                   <h3 className="font-mono text-sm font-medium">{prompt.key}</h3>
                   {prompt.version !== undefined && (
                     <Badge className="font-mono" variant="outline">
-                      {formatVersion(prompt.version)}
+                      {_formatVersion(prompt.version)}
                     </Badge>
                   )}
                 </div>

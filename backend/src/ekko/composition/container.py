@@ -21,10 +21,10 @@ from ekko.config.enums import PIIPolicyProfile, PromptSource
 from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
     AudioStreamerController,
 )
-from ekko.infrastructure.clients.chat import ChatClient
+from ekko.infrastructure.clients.chat_client import ChatClient
 from ekko.infrastructure.clients.chat_router import ChatRouter
 from ekko.infrastructure.factories.stt_factory import create_azure_speech_stt
-from ekko.infrastructure.opentelemetry_metrics_adapter import (
+from ekko.infrastructure.telemetry.opentelemetry_metrics_adapter import (
     OpenTelemetryMetricsAdapter,
 )
 

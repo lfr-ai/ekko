@@ -1,5 +1,5 @@
-"""Infrastructure helper utilities (retry, resilience)."""
+"""Infrastructure helper utilities."""
 
-from ekko.infrastructure.helpers.retry import api_retry, http_retry
+from ekko.infrastructure.helpers.retry import api_retry
 
-__all__ = ["api_retry", "http_retry"]
+__all__ = ["api_retry"]

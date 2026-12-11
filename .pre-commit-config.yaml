@@ -139,7 +139,7 @@ repos:
   # Configuration Schemas
   # ---------------------------------------------------------------
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: a76b92851fc9eede9f9bc4073eb55202f34eb0df # frozen: 0.39.0
+    rev: a76b92851fc9eede9f9bc4073eb55202f34eb0df  # frozen: 0.39.0
     hooks:
       - id: check-github-workflows
       - id: check-dependabot
@@ -173,14 +173,6 @@ repos:
         language: system
         pass_filenames: false
         types_or: [python, pyi]
-
-      - id: check-frontend-architecture
-        name: check frontend architecture boundaries
-        entry: bun frontend/scripts/check-architecture.ts
-        language: system
-        pass_filenames: false
-        files: ^frontend/src/.*\.(ts|tsx)$
-        stages: [pre-commit]
 
       # Runs from src/ so the unpackaged `ekko` root is importable.
       - id: check-backend-architecture

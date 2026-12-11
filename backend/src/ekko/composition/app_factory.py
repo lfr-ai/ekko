@@ -26,6 +26,7 @@ from ekko.config.openapi_config import (
     OPENAPI_TITLE,
 )
 from ekko.core.correlation_context import current_request_id
+from ekko.core.enums import PIIEntityType
 from ekko.infrastructure.logging import (
     ContextInjectingFilter,
     JsonFormatter,
@@ -67,7 +68,9 @@ _BYTES_PER_KIB = 1024
 _GZIP_MINIMUM_SIZE_BYTES = _BYTES_PER_KIB
 # Fits hours of transcript text while bounding memory per request.
 _MAX_REQUEST_BODY_BYTES = _BYTES_PER_KIB * _BYTES_PER_KIB
-_CPR_LOG_PATTERN = next(pattern for pattern in PII_PATTERNS if pattern.name == "cpr")
+_CPR_LOG_PATTERN = next(
+    pattern for pattern in PII_PATTERNS if pattern.entity_type is PIIEntityType.CPR
+)
 
 
 def _redact_log_cpr(text: str) -> str:

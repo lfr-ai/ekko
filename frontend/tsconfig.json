@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable", "ESNext"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -17,11 +17,16 @@
     "exactOptionalPropertyTypes": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "useUnknownInCatchVariables": true,
     "paths": {
       "@/*": ["./src/*"]
     },
     "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src", "tests", "e2e", "scripts", ".storybook", "*.config.ts"],
+  "include": ["src", "tests", "e2e", ".storybook", "*.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

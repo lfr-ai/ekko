@@ -12,7 +12,7 @@ from functools import partial
 import logging
 from typing import TYPE_CHECKING, Final, Protocol
 
-from ekko.core.enums import AudioQueueName
+from ekko.core.enums import AudioChannel, AudioQueueName, SampleRate
 from ekko.core.exceptions import ConfigurationError, STTError
 from ekko.core.value_objects import SOURCE_MICROPHONE, SOURCE_SYSTEM, TranscriptSegment
 
@@ -62,8 +62,8 @@ class AzureSpeechSTT:
     16-bit mono PCM. Requires ``EKKO_SPEECH__KEY`` and ``EKKO_SPEECH__REGION``.
     """
 
-    _SAMPLE_RATE_HZ = 16000
-    _CHANNELS = 1
+    _SAMPLE_RATE_HZ = SampleRate.SR_16000
+    _CHANNELS = AudioChannel.MONO
     _BITS_PER_SAMPLE = 16
 
     def __init__(
@@ -71,19 +71,13 @@ class AzureSpeechSTT:
         *,
         settings: _AzureSpeechConfig,
         on_transcript: Callable[[TranscriptSegment], object] | None = None,
-        output_queue: asyncio.Queue[TranscriptSegment] | None = None,
-        emit_interim: bool = False,
     ):
         """Initialize Azure Speech STT service.
 
         Args:
             settings (_AzureSpeechConfig): Application configuration with Azure credentials.
             on_transcript (Callable[[TranscriptSegment], object] | None): Optional
-                callback invoked on each recognized transcript; sync or async.
-            output_queue (asyncio.Queue[TranscriptSegment] | None): Optional asyncio
-                queue to push transcripts into.
-            emit_interim (bool): If True, emit partial recognitions (recognizing event).
-                If False, emit only final recognitions (recognized event).
+                callback invoked on each final transcript; sync or async.
 
         Raises:
             STTError: If Azure Speech SDK is not installed.
@@ -94,8 +88,6 @@ class AzureSpeechSTT:
 
         self._settings: Final = settings
         self._on_transcript: Final = on_transcript
-        self._output_queue: Final = output_queue
-        self._emit_interim: Final = emit_interim
 
         self._recognizers: dict[str, speechsdk.SpeechRecognizer] = {}
         self._push_streams: dict[str, speechsdk.audio.PushAudioInputStream] = {}
@@ -210,7 +202,6 @@ class AzureSpeechSTT:
             )
 
             recognizer.recognized.connect(partial(self._on_recognized, queue_name))
-            recognizer.recognizing.connect(partial(self._on_recognizing, queue_name))
             recognizer.canceled.connect(partial(self._on_canceled, queue_name))
             recognizer.session_stopped.connect(
                 partial(self._on_session_stopped, queue_name)
@@ -230,13 +221,6 @@ class AzureSpeechSTT:
             self._emit_segment(queue_name=queue_name, result=result)
         elif result.reason == speechsdk.ResultReason.NoMatch:
             _logger.debug("No speech recognized", extra={"queue_name": queue_name})
-
-    def _on_recognizing(
-        self, queue_name: str, evt: speechsdk.SpeechRecognitionEventArgs
-    ) -> None:
-        """Emit interim (partial) recognition when enabled; SDK callback thread."""
-        if self._emit_interim and evt.result.text:
-            self._emit_segment(queue_name=queue_name, result=evt.result)
 
     def _on_canceled(
         self, queue_name: str, evt: speechsdk.SpeechRecognitionCanceledEventArgs
@@ -329,17 +313,12 @@ class AzureSpeechSTT:
             )
 
     async def _emit_transcript(self, transcript: TranscriptSegment) -> None:
-        """Emit a transcript to the callback and/or output queue."""
-        if self._on_transcript is not None:
-            try:
-                result = self._on_transcript(transcript)
-                if asyncio.iscoroutine(result):
-                    await result
-            except Exception:
-                _logger.exception("Transcript callback error")
-
-        if self._output_queue is not None:
-            try:
-                await self._output_queue.put(transcript)
-            except Exception:
-                _logger.exception("Transcript queue error")
+        """Pass a transcript to the callback, awaiting it when it is async."""
+        if self._on_transcript is None:
+            return
+        try:
+            result = self._on_transcript(transcript)
+            if asyncio.iscoroutine(result):
+                await result
+        except Exception:
+            _logger.exception("Transcript callback error")

@@ -108,14 +108,13 @@ tasks:
       - uv run cz changelog --dry-run
 
   lint:
-    desc: "Lint Python (Ruff, Xenon), YAML, and the frontend (Biome, layer boundaries)"
+    desc: "Lint Python (Ruff, Xenon), YAML, and the frontend (Biome, including layer boundaries)"
     cmds:
       - cd backend && uv run ruff check {{.PY_PATHS}}
       - cd backend && uv run ruff format --check {{.PY_PATHS}}
       - cd backend && uv run xenon --max-absolute=B --max-modules=B --max-average=A src
       - uv run yamllint -c .yamllint.yaml .
       - bun run --cwd frontend lint
-      - bun run --cwd frontend arch:check
 
   lint:api:
     desc: "Generate and lint the OpenAPI contract with Redocly"
@@ -137,9 +136,10 @@ tasks:
       - bun run --cwd frontend typecheck
 
   security:
-    desc: "Run the dependency vulnerability and license audit, and the secrets scan"
+    desc: "Run the backend and frontend dependency audits, and the secrets scan"
     cmds:
       - uv run python backend/scripts/dependency_audit.py
+      - cd frontend && bun audit
       - uv run detect-secrets scan --baseline .secrets.baseline
 
   agent-config:validate:

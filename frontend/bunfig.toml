@@ -3,5 +3,9 @@
 saveTextLockfile = true
 # Use Bun's native Windows/Linux backend and strict dependency isolation.
 backend = "hardlink"
-ignoreScripts = true
 linker = "isolated"
+# Supply-chain hardening: no lifecycle scripts, exact versions on `bun add`,
+# and skip versions published less than 3 days ago (seconds).
+ignoreScripts = true
+exact = true
+minimumReleaseAge = 259200

@@ -32,7 +32,7 @@
     },
     {
       "label": "lint",
-      "detail": "Ruff, Xenon, yamllint, Biome, layer boundaries (task lint).",
+      "detail": "Ruff, Xenon, yamllint, Biome with layer boundaries (task lint).",
       "args": ["lint"],
       "presentation": { "reveal": "silent" }
     },

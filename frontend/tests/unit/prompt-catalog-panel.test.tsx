@@ -1,18 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadPromptCatalog } from "@/domain/models";
 import { PromptCatalogPanel } from "@/presentation/components/prompt-catalog-panel";
-
-function _renderPage(loadCatalog: LoadPromptCatalog) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <PromptCatalogPanel loadCatalog={loadCatalog} />
-    </QueryClientProvider>,
-  );
-}
+import { render, screen, userEvent } from "../test-utils";
 
 describe("PromptCatalogPanel", () => {
   it("loads keys first and refetches content when selected", async () => {
@@ -26,7 +15,7 @@ describe("PromptCatalogPanel", () => {
       selector: "filesystem",
     }));
     const user = userEvent.setup();
-    _renderPage(loadCatalog);
+    render(<PromptCatalogPanel loadCatalog={loadCatalog} />);
 
     expect(await screen.findByRole("heading", { name: "summary_chunks" })).toBeInTheDocument();
     expect(screen.getByText("Source: filesystem")).toBeInTheDocument();
@@ -42,8 +31,12 @@ describe("PromptCatalogPanel", () => {
   });
 
   it("shows an empty state when no prompts are registered", async () => {
-    _renderPage(
-      vi.fn<LoadPromptCatalog>().mockResolvedValue({ prompts: [], selector: "langfuse" }),
+    render(
+      <PromptCatalogPanel
+        loadCatalog={vi
+          .fn<LoadPromptCatalog>()
+          .mockResolvedValue({ prompts: [], selector: "langfuse" })}
+      />,
     );
 
     expect(await screen.findByText("No prompts are registered.")).toBeInTheDocument();
@@ -51,7 +44,7 @@ describe("PromptCatalogPanel", () => {
 
   it("announces loading failures", async () => {
     const loadCatalog = vi.fn<LoadPromptCatalog>().mockRejectedValue(new Error("Unavailable"));
-    _renderPage(loadCatalog);
+    render(<PromptCatalogPanel loadCatalog={loadCatalog} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Unavailable");
   });

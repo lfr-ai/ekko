@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from ekko.ai.pii.patterns import PII_PATTERNS, PIIPattern
 from ekko.core.value_objects import AnonymizedText, PIIMatch
 
+if TYPE_CHECKING:
+    from ekko.core.enums import PIIEntityType
+
 _logger = logging.getLogger(__name__)
+
+# Regex detections are deterministic, so every match carries full confidence.
+_REGEX_MATCH_SCORE = 1.0
 
 
 class PIIAnonymizer:
@@ -24,16 +31,18 @@ class PIIAnonymizer:
         self,
         patterns: tuple[PIIPattern, ...] = PII_PATTERNS,
         *,
-        enabled_types: frozenset[str] | None = None,
+        enabled_types: frozenset[PIIEntityType] | None = None,
     ):
         """Select the PII patterns this anonymizer applies.
 
         Args:
             patterns (tuple[PIIPattern, ...]): Candidate detection patterns.
-            enabled_types (frozenset[str] | None): Pattern names to keep; ``None`` keeps all.
+            enabled_types (frozenset[PIIEntityType] | None): Entity types to keep; ``None`` keeps all.
         """
         if enabled_types is not None:
-            self._patterns = tuple(p for p in patterns if p.name in enabled_types)
+            self._patterns = tuple(
+                p for p in patterns if p.entity_type in enabled_types
+            )
         else:
             self._patterns = patterns
 
@@ -51,11 +60,11 @@ class PIIAnonymizer:
                     continue
                 matches.append(
                     PIIMatch(
-                        entity_type=pattern.name,
+                        entity_type=pattern.entity_type,
                         start=match.start(),
                         end=match.end(),
                         text=match.group(),
-                        score=1.0,
+                        score=_REGEX_MATCH_SCORE,
                     )
                 )
 

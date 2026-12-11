@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-const _BACKEND_URL = `http://127.0.0.1:${process.env.PLAYWRIGHT_BACKEND_PORT ?? "8001"}`;
-
-test("backend reports liveness", async ({ request }) => {
-  const response = await request.get(`${_BACKEND_URL}/health`);
+test("backend reports liveness", async ({ request }, testInfo) => {
+  const backendUrl = String(testInfo.config.metadata["backendUrl"]);
+  const response = await request.get(`${backendUrl}/health`);
 
   expect(response.ok()).toBe(true);
 });

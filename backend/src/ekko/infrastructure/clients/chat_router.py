@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Protocol, Self, final
 import litellm
 
 from ekko.core.exceptions import ConfigurationError
-from ekko.infrastructure.clients.chat import (
+from ekko.infrastructure.clients.chat_client import (
     _build_model_name,
     _build_provider_kwargs,
     _ChatProviderConfig,

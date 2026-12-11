@@ -16,12 +16,12 @@ Dependencies point inward:
 
 Dependencies follow:
 
-`domain → infrastructure → application → presentation → router`
+`domain → infrastructure → application`; `presentation` imports `domain` and `application`
+but never `infrastructure`.
 
-`lib` is a shared leaf. The dependency-free checker at
-`frontend/scripts/check-architecture.ts` enforces the boundary map.
+`lib` is a shared leaf. Biome `noRestrictedImports` overrides in `frontend/biome.json` enforce the boundary map.
 
 ## Composition roots
 
 - Backend: `ekko.composition.app_factory:create_app`
-- Frontend: `frontend/src/main.tsx`
+- Frontend: `frontend/src/bootstrap.tsx` (entry point `frontend/src/app.ts`)

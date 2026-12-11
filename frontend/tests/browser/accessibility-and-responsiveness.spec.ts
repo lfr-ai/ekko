@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 const _MOBILE_VIEWPORT = { width: 375, height: 812 };
 const _DESKTOP_VIEWPORT = { width: 1920, height: 1080 };
 
-async function expectCoreContent(page: Page): Promise<void> {
+async function _expectCoreContent(page: Page): Promise<void> {
   await expect(
     page.getByRole("heading", { level: 1, name: "Conversation summaries" }),
   ).toBeVisible();
@@ -41,13 +41,13 @@ test.describe("Accessibility and responsiveness", () => {
     await page.setViewportSize(_MOBILE_VIEWPORT);
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    await expectCoreContent(page);
+    await _expectCoreContent(page);
   });
 
   test("keeps core homepage content visible on desktop viewport", async ({ page }) => {
     await page.setViewportSize(_DESKTOP_VIEWPORT);
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    await expectCoreContent(page);
+    await _expectCoreContent(page);
   });
 });

@@ -11,21 +11,21 @@ import { Toaster } from "@/presentation/components/ui/sonner";
 import { TooltipProvider } from "@/presentation/components/ui/tooltip";
 import { HomePage } from "@/presentation/pages";
 
-const queryClient = new QueryClient({
+const _QUERY_CLIENT = new QueryClient({
   defaultOptions: {
     mutations: { retry: false },
     queries: { refetchOnWindowFocus: false, retry: 1 },
   },
 });
 
-const root = document.getElementById("root");
-if (!root) throw new Error("Ekko cannot start because the #root element is missing.");
+const _ROOT_ELEMENT = document.getElementById("root");
+if (!_ROOT_ELEMENT) throw new Error("Ekko cannot start because the #root element is missing.");
 
-createRoot(root).render(
+createRoot(_ROOT_ELEMENT).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="system" disableTransitionOnChange enableSystem>
-      <ErrorBoundary FallbackComponent={ErrorFallback} onReset={() => queryClient.clear()}>
-        <QueryClientProvider client={queryClient}>
+      <ErrorBoundary FallbackComponent={ErrorFallback} onReset={() => _QUERY_CLIENT.clear()}>
+        <QueryClientProvider client={_QUERY_CLIENT}>
           <TooltipProvider>
             <HomePage loadCatalog={apiClient.loadPromptCatalog} summarize={apiClient.summarize} />
             <Toaster />

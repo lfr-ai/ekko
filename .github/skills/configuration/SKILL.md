@@ -103,7 +103,7 @@ class _RepositoryConfig(Protocol):
 A component then reads `config.database.path`, `config.chat_provider.api_key`,
 etc. — never a flattened `config.database_path`. See
 `infrastructure/persistence/repositories/_base.py` (`_DatabaseConfig` +
-`_RepositoryConfig`) and `infrastructure/clients/chat.py` (`_ChatProviderConfig`
+`_RepositoryConfig`) and `infrastructure/clients/chat_client.py` (`_ChatProviderConfig`
 + `_ChatConfig`) for the two concrete shapes this takes.
 
 ## When `from_config` applies (and when it doesn't)

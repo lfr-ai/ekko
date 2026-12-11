@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError, apiClient } from "@/infrastructure/api";
 
-function stubFetch(body: unknown, status = 200) {
+function _stubFetch(body: unknown, status = 200) {
   const payload = typeof body === "string" ? body : JSON.stringify(body);
   const fetchMock = vi.fn().mockResolvedValue(new Response(payload, { status }));
   vi.stubGlobal("fetch", fetchMock);
@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe("apiClient.summarize", () => {
   it("posts the chunks and returns the summary", async () => {
-    const fetchMock = stubFetch({ summary: "A concise summary." });
+    const fetchMock = _stubFetch({ summary: "A concise summary." });
 
     const result = await apiClient.summarize(["First chunk.", "Second chunk."]);
 
@@ -27,7 +27,7 @@ describe("apiClient.summarize", () => {
   });
 
   it("surfaces the server-provided error detail and status", async () => {
-    stubFetch({ detail: "Request could not be processed" }, 422);
+    _stubFetch({ detail: "Request could not be processed" }, 422);
 
     const error = await apiClient.summarize(["Some text"]).catch((caught: unknown) => caught);
 
@@ -36,7 +36,7 @@ describe("apiClient.summarize", () => {
   });
 
   it("rejects a malformed success response", async () => {
-    stubFetch({ text: "x" });
+    _stubFetch({ text: "x" });
 
     await expect(apiClient.summarize(["Some text"])).rejects.toThrow(
       "Invalid response from /summarize.",
@@ -44,7 +44,7 @@ describe("apiClient.summarize", () => {
   });
 
   it("falls back to the status when the error body has no detail", async () => {
-    stubFetch("oops", 502);
+    _stubFetch("oops", 502);
 
     await expect(apiClient.summarize(["Some text"])).rejects.toThrow(
       "Request to /summarize failed with status 502.",
@@ -54,7 +54,7 @@ describe("apiClient.summarize", () => {
 
 describe("apiClient.loadPromptCatalog", () => {
   it("requests the catalog and omits absent optional fields", async () => {
-    const fetchMock = stubFetch({
+    const fetchMock = _stubFetch({
       prompts: [
         { content: "Summarize.", key: "summary_chunks", version: "3" },
         { content: null, key: "no_content", version: null },
@@ -81,13 +81,13 @@ describe("apiClient.loadPromptCatalog", () => {
     { label: "prompt without key", body: { prompts: [{ content: "x" }], selector: "s" } },
     { label: "non-array prompts", body: { prompts: {}, selector: "s" } },
   ])("rejects a $label payload", async ({ body }) => {
-    stubFetch(body);
+    _stubFetch(body);
 
     await expect(apiClient.loadPromptCatalog(false)).rejects.toThrow(/Invalid response/);
   });
 
   it("reports the status when the catalog request fails", async () => {
-    stubFetch("unavailable", 503);
+    _stubFetch("unavailable", 503);
 
     await expect(apiClient.loadPromptCatalog(false)).rejects.toThrow("failed with status 503");
   });

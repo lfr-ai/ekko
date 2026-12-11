@@ -19,10 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hidden `GET /readiness` alias of the health handler, used by the Container
   App readiness probe. Routers are registered through one aggregator
   (`presentation/api/router.py`), and the health module is now `routes/root.py`.
-- Storybook 11 component workbench with React-Vite integration, accessibility
-  audit addon, and CSF3 stories for core shadcn/ui primitives (Button, Badge,
-  Card, Label, Alert, Skeleton). Run `task frontend:storybook` to browse
-  components in isolation on port 6006.
+- Storybook 11 component workbench under `frontend/.storybook/` with the
+  accessibility addon, a global providers decorator (theme, TanStack Query,
+  tooltips, toasts), a light/dark theme toolbar, and stories for the Button
+  primitive and the feature components (home page, summarize panel, prompt
+  catalog, error fallback). Feature stories use typed fixtures instead of
+  network calls, and play functions cover the interactions. A Vitest suite
+  (`tests/unit/stories.test.tsx`) renders every story and runs its play
+  function through portable stories. Run `task frontend:storybook` to browse
+  components on port 6006.
 - zizmor GitHub Actions security audit as a pre-commit hook
   (`.github/zizmor.yml`), aligned with `lfr-ai/agent-kit`.
 - `GET /prompts?include_content=true` returns each prompt's resolved version
@@ -154,6 +159,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Bumped every SHA-pinned action to its latest release older than the 14-day
+  cooldown, with exact version comments: `checkout` v7.0.1, `setup-python`
+  v7.1.0, `setup-uv` v10.4.0, `upload-artifact` v7.0.2, `codeql-action`
+  v4.39.5, `trivy-action` v0.36.0 (post tag-hijack release), `scorecard-action`
+  v2.6.0, `azure/login` v3.1.0, and `sbom-action` v0.24.4.
+- Moved write permissions in the release, security, CodeQL, and Scorecard
+  workflows from workflow level to the job that needs them.
+- Dependabot now also updates frozen pre-commit hook revisions, groups uv
+  security updates, and uses valid `build(deps)`/`ci(deps)` commit prefixes;
+  dropped the unused `docker-compose` entry.
+- CI's security job and `task security` now run `bun audit`; dropped two stale
+  `pip-audit` ignores that no longer match any locked dependency.
+- Resolved all Dependabot security alerts on backend: upgraded `uv` to 0.13.14,
+  `certifi` to 2026.11.20, `aiohttp` to 3.14.5, `filelock` to 4.3.3,
+  `litellm` to 1.112.3, `msgpack` to 1.2.4, `virtualenv` to 21.16.0,
+  `setuptools` to 84.2.1, and `opentelemetry-api` to 1.45.3; tightened
+  `litellm`, `opentelemetry-api`, and `setuptools` lower bounds in
+  `backend/pyproject.toml` to enforce patched versions on future lockfiles.
 - The frontend summarize client validates the response shape at runtime, as the
   prompt catalog client does, instead of casting untrusted JSON; both share a
   `readErrorDetail` helper for error responses.
@@ -167,12 +190,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   closed (`PIIPolicyViolationError`, HTTP 422) instead of ever forwarding raw
   text.
 - Updated vulnerable backend runtime dependencies, including `aiohttp` 3.14.5,
-  LiteLLM 1.112.3, Strawberry GraphQL 0.345.3, and OpenTelemetry 1.46.1;
-  removed the obsolete settings constraint that prevented the LiteLLM update.
+  LiteLLM 1.112.3, and OpenTelemetry 1.45.3; Strawberry GraphQL, graphql-core,
+  and Mako dropped out of the dependency tree.
+- Pinned the dependency supply chain end to end. Backend runtime dependencies
+  are exact (`==`) like the dev tools, and `[tool.uv] required-version` matches
+  CI. `bunfig.toml` adds `exact` and a 3-day `minimumReleaseAge`, and every base
+  image in `docker/Containerfile` and `.devcontainer/Containerfile.dev` is pinned
+  by tag and `sha256` digest, as literal `FROM` lines so Dependabot can bump them.
+- CI passed the uv pin as `uv-version`, which `astral-sh/setup-uv` ignores; it
+  now uses `version: "0.13.14"`. The devcontainer base tag `1-3.14-bookworm` no
+  longer exists and is now `3.3.4-3.14-bookworm`.
 - Pinned every third-party GitHub Action across all workflows to an immutable
   commit SHA (with a version comment), closing a supply-chain tag-mutation gap.
-- Fixed `deploy-container-apps-acr.yml` watching the `main` branch while the
-  repository's actual branch is `master`, so the workflow could never trigger.
+- Renamed the default branch to `main` and aligned every workflow, hook, badge,
+  and doc reference with it.
 - `automerge.yml` now follows GitHub's Dependabot pattern: it checks the PR
   author, reads the update type from `dependabot/fetch-metadata`, and no
   longer interpolates the attacker-controlled PR title into a shell script.
@@ -186,6 +217,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- OpenTelemetry instruments and the `MetricsPort` adapter moved into the
+  `ekko.infrastructure.telemetry` package. LLM metrics use the
+  `opentelemetry-semantic-conventions` attribute keys (`gen_ai.operation.name`,
+  `gen_ai.token.type`, `error.type`), and failed requests report
+  `error.type=LLMError`. The semconv package is now a direct, exact-pinned
+  dependency.
+- CORS allows only the local frontend origins with `GET`/`POST`, the
+  `Content-Type` and `X-Request-ID` request headers, and no credentials; it
+  exposes `X-Request-ID` so browser clients can read it. `GET /prompts` now
+  documents its 503 `Prompt service error` response in OpenAPI.
+- The `ekko.cli.evaluator` CLI keys prompts by the `Prompt` enum and returns
+  typed `BacktestMetadata`/`PromptVersion` dataclasses. The evaluator and
+  prompts CLIs exit with status 1 and a one-line message on any `EkkoError`,
+  and `send_tcp` does the same on connection errors; `send` is keyword-only.
+- `infrastructure/clients/chat.py` is renamed `chat_client.py` to match the
+  `ChatClient` class and its `chat_router.py` sibling. The Azure Speech audio
+  format uses the core `SampleRate` and `AudioChannel` enums, and the STT
+  factory no longer swallows construction errors.
+- Frontend layer boundaries are enforced by Biome `noRestrictedImports`
+  overrides instead of the custom `scripts/check-architecture.ts` script.
+  Biome also enforces `noDefaultExport`, `noImportCycles`, `noNonNullAssertion`,
+  and a three-parameter limit.
+- Stricter frontend `tsconfig`: `noUnusedLocals`, `noUnusedParameters`,
+  `noImplicitOverride`, and `noPropertyAccessFromIndexSignature`. Vite uses
+  `strictPort` and hidden source maps.
+- Frontend naming follows the kris conventions: module-private helpers are
+  `_`-prefixed (`_splitIntoChunks`, `_formatVersion`, test and story helpers),
+  types are never prefixed, and the composition-root constants in
+  `bootstrap.tsx` are `_QUERY_CLIENT` and `_ROOT_ELEMENT`. The full-stack
+  Playwright spec reads the backend URL from the config `metadata` instead of
+  duplicating its default port.
+- Frontend unit tests are flat under `tests/unit/` and share one
+  `tests/test-utils.tsx` render helper. `src/vite-env.d.ts` is renamed to
+  `src/env.d.ts`.
+- PII detections are typed with the `PIIEntityType` enum. `PIIPattern.entity_type`, `PIIMatch`
+  fields and `PIIAnonymizer(enabled_types=...)` now take enum members instead of free strings.
+  The evaluator and prompt CLIs dispatch through argparse `set_defaults(handler=...)`, and the
+  evaluator now requires a subcommand instead of crashing. Audio-sender connection failures
+  catch `OSError` only.
 - Domain values typed as enums and errors raised through the custom hierarchy: `PIIPolicyProfile`
   (`EKKO_PII_POLICY_PROFILE` now rejects unknown values at startup), `PIIPolicyErrorCode`,
   `LLMOperation` for GenAI metrics, and `ASGIScopeType`/`ASGIMessageType` for the middleware.
@@ -411,6 +481,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The unused `http_retry` policy, the never-wired Azure Speech `output_queue`
+  and `emit_interim` options (with their interim-result handler), and the empty
+  `application/handlers` package.
 - `azure/scripts/deploy.azcli`, an unreferenced Bash script that duplicated the
   GitHub deployment workflow and ignored its digest pinning and Terraform option.
 - Unreferenced `backend/scripts/run_device_probe.py`, the dead

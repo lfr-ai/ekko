@@ -24,7 +24,7 @@ class ChatClientPort(Protocol):
     async def complete(self, *, messages: Sequence[ChatMessage]) -> ChatCompletion: ...
 
 
-# infrastructure/clients/chat.py — the only module that imports litellm
+# infrastructure/clients/chat_client.py — the only module that imports litellm
 class ChatClient(ChatClientPort):
     """Chat client implementing ChatClientPort via LiteLLM."""
 ```

@@ -1,9 +1,6 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/presentation/components/ui/tooltip";
 import { HomePage } from "@/presentation/pages";
+import { render, screen, userEvent } from "../test-utils";
 
 describe("HomePage", () => {
   it("renders the summarize view and switches to the prompt catalog", async () => {
@@ -13,13 +10,7 @@ describe("HomePage", () => {
       selector: "filesystem",
     });
 
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <TooltipProvider>
-          <HomePage loadCatalog={loadCatalog} summarize={vi.fn()} />
-        </TooltipProvider>
-      </QueryClientProvider>,
-    );
+    render(<HomePage loadCatalog={loadCatalog} summarize={vi.fn()} />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Conversation summaries" }),

@@ -1,11 +1,10 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const _COVERAGE_THRESHOLD_PERCENT = 60;
 
 export default defineConfig({
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: { "@": `${import.meta.dirname}/src` },
   },
   test: {
     globals: true,

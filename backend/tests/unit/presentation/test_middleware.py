@@ -12,6 +12,7 @@ import pytest
 from ekko.core.correlation_context import current_request_id
 from ekko.presentation.api.middleware.access_log import ACCESS_LOGGER_NAME
 from ekko.presentation.api.middleware.correlation import REQUEST_ID_HEADER
+from ekko.presentation.api.middleware.cors import setup_cors
 from ekko.presentation.api.middleware.security_headers import SECURITY_HEADERS
 from ekko.presentation.api.middleware.stack import CorrelatedFastAPI
 
@@ -120,3 +121,48 @@ def test_access_log_records_500_for_unhandled_error(
 
     (record,) = [r for r in caplog.records if r.name == ACCESS_LOGGER_NAME]
     assert record.__dict__["http_status"] == status.HTTP_500_INTERNAL_SERVER_ERROR
+
+
+@pytest.mark.parametrize(
+    ("method", "origin", "allowed"),
+    [
+        ("POST", "http://localhost:5173", True),
+        ("DELETE", "http://localhost:5173", False),
+        ("POST", "https://evil.example", False),
+    ],
+)
+def test_cors_preflight_allows_only_local_origins_and_used_methods(
+    *, method: str, origin: str, allowed: bool
+) -> None:
+    """Answer preflights only for local frontend origins and GET/POST."""
+    app = CorrelatedFastAPI()
+    setup_cors(app)
+
+    with TestClient(app) as cors_client:
+        response = cors_client.options(
+            "/anything",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": method,
+                "Access-Control-Request-Headers": REQUEST_ID_HEADER,
+            },
+        )
+
+    is_allowed = response.status_code == status.HTTP_200_OK
+    assert is_allowed is allowed
+    assert "access-control-allow-credentials" not in response.headers
+
+
+def test_cors_exposes_request_id_to_local_origin() -> None:
+    """Let browser clients read the correlation id on cross-origin responses."""
+    app = CorrelatedFastAPI()
+    setup_cors(app)
+
+    @app.get("/ping")
+    async def ping() -> dict[str, bool]:
+        return {"ok": True}
+
+    with TestClient(app) as cors_client:
+        response = cors_client.get("/ping", headers={"Origin": "http://localhost:5173"})
+
+    assert REQUEST_ID_HEADER in response.headers["access-control-expose-headers"]

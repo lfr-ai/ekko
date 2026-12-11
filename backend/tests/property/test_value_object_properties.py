@@ -3,6 +3,7 @@
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from ekko.core.enums import PIIEntityType
 from ekko.core.value_objects import (
     AnonymizedText,
     AudioChunk,
@@ -62,7 +63,9 @@ class TestAnonymizedTextProperties:
     @settings(max_examples=50)
     def test_has_pii_when_matches_present(self, text: str) -> None:
         """AnonymizedText with matches should report has_pii."""
-        match = PIIMatch(entity_type="test", start=0, end=1, text="x", score=1.0)
+        match = PIIMatch(
+            entity_type=PIIEntityType.EMAIL, start=0, end=1, text="x", score=1.0
+        )
         result = AnonymizedText(
             original_text=text, anonymized_text=text, pii_matches=(match,)
         )

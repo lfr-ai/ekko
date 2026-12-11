@@ -13,9 +13,10 @@ import sys
 
 _DEFAULT_HOST = "127.0.0.1"
 _DEFAULT_PORT = 8800
+_EXIT_FAILURE = 1
 
 
-async def send(host: str, port: int, queue: str, data: bytes) -> None:
+async def send(*, host: str, port: int, queue: str, data: bytes) -> None:
     """Send a payload to the TCP queue server."""
     _reader, writer = await asyncio.open_connection(host, port)
     try:
@@ -29,7 +30,9 @@ async def send(host: str, port: int, queue: str, data: bytes) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     """Parse arguments and send a payload to the queue server."""
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description="Send a payload to the TCP queue server"
+    )
     parser.add_argument("--host", default=_DEFAULT_HOST)
     parser.add_argument("--port", type=int, default=_DEFAULT_PORT)
     parser.add_argument("--queue", required=True)
@@ -42,7 +45,10 @@ def main(argv: list[str] | None = None) -> None:
     else:
         data = sys.stdin.buffer.read()
 
-    asyncio.run(send(args.host, args.port, args.queue, data))
+    try:
+        asyncio.run(send(host=args.host, port=args.port, queue=args.queue, data=data))
+    except OSError as exc:
+        parser.exit(_EXIT_FAILURE, f"{parser.prog}: error: {exc}\n")
 
 
 if __name__ == "__main__":

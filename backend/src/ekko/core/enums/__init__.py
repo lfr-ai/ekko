@@ -15,12 +15,13 @@ from ekko.core.enums.audio import (
     StreamReply,
 )
 from ekko.core.enums.messaging import RecognitionMode
-from ekko.core.enums.pii import PIIPolicyErrorCode
+from ekko.core.enums.pii import PIIEntityType, PIIPolicyErrorCode
 
 __all__ = [
     "AudioChannel",
     "AudioQueueName",
     "LLMOperation",
+    "PIIEntityType",
     "PIIPolicyErrorCode",
     "Prompt",
     "RecognitionMode",

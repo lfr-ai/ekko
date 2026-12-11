@@ -3,7 +3,7 @@
 from langfuse.model import TemplateParser
 import pytest
 
-from ekko.core.enums import Prompt
+from ekko.core.enums import PIIEntityType, Prompt
 from ekko.core.value_objects import (
     AnonymizedText,
     AudioChunk,
@@ -85,8 +85,10 @@ class TestPIIMatch:
 
     def test_fields_are_preserved(self) -> None:
         """PII match fields are preserved."""
-        match = PIIMatch(entity_type="email", start=0, end=5, text="x@y.z", score=1.0)
-        assert match.entity_type == "email"
+        match = PIIMatch(
+            entity_type=PIIEntityType.EMAIL, start=0, end=5, text="x@y.z", score=1.0
+        )
+        assert match.entity_type is PIIEntityType.EMAIL
 
 
 class TestAnonymizedText:
@@ -100,7 +102,7 @@ class TestAnonymizedText:
     def test_matches_mark_text_as_pii(self) -> None:
         """PII matches mark text as containing PII."""
         match = PIIMatch(
-            entity_type="email", start=0, end=10, text="a@b.com", score=1.0
+            entity_type=PIIEntityType.EMAIL, start=0, end=10, text="a@b.com", score=1.0
         )
         result = AnonymizedText(
             original_text="a@b.com test",

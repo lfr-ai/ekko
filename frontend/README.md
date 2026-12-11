@@ -13,6 +13,7 @@ Run `task bootstrap` from the repository root before using package scripts.
 - `lib/`: small shared utilities
 
 Each layer folder exposes an `index.ts` barrel; import from it, not from individual files.
+Biome `noRestrictedImports` overrides in `biome.json` enforce the layer boundaries.
 `src/app.ts` is the entry point; `src/bootstrap.tsx` is the composition root that wires
 providers and injects `apiClient` methods into `presentation/pages/home-page.tsx`.
 Add shadcn primitives with `bun run ui:add <component>`; compose application
@@ -29,18 +30,21 @@ behavior outside `src/presentation/components/ui/`.
 ## Component workbench
 
 Browse UI components in isolation with Storybook: `task frontend:storybook`
-runs the dev server on port 6006. Stories are colocated next to components as
-`*.stories.tsx` and use typed CSF3 format.
+runs the dev server on port 6006. Stories live in `.storybook/stories/` as
+typed CSF3 `*.stories.tsx` files. A global decorator in `.storybook/preview.tsx`
+supplies the app providers and a light/dark theme toolbar. Feature stories use
+the fixtures in `.storybook/stories/fixtures.ts`, so they make no network calls.
+`tests/unit/stories.test.tsx` renders every story in Vitest and runs its play
+function.
 
 ## Quality Checks
 
 Run these before merging:
 
-- `bun run lint`
+- `bun run lint` (Biome, including layer boundaries)
 - `bun run typecheck`
 - `bun run test` (Vitest component and client tests)
 - `bun run test:coverage`
-- `bun run arch:check`
 - `bun run build`
 - `task frontend:storybook:build` (verify Storybook compiles)
 - `bun run test:browser` (mocked browser journeys; Vite only, no backend)

@@ -11,7 +11,7 @@ import sys
 from typing import TYPE_CHECKING, Final, Protocol
 
 from ekko.core.enums import StreamCommand
-from ekko.infrastructure.metrics import AUDIO_STREAMS_ACTIVE
+from ekko.infrastructure.telemetry.instruments import AUDIO_STREAMS_ACTIVE
 
 if TYPE_CHECKING:
     from asyncio.subprocess import Process

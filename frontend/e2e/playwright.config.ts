@@ -1,12 +1,15 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // Full-stack suite: real FastAPI backend behind the Vite proxy; no API mocks.
-const _CONFIG_DIR = dirname(fileURLToPath(import.meta.url));
+const _CONFIG_DIR = import.meta.dirname;
 const _BACKEND_DIR = resolve(_CONFIG_DIR, "../../backend");
-const _BACKEND_PORT = Number(process.env.PLAYWRIGHT_BACKEND_PORT ?? "8001");
-const _FRONTEND_PORT = Number(process.env.PLAYWRIGHT_FULLSTACK_PORT ?? "4175");
+const _DEFAULT_BACKEND_PORT = 8001;
+const _DEFAULT_FRONTEND_PORT = 4175;
+const _BACKEND_PORT = Number(process.env["PLAYWRIGHT_BACKEND_PORT"] ?? _DEFAULT_BACKEND_PORT);
+const _FRONTEND_PORT = Number(process.env["PLAYWRIGHT_FULLSTACK_PORT"] ?? _DEFAULT_FRONTEND_PORT);
+const _IS_CI = Boolean(process.env["CI"]);
+const _BACKEND_URL = `http://127.0.0.1:${_BACKEND_PORT}`;
 const _FRONTEND_URL = `http://127.0.0.1:${_FRONTEND_PORT}`;
 const _TEST_TIMEOUT_MS = 60_000;
 const _CI_RETRIES = 2;
@@ -16,10 +19,12 @@ const _BACKEND_STARTUP_TIMEOUT_MS = 300_000;
 
 export default defineConfig({
   testDir: _CONFIG_DIR,
+  // Specs read the backend origin from here instead of duplicating its port.
+  metadata: { backendUrl: _BACKEND_URL },
   timeout: _TEST_TIMEOUT_MS,
   fullyParallel: false,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? _CI_RETRIES : 0,
+  forbidOnly: _IS_CI,
+  retries: _IS_CI ? _CI_RETRIES : 0,
   workers: 1,
   reporter: [["list"], ["html", { open: "never", outputFolder: "../playwright-report/fullstack" }]],
   outputDir: "../test-results/fullstack",
@@ -41,7 +46,7 @@ export default defineConfig({
         EKKO_LOG_TO_FILE: "false",
         EKKO_PROMPTS__SOURCE: "filesystem",
       },
-      url: `http://127.0.0.1:${_BACKEND_PORT}/health`,
+      url: `${_BACKEND_URL}/health`,
       reuseExistingServer: false,
       timeout: _BACKEND_STARTUP_TIMEOUT_MS,
     },

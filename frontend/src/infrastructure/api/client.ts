@@ -29,11 +29,12 @@ export class ApiClientError extends Error {
   }
 }
 
+type RequestOptions = RequestInit & { timeoutMs?: number };
+
 async function _request<T>(
   url: string,
-  init: RequestInit,
   schema: z.ZodMiniType<T>,
-  timeoutMs = _REQUEST_TIMEOUT_MS,
+  { timeoutMs = _REQUEST_TIMEOUT_MS, ...init }: RequestOptions,
 ): Promise<T> {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   const body: unknown = await response.json().catch(() => null);
@@ -51,25 +52,20 @@ async function _request<T>(
 
 export const apiClient = {
   async summarize(chunks: ReadonlyArray<string>): Promise<SummarizeResult> {
-    return _request(
-      "/summarize",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chunks }),
-      },
-      _SummarizeResponseSchema,
-      _SUMMARIZE_TIMEOUT_MS,
-    );
+    return _request("/summarize", _SummarizeResponseSchema, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chunks }),
+      timeoutMs: _SUMMARIZE_TIMEOUT_MS,
+    });
   },
 
   async loadPromptCatalog(includeContent: boolean): Promise<PromptCatalog> {
     const query = new URLSearchParams({ include_content: String(includeContent) });
-    const data = await _request(
-      `/prompts?${query}`,
-      { method: "GET", headers: { Accept: "application/json" } },
-      _PromptsResponseSchema,
-    );
+    const data = await _request(`/prompts?${query}`, _PromptsResponseSchema, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
     return {
       selector: data.selector,
       prompts: data.prompts.map(({ key, content, version }) => ({

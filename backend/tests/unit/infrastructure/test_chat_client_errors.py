@@ -15,7 +15,7 @@ from ekko.config.enums import ChatProvider
 from ekko.config.settings.chat import ChatSettings
 from ekko.core.exceptions import LLMError
 from ekko.core.ports.external.metrics_port import MetricsPort
-from ekko.infrastructure.clients.chat import ChatClient
+from ekko.infrastructure.clients.chat_client import ChatClient
 from ekko.infrastructure.clients.chat_router import ChatRouter
 
 
@@ -76,7 +76,8 @@ def test_chat_rejects_unexpected_provider_result() -> None:
 
     with (
         patch(
-            "ekko.infrastructure.clients.chat.litellm.completion", return_value=object()
+            "ekko.infrastructure.clients.chat_client.litellm.completion",
+            return_value=object(),
         ),
         pytest.raises(LLMError, match="non-streaming request"),
     ):
@@ -125,7 +126,7 @@ class TestRouterFallbackBehavior:
         client = ChatClient(settings=settings, router=router)
 
         with patch(
-            "ekko.infrastructure.clients.chat.litellm.completion",
+            "ekko.infrastructure.clients.chat_client.litellm.completion",
             return_value=_response("direct"),
         ) as direct_completion:
             routed = client.chat(
@@ -165,7 +166,7 @@ class TestRetryExceptionHandling:
         )
 
         with patch(
-            "ekko.infrastructure.clients.chat.litellm.completion",
+            "ekko.infrastructure.clients.chat_client.litellm.completion",
             side_effect=[failure, failure, _response("recovered")],
         ) as completion:
             result = client.chat(
@@ -195,7 +196,7 @@ class TestRetryExceptionHandling:
 
         with (
             patch(
-                "ekko.infrastructure.clients.chat.litellm.completion",
+                "ekko.infrastructure.clients.chat_client.litellm.completion",
                 side_effect=failure,
             ) as completion,
             pytest.raises(LLMError, match="provider request failed"),
@@ -221,7 +222,7 @@ class TestProviderCredentialResolution:
         )
 
         with patch(
-            "ekko.infrastructure.clients.chat.litellm.completion",
+            "ekko.infrastructure.clients.chat_client.litellm.completion",
             return_value=_response("response"),
         ) as completion:
             ChatClient(settings=settings).chat(
@@ -246,7 +247,7 @@ class TestProviderCredentialResolution:
         response = _response("response")
 
         with patch(
-            "ekko.infrastructure.clients.chat.litellm.completion",
+            "ekko.infrastructure.clients.chat_client.litellm.completion",
             return_value=response,
         ) as completion:
             ChatClient(settings=settings).chat(
@@ -271,7 +272,7 @@ class TestProviderCredentialResolution:
         )
 
         with patch(
-            "ekko.infrastructure.clients.chat.litellm.completion",
+            "ekko.infrastructure.clients.chat_client.litellm.completion",
             return_value=_response("response"),
         ) as completion:
             ChatClient(settings=settings).chat(
@@ -303,11 +304,11 @@ class TestMetricsPortIntegration:
 
         with (
             patch(
-                "ekko.infrastructure.clients.chat.litellm.completion",
+                "ekko.infrastructure.clients.chat_client.litellm.completion",
                 return_value=response,
             ),
             patch(
-                "ekko.infrastructure.clients.chat.litellm.completion_cost",
+                "ekko.infrastructure.clients.chat_client.litellm.completion_cost",
                 return_value=0.02,
             ),
         ):
@@ -336,11 +337,11 @@ class TestMetricsPortIntegration:
 
         with (
             patch(
-                "ekko.infrastructure.clients.chat.litellm.completion",
+                "ekko.infrastructure.clients.chat_client.litellm.completion",
                 return_value=response,
             ),
             patch(
-                "ekko.infrastructure.clients.chat.litellm.completion_cost",
+                "ekko.infrastructure.clients.chat_client.litellm.completion_cost",
                 side_effect=Exception("model not mapped"),
             ),
         ):
@@ -369,7 +370,7 @@ class TestMetricsPortIntegration:
         with (
             patch("tenacity.nap.time.sleep", lambda _seconds: None),
             patch(
-                "ekko.infrastructure.clients.chat.litellm.completion",
+                "ekko.infrastructure.clients.chat_client.litellm.completion",
                 side_effect=failure,
             ),
             pytest.raises(LLMError, match="provider request failed"),

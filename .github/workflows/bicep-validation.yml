@@ -35,13 +35,14 @@ jobs:
         working-directory: azure/iac/bicep
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install Bicep CLI
         run: |
-          curl -fsSLo "$RUNNER_TEMP/bicep" "https://github.com/Azure/bicep/releases/download/${BICEP_VERSION}/bicep-linux-x64"
+          release_url="https://github.com/Azure/bicep/releases/download/${BICEP_VERSION}"
+          curl -fsSLo "$RUNNER_TEMP/bicep" "${release_url}/bicep-linux-x64"
           echo "${BICEP_SHA256}  $RUNNER_TEMP/bicep" | sha256sum --check
           chmod +x "$RUNNER_TEMP/bicep"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"

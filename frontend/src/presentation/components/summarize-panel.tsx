@@ -29,18 +29,18 @@ interface SummarizePanelProps {
   readonly summarize: SummarizeChunks;
 }
 
-function splitIntoChunks(transcript: string): string[] {
+function _splitIntoChunks(transcript: string): string[] {
   return transcript
     .split(_CHUNK_SEPARATOR)
     .map((chunk) => chunk.trim())
     .filter((chunk) => chunk.length > 0);
 }
 
-function pluralize(count: number, noun: string): string {
+function _pluralize(count: number, noun: string): string {
   return `${_NUMBER_FORMAT.format(count)} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-async function copyToClipboard(text: string): Promise<boolean> {
+async function _copyToClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     toast.success("Summary copied to clipboard");
@@ -58,7 +58,7 @@ export function SummarizePanel({ summarize }: SummarizePanelProps): React.JSX.El
   const transcriptId = useId();
   const summaryHeadingId = useId();
 
-  const chunks = splitIntoChunks(transcript);
+  const chunks = _splitIntoChunks(transcript);
   const canSubmit = chunks.length > 0 && !mutation.isPending;
   const hasInput = transcript.length > 0;
 
@@ -91,7 +91,7 @@ export function SummarizePanel({ summarize }: SummarizePanelProps): React.JSX.El
   }
 
   async function handleCopy(summary: string): Promise<void> {
-    setCopied(await copyToClipboard(summary));
+    setCopied(await _copyToClipboard(summary));
   }
 
   return (
@@ -120,7 +120,8 @@ export function SummarizePanel({ summarize }: SummarizePanelProps): React.JSX.El
           </CardContent>
           <CardFooter className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground tabular-nums">
-              {pluralize(chunks.length, "paragraph")} · {pluralize(transcript.length, "character")}
+              {_pluralize(chunks.length, "paragraph")} ·{" "}
+              {_pluralize(transcript.length, "character")}
             </p>
             <div className="flex items-center gap-2">
               <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">

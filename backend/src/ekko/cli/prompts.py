@@ -17,8 +17,10 @@ from ekko.ai.prompts.langfuse_prompt_client import LangfusePromptClient
 from ekko.composition.container import Container
 from ekko.config.base import get_config
 from ekko.core.enums import Prompt
+from ekko.core.exceptions import EkkoError
 
 _JSON_INDENT = 2
+_EXIT_FAILURE = 1
 
 
 def _emit_json(payload: object) -> None:
@@ -69,7 +71,7 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser(
         "show",
         help="Show the resolved version of every prompt for the configured source",
-    )
+    ).set_defaults(handler=lambda _args: _show())
     push_parser = subparsers.add_parser(
         "push", help="Publish bundled templates to Langfuse as new versions"
     )
@@ -83,17 +85,25 @@ def _build_parser() -> argparse.ArgumentParser:
     push_parser.add_argument(
         "--message", help="Commit message recorded in the Langfuse version history"
     )
+    push_parser.set_defaults(
+        handler=lambda args: _push(
+            labels=args.labels, message=args.message, parser=push_parser
+        )
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Run the prompt management CLI with ``argv``, defaulting to ``sys.argv``."""
+    """Run the prompt management CLI with ``argv``, defaulting to ``sys.argv``.
+
+    Domain failures exit with status 1 and a one-line error instead of a traceback.
+    """
     parser = _build_parser()
     args = parser.parse_args(argv)
-    if args.command == "push":
-        _push(labels=args.labels, message=args.message, parser=parser)
-        return
-    _show()
+    try:
+        args.handler(args)
+    except EkkoError as exc:
+        parser.exit(_EXIT_FAILURE, f"{parser.prog}: error: {exc}\n")
 
 
 if __name__ == "__main__":

@@ -33,3 +33,17 @@ release, if one exists, receive security fixes.
 - Provide secrets through environment variables (see `.env.example`), your
   platform's secret store, or a secret manager. Never commit secrets;
   `detect-secrets` runs on every commit.
+
+## Supply chain
+
+- Dependencies are exact-pinned and installed only from hashed lockfiles
+  (`uv sync --locked`, `bun install --frozen-lockfile`). Bun never runs
+  install scripts and skips releases younger than three days.
+- GitHub Actions and pre-commit hooks are pinned by commit SHA, and container
+  base images by digest.
+- Dependabot updates every pinned ecosystem (uv, Bun, Actions, pre-commit
+  hooks, images, dev container features, and Terraform providers) after a
+  14-day cooldown; security updates skip the cooldown. CI runs `pip-audit` and
+  `bun audit`.
+- Workflows default to `permissions: {}` or read-only `contents`, grant write
+  scopes per job, and never persist checkout credentials.

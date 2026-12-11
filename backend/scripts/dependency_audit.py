@@ -10,13 +10,6 @@ import tempfile
 
 _BACKEND_PROJECT_DIRECTORY = Path(__file__).resolve().parents[1]
 
-_IGNORED_VULNERABILITIES = (
-    # Ignored while upstream transitive dependency graph remains unresolved.
-    "GHSA-xf7x-x43h-rpqh",
-    # Ignored while upstream transitive dependency graph remains unresolved.
-    "PYSEC-2026-311",
-)
-
 
 def _run(*command: str) -> None:
     subprocess.run(
@@ -34,11 +27,6 @@ def _run_dependency_audit() -> int:
     """
     with tempfile.TemporaryDirectory(prefix="ekko-dependency-audit-") as directory:
         requirements_path = Path(directory) / "requirements.txt"
-        ignore_arguments = [
-            argument
-            for vulnerability in _IGNORED_VULNERABILITIES
-            for argument in ("--ignore-vuln", vulnerability)
-        ]
         try:
             subprocess.run(
                 [
@@ -62,7 +50,6 @@ def _run_dependency_audit() -> int:
                 "on",
                 "--no-deps",
                 "--disable-pip",
-                *ignore_arguments,
             )
             _run("pip-licenses", "--summary")
         except subprocess.CalledProcessError:

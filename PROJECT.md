@@ -64,7 +64,9 @@ Project-specific overlay for the portable agent configuration.
 - Validate the local policy explicitly with
   `apm policy status --policy-source ./apm-policy.yml --check`; an unqualified
   policy-status command discovers organization policy, not this local file.
-- Install requires the pinned agent-kit tag (`v0.1.0`) to be published.
+- Install requires the pinned agent-kit tag (`v0.1.0`) to be published. The
+  profiles pin their bundles at that tag too, so a commit-SHA pin in `apm.yml`
+  still fails on the transitive refs; generate `apm.lock.yaml` after the tag exists.
 - agent-kit's `platform-kit-runtime` Python package is not adopted: it is
   unpublished, and ekko keeps its own logging, problem-details, and middleware.
 

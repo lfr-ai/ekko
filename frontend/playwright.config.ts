@@ -1,7 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Mocked browser suite: Vite only, every API call is answered by tests/browser/fixtures.ts.
-const _FRONTEND_PORT = Number(process.env.PLAYWRIGHT_FRONTEND_PORT ?? "4173");
+const _DEFAULT_FRONTEND_PORT = 4173;
+const _FRONTEND_PORT = Number(process.env["PLAYWRIGHT_FRONTEND_PORT"] ?? _DEFAULT_FRONTEND_PORT);
+const _IS_CI = Boolean(process.env["CI"]);
 const _BASE_URL = `http://127.0.0.1:${_FRONTEND_PORT}`;
 const _TEST_TIMEOUT_MS = 45_000;
 const _EXPECT_TIMEOUT_MS = 5_000;
@@ -16,9 +18,9 @@ export default defineConfig({
   timeout: _TEST_TIMEOUT_MS,
   expect: { timeout: _EXPECT_TIMEOUT_MS },
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? _CI_RETRIES : 0,
-  workers: process.env.CI ? 1 : _LOCAL_WORKERS,
+  forbidOnly: _IS_CI,
+  retries: _IS_CI ? _CI_RETRIES : 0,
+  workers: _IS_CI ? 1 : _LOCAL_WORKERS,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: _BASE_URL,
@@ -32,7 +34,7 @@ export default defineConfig({
   webServer: {
     command: `bun run vite --host 127.0.0.1 --port ${_FRONTEND_PORT} --strictPort`,
     url: _BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !_IS_CI,
     timeout: _FRONTEND_STARTUP_TIMEOUT_MS,
   },
   projects: [

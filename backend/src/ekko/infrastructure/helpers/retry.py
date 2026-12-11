@@ -1,13 +1,8 @@
-"""Retry and backoff policy utilities.
+"""Retry policy for LLM provider calls.
 
-Uses tenacity for production-grade retry logic with exponential backoff.
-Provides two retry policies:
-- ``http_retry``: General HTTP operations (shorter backoff)
-- ``api_retry``: LLM/AI API operations (longer backoff for rate limits)
-
-Transient exceptions from HTTP clients and LLM providers (LiteLLM) are retried.
-Exhausted retries will be caught and translated to provider-neutral Core LLMError
-at the adapter boundary (see chat.py).
+``api_retry`` retries transient network and LiteLLM provider failures with
+exponential backoff sized for rate limits. Exhausted retries re-raise the last
+exception; the chat adapter translates it to the provider-neutral ``LLMError``.
 """
 
 from __future__ import annotations
@@ -15,12 +10,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Final
 
-from fastapi import status
 import httpx
 import litellm
 from tenacity import (
     retry,
-    retry_if_exception,
     retry_if_exception_type,
     stop_after_attempt,
     wait_exponential,
@@ -29,31 +22,9 @@ from tenacity import (
 type _Retry[R] = Callable[[Callable[..., R]], Callable[..., R]]
 
 _MAX_ATTEMPTS = 3
-
-_HTTP_BACKOFF_MULTIPLIER = 1.5
-_HTTP_BACKOFF_MIN_SECONDS = 2
-_HTTP_BACKOFF_MAX_SECONDS = 15
-
-_API_BACKOFF_MULTIPLIER = 2
-_API_BACKOFF_MIN_SECONDS = 4
-_API_BACKOFF_MAX_SECONDS = 30
-
-_RETRYABLE_HTTP_STATUS_CODES = frozenset(
-    {
-        status.HTTP_500_INTERNAL_SERVER_ERROR,
-        status.HTTP_502_BAD_GATEWAY,
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-        status.HTTP_504_GATEWAY_TIMEOUT,
-    }
-)
-
-
-def _is_retryable_http_error(exception: BaseException) -> bool:
-    """Check whether an exception is an HTTP error with a retryable status code."""
-    if isinstance(exception, httpx.HTTPStatusError):
-        return exception.response.status_code in _RETRYABLE_HTTP_STATUS_CODES
-    return False
-
+_BACKOFF_MULTIPLIER = 2
+_BACKOFF_MIN_SECONDS = 4
+_BACKOFF_MAX_SECONDS = 30
 
 _TRANSIENT_HTTP_ERRORS = (
     ConnectionError,
@@ -75,31 +46,13 @@ _TRANSIENT_LITELLM_ERRORS = (
     litellm.Timeout,
 )
 
-http_retry: Final[_Retry] = retry(
-    stop=stop_after_attempt(_MAX_ATTEMPTS),
-    wait=wait_exponential(
-        multiplier=_HTTP_BACKOFF_MULTIPLIER,
-        min=_HTTP_BACKOFF_MIN_SECONDS,
-        max=_HTTP_BACKOFF_MAX_SECONDS,
-    ),
-    retry=(
-        retry_if_exception_type(_TRANSIENT_HTTP_ERRORS)
-        | retry_if_exception(_is_retryable_http_error)
-    ),
-    reraise=True,
-)
-
-# Longer backoff for provider rate limits. reraise=True surfaces the exhausted
-# exception; the chat adapter translates it to the provider-neutral LLMError.
 api_retry: Final[_Retry] = retry(
     stop=stop_after_attempt(_MAX_ATTEMPTS),
     wait=wait_exponential(
-        multiplier=_API_BACKOFF_MULTIPLIER,
-        min=_API_BACKOFF_MIN_SECONDS,
-        max=_API_BACKOFF_MAX_SECONDS,
+        multiplier=_BACKOFF_MULTIPLIER,
+        min=_BACKOFF_MIN_SECONDS,
+        max=_BACKOFF_MAX_SECONDS,
     ),
-    retry=retry_if_exception_type(
-        _TRANSIENT_HTTP_ERRORS + _TRANSIENT_LITELLM_ERRORS,
-    ),
+    retry=retry_if_exception_type(_TRANSIENT_HTTP_ERRORS + _TRANSIENT_LITELLM_ERRORS),
     reraise=True,
 )

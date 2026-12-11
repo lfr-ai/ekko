@@ -2,82 +2,10 @@
 
 from __future__ import annotations
 
-import httpx
 import litellm
 import pytest
 
-from ekko.infrastructure.helpers.retry import api_retry, http_retry
-
-
-class TestHTTPRetry:
-    """Test retries for transient HTTP failures."""
-
-    @pytest.mark.unit
-    def test_retryable_status_retries_until_success(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Verify retryable status retries until success."""
-        monkeypatch.setattr("tenacity.nap.time.sleep", lambda _seconds: None)
-        call_count = 0
-
-        @http_retry
-        def flaky_request() -> str:
-            nonlocal call_count
-            call_count += 1
-            if call_count < 3:
-                request = httpx.Request("GET", "https://example.com")
-                response = httpx.Response(503, request=request)
-                msg = "service unavailable"
-                raise httpx.HTTPStatusError(
-                    msg,
-                    request=request,
-                    response=response,
-                )
-            return "ok"
-
-        result = flaky_request()
-
-        assert result == "ok"
-        assert call_count == 3
-
-    @pytest.mark.unit
-    def test_non_retryable_status_raises_without_retry(self) -> None:
-        """Verify non retryable status raises without retry."""
-        request = httpx.Request("GET", "https://example.com")
-        response = httpx.Response(400, request=request)
-        call_count = 0
-
-        @http_retry
-        def invalid_request() -> str:
-            nonlocal call_count
-            call_count += 1
-            msg = "bad request"
-            raise httpx.HTTPStatusError(
-                msg,
-                request=request,
-                response=response,
-            )
-
-        with pytest.raises(httpx.HTTPStatusError, match="bad request"):
-            invalid_request()
-
-        assert call_count == 1
-
-    @pytest.mark.unit
-    def test_timeout_raises_after_max_attempts(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Verify timeout raises after max attempts."""
-        monkeypatch.setattr("tenacity.nap.time.sleep", lambda _seconds: None)
-
-        @http_retry
-        def timed_out() -> str:
-            raise TimeoutError("timeout")
-
-        with pytest.raises(TimeoutError, match="timeout"):
-            timed_out()
+from ekko.infrastructure.helpers.retry import api_retry
 
 
 class TestAPIRetry:
@@ -125,3 +53,23 @@ class TestAPIRetry:
             invalid_request()
 
         assert call_count == 1
+
+    @pytest.mark.unit
+    def test_timeout_raises_after_max_attempts(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Verify a persistent timeout re-raises once attempts are exhausted."""
+        monkeypatch.setattr("tenacity.nap.time.sleep", lambda _seconds: None)
+        call_count = 0
+
+        @api_retry
+        def timed_out() -> str:
+            nonlocal call_count
+            call_count += 1
+            raise TimeoutError("timeout")
+
+        with pytest.raises(TimeoutError, match="timeout"):
+            timed_out()
+
+        assert call_count == 3

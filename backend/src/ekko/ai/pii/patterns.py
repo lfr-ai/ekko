@@ -10,12 +10,14 @@ from dataclasses import dataclass
 import re
 from typing import Final
 
+from ekko.core.enums import PIIEntityType
+
 
 @dataclass(frozen=True, kw_only=True, slots=True)
 class PIIPattern:
     """A named PII detection pattern."""
 
-    name: str
+    entity_type: PIIEntityType
     pattern: re.Pattern[str]
     replacement: str
 
@@ -45,13 +47,29 @@ _CREDIT_CARD_PATTERN = re.compile(r"\b(?:\d{4}[-\s]?){3}\d{4}\b")
 
 # Ordered most specific first: each pattern redacts before the next one runs.
 PII_PATTERNS: Final[tuple[PIIPattern, ...]] = (
-    PIIPattern(name="cpr", pattern=_CPR_PATTERN, replacement="[CPR-REDACTED]"),
-    PIIPattern(name="email", pattern=_EMAIL_PATTERN, replacement="[EMAIL-REDACTED]"),
     PIIPattern(
-        name="credit_card", pattern=_CREDIT_CARD_PATTERN, replacement="[CARD-REDACTED]"
+        entity_type=PIIEntityType.CPR,
+        pattern=_CPR_PATTERN,
+        replacement="[CPR-REDACTED]",
     ),
-    PIIPattern(name="phone", pattern=_PHONE_PATTERN, replacement="[PHONE-REDACTED]"),
     PIIPattern(
-        name="address", pattern=_ADDRESS_PATTERN, replacement="[ADDRESS-REDACTED]"
+        entity_type=PIIEntityType.EMAIL,
+        pattern=_EMAIL_PATTERN,
+        replacement="[EMAIL-REDACTED]",
+    ),
+    PIIPattern(
+        entity_type=PIIEntityType.CREDIT_CARD,
+        pattern=_CREDIT_CARD_PATTERN,
+        replacement="[CARD-REDACTED]",
+    ),
+    PIIPattern(
+        entity_type=PIIEntityType.PHONE,
+        pattern=_PHONE_PATTERN,
+        replacement="[PHONE-REDACTED]",
+    ),
+    PIIPattern(
+        entity_type=PIIEntityType.ADDRESS,
+        pattern=_ADDRESS_PATTERN,
+        replacement="[ADDRESS-REDACTED]",
     ),
 )

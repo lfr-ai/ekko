@@ -8,13 +8,13 @@ from fastapi import APIRouter, Depends, Query
 
 from ekko.application.services.prompt_catalog_service import PromptCatalogService
 from ekko.presentation.api.dependencies import get_prompt_catalog_service
-from ekko.presentation.api.enums import APIRoute, APITag
+from ekko.presentation.api.enums import APIRoute, APITag, StandardErrorDetail
 from ekko.presentation.api.responses import error_responses
 from ekko.presentation.api.schemas.prompts import PromptItem, PromptsResponse
 
 router = APIRouter(
     tags=[APITag.PROMPTS],
-    responses=error_responses(),
+    responses=error_responses(StandardErrorDetail.PROMPT_SERVICE_ERROR),
 )
 
 type PromptCatalogServiceDependency = Annotated[

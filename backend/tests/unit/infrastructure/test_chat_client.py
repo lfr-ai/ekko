@@ -12,7 +12,7 @@ from ekko.config.enums import ChatProvider
 from ekko.config.settings.chat import ChatSettings
 from ekko.core.exceptions import LLMError
 from ekko.core.types import MaxTokens, Temperature
-from ekko.infrastructure.clients.chat import ChatClient
+from ekko.infrastructure.clients.chat_client import ChatClient
 
 
 def _response(content: str | None) -> litellm.ModelResponse:
@@ -45,7 +45,7 @@ class TestChatClientSync:
     """Test synchronous chat method."""
 
     @pytest.mark.unit
-    @patch("ekko.infrastructure.clients.chat.litellm.completion")
+    @patch("ekko.infrastructure.clients.chat_client.litellm.completion")
     def test_chat_returns_response_text(
         self, mock_completion: MagicMock, openai_settings: ChatSettings
     ) -> None:
@@ -69,7 +69,7 @@ class TestChatClientSync:
         assert call_kwargs["api_key"] == "test-key"
 
     @pytest.mark.unit
-    @patch("ekko.infrastructure.clients.chat.litellm.completion")
+    @patch("ekko.infrastructure.clients.chat_client.litellm.completion")
     def test_chat_raises_on_none_content(
         self, mock_completion: MagicMock, openai_settings: ChatSettings
     ) -> None:
@@ -81,7 +81,7 @@ class TestChatClientSync:
             client.chat(system_prompt="s", user_prompt="u", model="gpt-4o")
 
     @pytest.mark.unit
-    @patch("ekko.infrastructure.clients.chat.litellm.completion")
+    @patch("ekko.infrastructure.clients.chat_client.litellm.completion")
     def test_chat_passes_temperature_and_tokens(
         self, mock_completion: MagicMock, openai_settings: ChatSettings
     ) -> None:
@@ -102,7 +102,7 @@ class TestChatClientSync:
         assert call_kwargs["max_tokens"] == 2048
 
     @pytest.mark.unit
-    @patch("ekko.infrastructure.clients.chat.litellm.completion")
+    @patch("ekko.infrastructure.clients.chat_client.litellm.completion")
     def test_chat_uses_azure_settings_for_azure_deployment(
         self,
         mock_completion: MagicMock,
@@ -125,8 +125,8 @@ class TestChatClientSync:
         assert "azure_ad_token_provider" not in call_kwargs
 
     @pytest.mark.unit
-    @patch("ekko.infrastructure.clients.chat._azure_ad_token_provider")
-    @patch("ekko.infrastructure.clients.chat.litellm.completion")
+    @patch("ekko.infrastructure.clients.chat_client._azure_ad_token_provider")
+    @patch("ekko.infrastructure.clients.chat_client.litellm.completion")
     def test_chat_without_azure_key_uses_entra_token_provider(
         self,
         mock_completion: MagicMock,

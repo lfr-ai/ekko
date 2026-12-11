@@ -48,7 +48,7 @@ def test_create_azure_speech_stt_when_sdk_unavailable_then_returns_stub(
     )
 
     with patch(
-        "ekko.infrastructure.stt.azure_speech_stt.AZURE_SPEECH_AVAILABLE", False
+        "ekko.infrastructure.factories.stt_factory.AZURE_SPEECH_AVAILABLE", False
     ):
         stt = create_azure_speech_stt(settings=settings_with_key)
 
@@ -65,7 +65,10 @@ def test_create_azure_speech_stt_when_sdk_and_credentials_present_then_returns_r
         update={"key": SecretStr("fake-key")}
     )
 
-    with patch("ekko.infrastructure.stt.azure_speech_stt.AZURE_SPEECH_AVAILABLE", True):
+    with (
+        patch("ekko.infrastructure.factories.stt_factory.AZURE_SPEECH_AVAILABLE", True),
+        patch("ekko.infrastructure.stt.azure_speech_stt.AZURE_SPEECH_AVAILABLE", True),
+    ):
         stt = create_azure_speech_stt(settings=settings_with_key)
 
     assert stt.__class__.__name__ == "AzureSpeechSTT"

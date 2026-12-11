@@ -71,7 +71,7 @@ async def _connect_sender(
         _, writer = await asyncio.open_connection(
             settings.server.host, settings.audio.streamer_tcp_port + port_offset
         )
-    except Exception:
+    except OSError:
         _logger.exception("Failed to connect audio sender", extra={"label": label})
         return None
     return asyncio.create_task(
