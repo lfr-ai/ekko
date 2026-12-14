@@ -1,8 +1,9 @@
-"""Summarizer orchestration service."""
+"""Summarizer orchestration service with format template support."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 import logging
 from typing import TYPE_CHECKING, Protocol, final
 
@@ -33,56 +34,79 @@ class _PIITextPolicy(Protocol):
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SummarizerService:
-    """Orchestrates multi-chunk summarization via the prompt client."""
+    """Orchestrate one final summary through managed prompts and PII policy."""
 
     gateway: ChatPort
     prompt_client: PromptPort
     pii_service: _PIITextPolicy
     model: ModelDeploymentName
 
-    def summarize(self, chunks: Iterable[str]) -> str:
-        """Summarize text chunks into one summary of their anonymized content.
+    def summarize(
+        self,
+        chunks: Iterable[str],
+        format_template: str | None = None,
+    ) -> str:
+        r"""Summarize text chunks and optionally apply format template.
 
-        Every chunk is passed through the PII policy first; raw text never
-        reaches the ChatPort gateway. Keeps orchestration at application
-        level (PII enforcement, chunking, prompt assembly). Prompt resolution
-        fails closed: a missing prompt raises ``PromptError`` instead of
-        falling back to unversioned text.
+        Pipeline:
+        1. Anonymize all chunks via PII policy
+        2. If format_template provided: anonymize template, include in user message
+        3. Call LLM to generate summary (following template guidance if provided)
+        4. Produce one final summary of the complete conversation
+
+        The LLM is responsible for following the format template instructions.
+        Both transcript and template are PII-sanitized before the AI boundary.
 
         Args:
             chunks (Iterable[str]): Raw text chunks to summarize.
+            format_template (str | None): Optional plain-text format instructions
+                (e.g., "## Decisions\n{{content}}\n## Next steps"). The LLM will
+                follow these instructions when formatting the summary.
 
         Returns:
-            str: Summary produced by the chat gateway.
+            str: Final formatted summary.
 
         Raises:
-            PIIPolicyViolationError: If the PII policy rejects a chunk.
-            PromptError: If a prompt cannot be resolved from the active source.
+            PIIPolicyViolationError: If PII policy rejects a chunk or template.
+            PromptError: If a prompt cannot be resolved.
         """
         materialized_chunks = tuple(chunks)
         safe_chunks = tuple(self._anonymize(chunk) for chunk in materialized_chunks)
 
         system_prompt = self.prompt_client.resolve(Prompt.SUMMARIZER_SYSTEM)
         prompt = self.prompt_client.resolve(Prompt.SUMMARY_CHUNKS)
-        user_prompt = prompt.compile(content="\n\n".join(safe_chunks))
 
-        summary = self.gateway.chat(
+        transcript_text = "\n\n".join(safe_chunks)
+        content = json.dumps(
+            {
+                "transcript": transcript_text,
+                "summary_format": (
+                    self._anonymize(format_template) if format_template else None
+                ),
+            },
+            ensure_ascii=False,
+        )
+
+        final_summary = self.gateway.chat(
             system_prompt=system_prompt.compile(),
-            user_prompt=user_prompt,
+            user_prompt=prompt.compile(content=content),
             model=self.model,
             temperature=_SUMMARIZER_TEMPERATURE,
             max_completion_tokens=_SUMMARIZER_MAX_TOKENS,
         )
+
         _logger.info(
             "Summarization completed",
             extra={
                 "chunk_count": len(materialized_chunks),
-                "summary_length": len(summary),
+                "summary_length": len(final_summary),
                 "prompt_version": prompt.version,
                 "system_prompt_version": system_prompt.version,
+                "has_format_template": format_template is not None,
             },
         )
-        return summary
+
+        return final_summary
 
     def _anonymize(self, chunk: str) -> str:
         """Apply the PII policy to one chunk, failing closed on policy errors."""

@@ -1,4 +1,4 @@
-# CodeRabbit configuration for Ekko
+# CodeRabbit configuration for EKKO
 # https://docs.coderabbit.ai/guides/configure-coderabbit/
 
 language: "en-US"
@@ -52,7 +52,7 @@ reviews:
       instructions: |
         React 19 + TypeScript strict mode. Named exports only. Use cn() from lib/utils. Semantic
         color tokens only (bg-primary, not bg-blue-500). Type guards at all API boundaries.
-        Server state via TanStack Query hooks in application/hooks/. Install shadcn components
+        Hooks in application/hooks/ take their API functions as parameters. Install shadcn components
         via CLI only; compose app UI outside components/ui/.
 
     - path: ".github/workflows/**"

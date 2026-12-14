@@ -16,7 +16,7 @@ from starlette.responses import JSONResponse
 from ekko.core.exceptions import (
     AudioDeviceError,
     ConfigurationError,
-    EkkoError,
+    EKKOError,
     LLMError,
     PIIPolicyViolationError,
     PromptError,
@@ -42,7 +42,7 @@ _EXCEPTION_ERRORS = {
     LLMError: StandardErrorDetail.LLM_SERVICE_ERROR,
     PromptError: StandardErrorDetail.PROMPT_SERVICE_ERROR,
     PIIPolicyViolationError: StandardErrorDetail.PII_ANONYMIZER_UNAVAILABLE,
-    EkkoError: StandardErrorDetail.REQUEST_NOT_PROCESSABLE,
+    EKKOError: StandardErrorDetail.REQUEST_NOT_PROCESSABLE,
     Exception: StandardErrorDetail.INTERNAL_ERROR,
 }
 

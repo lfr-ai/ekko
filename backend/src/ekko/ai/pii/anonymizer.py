@@ -13,9 +13,6 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
-# Regex detections are deterministic, so every match carries full confidence.
-_REGEX_MATCH_SCORE = 1.0
-
 
 class PIIAnonymizer:
     """Regex-based PII anonymizer.
@@ -64,7 +61,6 @@ class PIIAnonymizer:
                         start=match.start(),
                         end=match.end(),
                         text=match.group(),
-                        score=_REGEX_MATCH_SCORE,
                     )
                 )
 

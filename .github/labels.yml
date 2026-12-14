@@ -36,15 +36,12 @@
 - name: ci
   description: Continuous integration and workflows
   color: 1d76db
-- name: github-actions
-  description: GitHub Actions dependencies
-  color: 000000
 - name: docker
   description: Container images
   color: 0db7ed
 - name: devcontainer
   description: Dev Container configuration
   color: c5def5
-- name: compose
-  description: Docker Compose services
-  color: bfdadc
+- name: terraform
+  description: Terraform providers and modules
+  color: 7b42bc

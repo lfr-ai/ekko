@@ -1,10 +1,6 @@
-import { GithubIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/presentation/components/brand-mark";
-import { ThemeToggle } from "@/presentation/components/theme-toggle";
-import { Button } from "@/presentation/components/ui/button";
 
-const _REPOSITORY_URL = "https://github.com/lfr-ai/ekko";
 const _MAIN_CONTENT_ID = "main-content";
 
 interface AppShellProps {
@@ -30,24 +26,11 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
             className="flex items-center gap-2 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             href="/"
           >
-            <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+            <span className="flex aspect-square size-8 items-center justify-center rounded-lg border border-border bg-brand text-brand-foreground shadow-sm">
               <BrandMark className="size-5" />
             </span>
-            Ekko
+            EKKO
           </a>
-          <div className="flex items-center gap-1">
-            <Button asChild size="icon" variant="ghost">
-              <a
-                aria-label="Source code on GitHub"
-                href={_REPOSITORY_URL}
-                rel="noreferrer"
-                target="_blank"
-              >
-                <GithubIcon aria-hidden="true" />
-              </a>
-            </Button>
-            <ThemeToggle />
-          </div>
         </div>
       </header>
       <main
@@ -57,8 +40,9 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
       >
         {children}
       </main>
-      <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-        Ekko is open source under the MIT License.
+      <footer className="border-t px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground">
+        AI-generated content may be inaccurate or incomplete. Review transcripts and summaries
+        before sharing or acting on them.
       </footer>
     </div>
   );

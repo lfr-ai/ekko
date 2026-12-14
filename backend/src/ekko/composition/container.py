@@ -15,6 +15,7 @@ from ekko.ai.prompts import FilesystemPromptClient
 from ekko.ai.prompts.langfuse_prompt_client import LangfusePromptClient
 from ekko.application.services.pii_service import PIIService
 from ekko.application.services.prompt_catalog_service import PromptCatalogService
+from ekko.application.services.recording_session_manager import RecordingSessionManager
 from ekko.application.services.summarizer_service import SummarizerService
 from ekko.application.services.transcript_broadcaster import TranscriptBroadcaster
 from ekko.config.enums import PIIPolicyProfile, PromptSource
@@ -129,6 +130,11 @@ class Container:
     def transcript_broadcaster(self) -> TranscriptBroadcaster:
         """Lazily build the live transcript broadcaster."""
         return TranscriptBroadcaster()
+
+    @cached_property
+    def session_manager(self) -> RecordingSessionManager:
+        """Lazily build the recording session manager."""
+        return RecordingSessionManager()
 
     # ── Application services ─────────────────────────────────
     @cached_property

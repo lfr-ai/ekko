@@ -1,4 +1,4 @@
-# Ekko
+# EKKO
 
 [![CI](https://github.com/lfr-ai/ekko/actions/workflows/ci.yml/badge.svg)](https://github.com/lfr-ai/ekko/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/lfr-ai/ekko/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/lfr-ai/ekko/actions/workflows/codeql-analysis.yml)
@@ -7,22 +7,22 @@
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**A privacy-first, local voice assistant.** Ekko captures what your computer
+**A privacy-first, local voice assistant.** EKKO captures what your computer
 hears, transcribes it live, and summarizes it with the chat model of your choice —
 after applying regex-based PII redaction to transcript text.
 
 > [!NOTE]
-> Ekko is pre-release (0.x) and built for single-user desktop use. It binds to
+> EKKO is pre-release (0.x) and built for single-user desktop use. It binds to
 > `127.0.0.1` and has no multi-user authentication — read
 > [SECURITY.md](SECURITY.md) before exposing it to any network.
 > Speech and LLM processing can use external providers. Redaction reduces
 > exposure but cannot guarantee removal of all personal data.
 
-## Why Ekko?
+## Why EKKO?
 
 Meetings, calls, and lectures produce hours of speech that nobody re-listens
 to. Cloud meeting bots solve this by sending raw audio and transcripts —
-including everyone's personal data — to a third party. Ekko takes the
+including everyone's personal data — to a third party. EKKO takes the
 opposite approach:
 
 - **Local-first.** The app runs on your machine. Outbound calls use your configured
@@ -44,11 +44,11 @@ opposite approach:
 ```mermaid
 flowchart LR
     A[Desktop audio] -->|WASAPI loopback| B[Azure Speech STT]
-    B -->|SSE /transcripts/stream| Client[API consumers]
-    Input[Pasted transcript in React UI] -->|POST /summarize| C[PII anonymizer]
+    B -->|SSE /transcripts/stream| Client[Live transcript in React UI]
+    Client -->|Stop and summarize| C[PII anonymizer]
     C -->|redacted text only| D[LiteLLM gateway]
     D --> E[(OpenAI / Azure / Anthropic / ...)]
-    D -->|summary| Input
+    D -->|final summary| Client
 ```
 
 ## Features
@@ -78,8 +78,17 @@ cp .env.example .env    # set EKKO_SPEECH__KEY and EKKO_CHAT__OPENAI_API_KEY
 task dev                # API on http://127.0.0.1:8000, UI on http://localhost:3000
 ```
 
-No speech key? Set `EKKO_AUDIO__DISABLED=true` to run the API and the
-summarize flow without audio capture. All settings are documented in
+Open the UI and choose **Start recording**. The default **Summary template**
+covers an overview, decisions, action items, and open questions. Edit its headings,
+writing style, or focus before recording; **Reset to default** restores it.
+Follow the live transcript and choose **Stop and summarize** to finish the
+recording and generate a summary. Capture uses the desktop audio of the Windows
+machine running EKKO, not the browser microphone. Obtain participants' consent
+before recording. Speech processing sends audio to Azure Speech; transcript
+redaction happens before summarization, not before speech recognition.
+
+No speech key? Set `EKKO_AUDIO__DISABLED=true` to run the API without audio
+capture; recording controls report that capture is unavailable. All settings are documented in
 [`.env.example`](.env.example).
 
 When upgrading an existing `.env` or `.env.local`, remove obsolete keys listed
@@ -96,7 +105,7 @@ first start, opens the running instance instead of starting a second server. Tas
 Manager shows two `ekko.exe` processes per instance: the PyInstaller bootloader
 and the server it starts.
 Configure providers with the same `EKKO_*` process environment variables;
-credentials are not bundled. Set `EKKO_AUDIO__DISABLED=true` for transcript-only use.
+credentials are not bundled. `EKKO_AUDIO__DISABLED=true` disables recording.
 The executable reads no `.env` files and writes logs to `%LOCALAPPDATA%\ekko\logs`.
 
 The build checks executable health, bundled prompts, the UI, and that two
@@ -114,6 +123,8 @@ Interactive docs are served at `/docs` (Swagger UI) and `/redoc`.
 | `POST` | `/summarize` | Anonymize transcript chunks, then summarize them |
 | `POST` | `/pii/anonymize` | Redact personal data from text |
 | `POST` | `/stream/start`, `/stream/pause` | Control audio capture |
+| `GET` | `/stream/status` | Recording state and capture availability |
+| `POST` | `/stream/stop` | Drain audio and speech, then return the final transcript |
 | `GET` | `/transcripts/stream` | Live transcripts (SSE) |
 | `GET` | `/prompts?include_content=false` | Active prompt catalog; opt in to template content |
 
@@ -131,7 +142,8 @@ managed-identity auth, Application Insights, and Key Vault, and run exactly one
 replica (scale-to-zero in dev).
 See [container configuration](docker/README.md) and
 [Azure deployment](azure/README.md).
-Container audio capture is disabled; the pasted-transcript flow remains usable.
+Container audio capture is disabled. Containers serve the UI and summarization
+API, but cannot record a remote browser's desktop audio.
 Cloud hosting is not a claim of multi-user readiness: keep ingress private or
 protect it with authentication.
 
@@ -153,14 +165,16 @@ Prompt publishing and rollback are described in the
 | `task --list` | Every available task |
 
 **Stack:** FastAPI, LiteLLM, Langfuse, Azure Monitor OpenTelemetry, React 19,
-TypeScript, Vite, Tailwind CSS v4, shadcn/ui, and TanStack Query. See
+TypeScript, Vite, Tailwind CSS v4, and shadcn/ui. See
 [docs/architecture.md](docs/architecture.md) for the layer rules.
 
 Browser tests use the Playwright browsers installed by `task bootstrap`.
-The tests exercise the real prompt catalog and summary-request validation;
-successful summaries and provider failures are mocked, with no paid model calls.
-Browser tests start isolated servers on ports 8001 and 4173, leaving the
-normal development API on 8000 alone.
+The tests cover recording, live transcript delivery, final transcription on stop,
+summary templates, and provider failures. Full-stack recording tests replace
+only the speech and LLM boundaries with deterministic fakes; no paid model calls
+or desktop recording occur during tests.
+Browser tests start isolated servers: mocked UI on 4173 and full-stack API/UI
+pairs on 8001/4175 and 8002/4176, leaving development ports 8000/3000 alone.
 
 Package-specific code and tooling live in [`backend/`](backend/README.md)
 and [`frontend/`](frontend/README.md), including their tests and build outputs.
@@ -169,9 +183,9 @@ agent configuration (validated by `.agents/guard/`).
 
 ## Project status
 
-One end-to-end flow ships today: paste a transcript and get an anonymized
-summary back. Persistent conversation history, live-audio wiring in the
-UI, and code-signed releases are next — see the
+The desktop flow is record, follow the live transcript, then stop and generate a
+summary using a format template. Templates do not replace the managed system
+prompts. Persistent conversation history and code-signed releases are next — see the
 [roadmap](docs/modernization-roadmap.md).
 
 ## Contributing

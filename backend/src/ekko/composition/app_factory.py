@@ -79,7 +79,7 @@ def _redact_log_cpr(text: str) -> str:
 
 
 def _current_trace_id() -> str | None:
-    """Hex trace id of the active OpenTelemetry span, or `None` without one."""
+    """Hex trace id of the active OpenTelemetry span, or None without one."""
     span_context = trace.get_current_span().get_span_context()
     return (
         trace.format_trace_id(span_context.trace_id) if span_context.is_valid else None
@@ -109,7 +109,7 @@ def _register_middleware(app: fastapi.FastAPI) -> None:
 
     The last middleware added runs first: the body limit rejects oversized
     requests before compression or CORS run. Correlation, security headers, and
-    access logging wrap the whole stack via `CorrelatedFastAPI` so they also
+    access logging wrap the whole stack via CorrelatedFastAPI so they also
     cover unhandled 500 responses.
     """
     register_exception_handlers(app)
@@ -139,9 +139,9 @@ def _mount_frontend(app: fastapi.FastAPI, *, directory: Path | None = None) -> N
 
 
 def _enable_azure_monitor(app: fastapi.FastAPI, connection_string: str | None) -> None:
-    """Export traces, metrics, and `ekko` logs to Application Insights when configured.
+    """Export traces, metrics, and EKKO logs to Application Insights when configured.
 
-    The distro's global FastAPI patch cannot reach the `CorrelatedFastAPI`
+    The distro's global FastAPI patch cannot reach the CorrelatedFastAPI
     subclass, so the app instance is instrumented explicitly instead.
     """
     if not connection_string:
@@ -199,6 +199,7 @@ def create_app() -> fastapi.FastAPI:
     app.state.container = container
     app.state.pii_service = container.pii_service
     app.state.prompt_catalog_service = container.prompt_catalog_service
+    app.state.session_manager = container.session_manager
     app.state.summarizer_service = container.summarizer_service
     app.state.transcript_broadcaster = container.transcript_broadcaster
 
@@ -208,12 +209,4 @@ def create_app() -> fastapi.FastAPI:
 
     _mount_frontend(app, directory=settings.server.frontend_directory)
 
-    _logger.info(
-        "Application initialized",
-        extra={
-            "environment": settings.environment,
-            "version": __version__,
-            "log_file": log_dir_path / log_filename if log_dir_path else None,
-        },
-    )
     return app

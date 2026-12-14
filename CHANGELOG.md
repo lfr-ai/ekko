@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Distinct "echo e" brand mark: an adaptive light/dark `icon.svg` plus one
+- Editable default summary template covering overview, decisions, action items,
+  and open questions, with format/focus guidance and a reset action.
+- Distinct "echo e" brand mark: a light-background `icon.svg` plus one
   multi-size `favicon.ico` that doubles as the `ekko.exe` Windows icon. The
   header uses the same mark through a `BrandMark` component instead of a
   generic Lucide icon.
@@ -20,10 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   App readiness probe. Routers are registered through one aggregator
   (`presentation/api/router.py`), and the health module is now `routes/root.py`.
 - Storybook 11 component workbench under `frontend/.storybook/` with the
-  accessibility addon, a global providers decorator (theme, TanStack Query,
-  tooltips, toasts), a light/dark theme toolbar, and stories for the Button
-  primitive and the feature components (home page, summarize panel, prompt
-  catalog, error fallback). Feature stories use typed fixtures instead of
+  accessibility addon, a global providers decorator (tooltips and toasts),
+  and stories for the Button primitive and the feature
+  components. Feature stories use typed fixtures instead of
   network calls, and play functions cover the interactions. A Vitest suite
   (`tests/unit/stories.test.tsx`) renders every story and runs its play
   function through portable stories. Run `task frontend:storybook` to browse
@@ -31,8 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - zizmor GitHub Actions security audit as a pre-commit hook
   (`.github/zizmor.yml`), aligned with `lfr-ai/agent-kit`.
 - `GET /prompts?include_content=true` returns each prompt's resolved version
-  (Langfuse version number or `local-<sha8>` checksum); the prompt catalog page
-  shows it as a badge.
+  (Langfuse version number or `local-<sha8>` checksum) for API consumers.
 - Startup resolves every managed prompt once, so a missing Langfuse or bundled
   prompt fails startup instead of the first request.
 - Mocked Playwright browser suite (`frontend/tests/browser`, `task test:browser`)
@@ -68,12 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `POST /summarize` REST endpoint: summarizes submitted transcript chunks via
   the existing LLM gateway. This activates the previously dormant summarizer
   service behind a real, mounted use case.
-- Frontend: a "Summarize a transcript" page wired to `/summarize`, the first
-  real user flow in the UI (paste transcript, get an anonymized summary).
 - Frontend UI built on shadcn/ui (Radix): app shell with sticky header,
-  Summarize/Prompts tabs, cards, loading skeletons, destructive alerts,
-  copy-to-clipboard toasts (sonner), light/dark/system theme toggle
-  (next-themes), Inter Variable font, and Ctrl/Cmd+Enter submit.
+  recording/template tabs, cards, loading states, destructive alerts,
+  copy-to-clipboard toasts (sonner), and Inter Variable font.
 - README: CI, CodeQL, coverage, and license badges.
 - Added `CODE_OF_CONDUCT.md`, `.github/PULL_REQUEST_TEMPLATE.md`, and GitHub
   issue forms (bug report, feature request) to complete the repository's
@@ -84,6 +81,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Desktop capture converts device-native PCM to 16 kHz mono with pinned SoXR,
+  keeps devices stopped while idle, and flushes delayed audio before final
+  transcription. Source and frozen subprocesses use the correct launcher.
 - The Windows executable wrote logs to `%TEMP%\logs` and looked for `.env`
   files in `%LOCALAPPDATA%`, because paths were resolved from its per-run unpack
   directory. It now logs to `%LOCALAPPDATA%\ekko\logs` and reads configuration
@@ -217,6 +217,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Standardized EKKO branding across the UI, API metadata, managed prompts,
+  tooling, and docs; renamed the base domain exception to `EKKOError`.
+- Simplified recording-page copy and removed the character counter, promotional
+  privacy badge, and redundant summary description. Clarified the AI disclaimer.
+- The desktop UI records audio, shows live transcription, and generates a final
+  summary on completion. A summary-format template replaces the prompt browser.
+- The UI uses one light theme without theme or GitHub buttons and shows an AI
+  accuracy disclaimer.
 - OpenTelemetry instruments and the `MetricsPort` adapter moved into the
   `ekko.infrastructure.telemetry` package. LLM metrics use the
   `opentelemetry-semantic-conventions` attribute keys (`gen_ai.operation.name`,
@@ -229,7 +237,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   documents its 503 `Prompt service error` response in OpenAPI.
 - The `ekko.cli.evaluator` CLI keys prompts by the `Prompt` enum and returns
   typed `BacktestMetadata`/`PromptVersion` dataclasses. The evaluator and
-  prompts CLIs exit with status 1 and a one-line message on any `EkkoError`,
+  prompts CLIs exit with status 1 and a one-line message on any `EKKOError`,
   and `send_tcp` does the same on connection errors; `send` is keyword-only.
 - `infrastructure/clients/chat.py` is renamed `chat_client.py` to match the
   `ChatClient` class and its `chat_router.py` sibling. The Azure Speech audio
@@ -243,21 +251,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `noImplicitOverride`, and `noPropertyAccessFromIndexSignature`. Vite uses
   `strictPort` and hidden source maps.
 - Frontend naming follows the kris conventions: module-private helpers are
-  `_`-prefixed (`_splitIntoChunks`, `_formatVersion`, test and story helpers),
-  types are never prefixed, and the composition-root constants in
-  `bootstrap.tsx` are `_QUERY_CLIENT` and `_ROOT_ELEMENT`. The full-stack
+  `_`-prefixed (`_request`, test and story helpers),
+  types are never prefixed, and the composition-root constant in
+  `bootstrap.tsx` is `_ROOT_ELEMENT`. The full-stack
   Playwright spec reads the backend URL from the config `metadata` instead of
   duplicating its default port.
-- Frontend unit tests are flat under `tests/unit/` and share one
-  `tests/test-utils.tsx` render helper. `src/vite-env.d.ts` is renamed to
-  `src/env.d.ts`.
+- Frontend unit tests are flat under `tests/unit/`. `src/vite-env.d.ts` is
+  renamed to `src/env.d.ts`.
 - PII detections are typed with the `PIIEntityType` enum. `PIIPattern.entity_type`, `PIIMatch`
   fields and `PIIAnonymizer(enabled_types=...)` now take enum members instead of free strings.
   The evaluator and prompt CLIs dispatch through argparse `set_defaults(handler=...)`, and the
   evaluator now requires a subcommand instead of crashing. Audio-sender connection failures
   catch `OSError` only.
 - Domain values typed as enums and errors raised through the custom hierarchy: `PIIPolicyProfile`
-  (`EKKO_PII_POLICY_PROFILE` now rejects unknown values at startup), `PIIPolicyErrorCode`,
+  (`EKKO_PII_POLICY_PROFILE` now rejects unknown values at startup),
   `LLMOperation` for GenAI metrics, and `ASGIScopeType`/`ASGIMessageType` for the middleware.
   `PIIPolicyOutcome.raise_for_errors()` is the single fail-closed point for the PII route and the
   summarizer, and invalid chat fallbacks raise `ConfigurationError` instead of `ValueError`.
@@ -329,7 +336,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   IPC protocol uses `StreamCommand`/`StreamReply` enums instead of string literals.
 - Every workflow checkout sets `persist-credentials: false`; the release
   workflow no longer restores uv/Bun caches.
-- Ekko is single-instance by design. `task build:exe` produces one onefile
+- EKKO is single-instance by design. `task build:exe` produces one onefile
   `backend/dist/ekko.exe` with the API and UI bundled instead of a `dist/ekko/`
   folder, and releases ship that executable directly. Launching it while an
   instance is already listening reuses the running server (and opens the browser)
@@ -468,7 +475,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `EXPOSE 8000`, the devcontainer installs Task from a checksum-verified
   release instead of a piped install script and builds from `.devcontainer/`
   with its own `.dockerignore`, and the unused `docker/.dockerignore` is gone.
-- `PromptError` is a core `EkkoError` and maps to `503 Prompt service error`;
+- `PromptError` is a core `EKKOError` and maps to `503 Prompt service error`;
   core value objects narrow input with `TypeIs` guards.
 - `ChatClient` shares one timing/error/metrics context manager across `chat`,
   `achat`, and `achat_structured`; cost tracking is a constructor argument.
@@ -481,6 +488,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Unused frontend dev dependencies `fast-check` and `@fast-check/vitest`; no
+  test imported them, and they pulled two fast-check majors into the lockfile.
+- Unused code: the `keyboard` backend dependency, `Environment.DEV`/`STAGING`,
+  `ChatProvider.OTHER`, `RecognitionMode`, `PIIPolicyErrorCode`, `PIIMatch.score`,
+  and the unused shadcn `badge`, `kbd`, `switch`, and `tooltip` primitives with
+  the app-wide `TooltipProvider`.
 - The unused `http_retry` policy, the never-wired Azure Speech `output_queue`
   and `emit_interim` options (with their interim-result handler), and the empty
   `application/handlers` package.

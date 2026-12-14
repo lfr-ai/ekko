@@ -155,3 +155,24 @@ def test_open_browser_when_started_opens_once_server_has_started(
     run_app._open_browser_when_started(server=server, url="http://127.0.0.1:1")
 
     assert opened == ["http://127.0.0.1:1"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("command", "handler"),
+    [("audio-server", "_run_audio_server"), ("device-probe", "_run_device_probe")],
+)
+def test_internal_audio_modes_bypass_application_launch(
+    command: str, handler: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Frozen child processes never claim the main application's HTTP port."""
+    called: list[str] = []
+    monkeypatch.setattr(sys, "argv", ["ekko.exe", command])
+    monkeypatch.setattr(run_app, handler, lambda: called.append(command))
+
+    def forbid_config() -> None:
+        pytest.fail("Internal audio mode attempted to start the web application")
+
+    monkeypatch.setattr(run_app, "get_config", forbid_config)
+    run_app.main()
+    assert called == [command]

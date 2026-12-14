@@ -1,4 +1,4 @@
-# Project Facts — Ekko
+# Project Facts — EKKO
 
 Project-specific overlay for the portable agent configuration.
 
@@ -28,13 +28,12 @@ Project-specific overlay for the portable agent configuration.
 ## Ubiquitous language
 
 - **Transcript** — timestamped speech-to-text text emitted by an audio source.
-- **Conversation** — an ordered interaction containing messages and transcripts.
 - **Prompt version** — identifier for the content resolved by the configured prompt source.
 - **PII policy** — profile controlling anonymization before text crosses an AI boundary.
 
 ## Package ownership and tests
 
-- `backend/` owns Python source, tests, migrations, runtime dependencies,
+- `backend/` owns Python source, tests, runtime dependencies,
   backend scripts, and executable packaging. `frontend/` owns UI source,
   browser tests, frontend tooling, and Bun dependencies.
 - Root configuration is orchestration only (Taskfile, pre-commit, CI, agent
@@ -68,13 +67,14 @@ Project-specific overlay for the portable agent configuration.
   profiles pin their bundles at that tag too, so a commit-SHA pin in `apm.yml`
   still fails on the transitive refs; generate `apm.lock.yaml` after the tag exists.
 - agent-kit's `platform-kit-runtime` Python package is not adopted: it is
-  unpublished, and ekko keeps its own logging, problem-details, and middleware.
+  unpublished, and EKKO keeps its own logging, problem-details, and middleware.
 
 ## Data and persistence
 
-- None: the app is stateless. Transcripts and summaries live only in the
-  request and browser. It runs as a single instance (one onefile `ekko.exe`
-  locally, one Container Apps replica), so transcript fan-out stays in-process.
+- No database or transcript persistence. The bounded current recording lives
+  in backend memory until the next recording or process exit; summaries live
+  in the browser. Run one desktop instance or Container Apps replica so
+  transcript fan-out stays in-process.
 
 ## CI and deployment
 

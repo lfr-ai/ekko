@@ -63,9 +63,7 @@ class TestAnonymizedTextProperties:
     @settings(max_examples=50)
     def test_has_pii_when_matches_present(self, text: str) -> None:
         """AnonymizedText with matches should report has_pii."""
-        match = PIIMatch(
-            entity_type=PIIEntityType.EMAIL, start=0, end=1, text="x", score=1.0
-        )
+        match = PIIMatch(entity_type=PIIEntityType.EMAIL, start=0, end=1, text="x")
         result = AnonymizedText(
             original_text=text, anonymized_text=text, pii_matches=(match,)
         )

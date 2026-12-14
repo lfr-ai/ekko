@@ -17,7 +17,7 @@ from ekko.composition.lifespan import (
 from ekko.config.base import AppConfig
 from ekko.config.settings.audio import AudioSettings
 from ekko.core.enums import AudioQueueName, Prompt
-from ekko.core.exceptions import PromptError
+from ekko.core.exceptions import PromptError, STTError
 from ekko.core.value_objects import ResolvedPrompt
 
 
@@ -104,10 +104,14 @@ class _RecordingStt:
     """STT stub recording bytes forwarded by the audio receivers."""
 
     received: asyncio.Queue[tuple[str, bytes]] = field(default_factory=asyncio.Queue)
+    fail: bool = False
 
     async def accept_bytes(self, queue_name: str, data: bytes) -> None:
         """Record forwarded audio bytes."""
         await self.received.put((queue_name, data))
+        if self.fail:
+            msg = "Speech input failed"
+            raise STTError(msg)
 
 
 def _free_audio_base_port() -> int:
@@ -155,3 +159,39 @@ async def test_start_audio_servers_forwards_microphone_bytes_to_stt() -> None:
         await _close_audio_servers(app)
 
     assert (queue_name, data) == (AudioQueueName.MICROPHONE, b"pcm")
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timed_out", [False, True])
+async def test_audio_drain_failure_cannot_succeed_on_retry(
+    timed_out: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Retrying stop must not turn lost or cancelled audio into a partial summary."""
+    monkeypatch.setattr("ekko.composition.lifespan._AUDIO_DRAIN_TIMEOUT_SECONDS", 0.01)
+    settings = AppConfig(
+        audio=AudioSettings(streamer_tcp_port=_free_audio_base_port()),
+        _env_file=None,
+    )
+    app = FastAPI()
+    app.state.stt = _RecordingStt(fail=not timed_out)
+    await _start_audio_servers(app, settings=settings, host="127.0.0.1")
+    _, writer = await asyncio.open_connection(
+        "127.0.0.1", settings.audio.streamer_tcp_port + 2
+    )
+    try:
+        writer.write(b"pcm")
+        await writer.drain()
+        await asyncio.wait_for(app.state.stt.received.get(), timeout=5)
+
+        with pytest.raises(
+            TimeoutError if timed_out else STTError,
+            match="^$" if timed_out else "transcript may be incomplete",
+        ):
+            await app.state.drain_audio()
+        with pytest.raises(STTError, match="transcript may be incomplete"):
+            await app.state.drain_audio()
+    finally:
+        writer.close()
+        await writer.wait_closed()
+        await _close_audio_servers(app)

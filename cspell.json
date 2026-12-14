@@ -11,7 +11,6 @@
   ],
   "ignorePaths": [
     "uv.lock",
-    "bun.lockb",
     ".venv/**",
     "node_modules/**",
     "build/**",
@@ -29,7 +28,6 @@
     "pydantic",
     "sqlalchemy",
     "alembic",
-    "aiosqlite",
     "crewai",
     "litellm",
     "strawberry",

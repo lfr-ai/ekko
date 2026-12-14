@@ -12,7 +12,7 @@ import pytest
 from ekko.core.exceptions import (
     AudioDeviceError,
     ConfigurationError,
-    EkkoError,
+    EKKOError,
     LLMError,
     PromptError,
     STTError,
@@ -201,8 +201,8 @@ class TestPromptError:
 
 
 @pytest.mark.unit
-class TestEkkoError:
-    """Test generic EkkoError handler."""
+class TestEKKOError:
+    """Test generic EKKOError handler."""
 
     def test_returns_422_with_generic_message(
         self, app: FastAPI, client: TestClient
@@ -212,7 +212,7 @@ class TestEkkoError:
         @app.get("/test")
         async def _endpoint() -> None:
             msg = "Internal domain logic detail"
-            raise EkkoError(msg)
+            raise EKKOError(msg)
 
         response = client.get("/test")
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

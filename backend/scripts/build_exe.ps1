@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    Build Ekko as a single self-contained Windows EXE (onefile).
+    Build EKKO as a single self-contained Windows EXE (onefile).
 .DESCRIPTION
     1. Builds the frontend (bun run build)
     2. Runs PyInstaller via the ekko.spec file
@@ -11,7 +11,7 @@
 .PARAMETER PyInstallerDebug
     Enable verbose PyInstaller build logging.
 .PARAMETER SmokeTimeoutSeconds
-    Maximum wait for the executable to become healthy.
+    Maximum wait for a cold executable to become healthy (default: 300 seconds).
 .EXAMPLE
     task build:exe
 #>
@@ -20,13 +20,13 @@ param(
     [switch]$SkipFrontend,
     [switch]$PyInstallerDebug,
     [ValidateRange(1, 300)]
-    [int]$SmokeTimeoutSeconds = 120
+    [int]$SmokeTimeoutSeconds = 300
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)  # 2 levels up: scripts -> backend -> root
 
-Write-Host "=== Ekko EXE Build ===" -ForegroundColor Cyan
+Write-Host "=== EKKO EXE Build ===" -ForegroundColor Cyan
 
 # ── Frontend ──────────────────────────────────────────────
 if (-not $SkipFrontend) {
@@ -177,6 +177,7 @@ try {
 
     Write-Host "   Health, bundled prompts, frontend, and single-instance reuse verified" -ForegroundColor Green
 } catch {
+    Write-Error -ErrorRecord $_ -ErrorAction Continue
     foreach ($logPath in $stdoutPath, $stderrPath, "$stdoutPath.second", "$stderrPath.second") {
         if (Test-Path $logPath) {
             Write-Host "`n--- $(Split-Path -Leaf $logPath) ---" -ForegroundColor DarkYellow
@@ -187,8 +188,19 @@ try {
 } finally {
     foreach ($launch in $launches) {
         if (-not $launch.HasExited) {
-            $launch.Kill($true)
-            $launch.WaitForExit()
+            # A onefile bootloader can exit before its Python child's cwd is released.
+            $children = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($launch.Id)"
+            foreach ($child in $children) {
+                $childProcess = Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue
+                if ($null -ne $childProcess -and -not $childProcess.HasExited) {
+                    Stop-Process -Id $childProcess.Id -Force
+                    $childProcess.WaitForExit()
+                }
+            }
+            if (-not $launch.WaitForExit(5000)) {
+                Stop-Process -Id $launch.Id -Force
+                $launch.WaitForExit()
+            }
         }
     }
     foreach ($name in $previousEnvironment.Keys) {

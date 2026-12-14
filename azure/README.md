@@ -1,6 +1,6 @@
 # Azure deployment
 
-Ekko ships the same infrastructure twice, in Bicep (`iac/bicep/`) and in
+EKKO ships the same infrastructure twice, in Bicep (`iac/bicep/`) and in
 Terraform (`iac/terraform/`, `azapi` provider, same API versions). Use one
 tool per environment; both provision:
 

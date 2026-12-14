@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from ekko.config.base import get_config
 from ekko.core.enums import StreamCommand, StreamReply
+from ekko.core.exceptions import STTError
 from ekko.infrastructure.audio_streamer.audio_streamer import AudioStreamer
 from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
     FRAMES_PER_BUFFER,
     MAX_IPC_MESSAGE_BYTES,
 )
+
+if TYPE_CHECKING:
+    from ekko.infrastructure.audio_streamer.pcm_converter import PCMConverter
 
 _logger = logging.getLogger(__name__)
 
@@ -26,25 +30,32 @@ class _AudioStream(Protocol):
     def read(self, num_frames: int) -> bytes: ...
 
 
+def _require_audio(data: bytes) -> bytes:
+    if not data:
+        msg = "Audio capture ended unexpectedly."
+        raise STTError(msg)
+    return data
+
+
 async def _audio_send_loop(
     audio_streamer: AudioStreamer,
     stream: _AudioStream,
     writer_sock: asyncio.StreamWriter,
     *,
     label: str,
+    converter: PCMConverter,
 ) -> None:
     """Stream audio frames from a PyAudio stream to a TCP socket."""
     try:
         while audio_streamer.sending and audio_streamer.running:
             data = await asyncio.to_thread(stream.read, FRAMES_PER_BUFFER)
-            if not data:
-                break
-            writer_sock.write(data)
+            writer_sock.write(converter.convert(_require_audio(data)))
             await writer_sock.drain()
-    except Exception as exc:  # noqa: BLE001 - send loop logs and exits on any stream error
-        _logger.debug(
-            "Audio send loop error", extra={"label": label, "error": str(exc)}
-        )
+        writer_sock.write(converter.convert(b"", final=True))
+        await writer_sock.drain()
+    except Exception:
+        _logger.exception("Audio send loop failed", extra={"label": label})
+        raise
     finally:
         writer_sock.close()
         await writer_sock.wait_closed()
@@ -61,11 +72,12 @@ async def _connect_sender(
     *,
     port_offset: int,
     label: str,
+    converter: PCMConverter | None,
 ) -> asyncio.Task[None] | None:
     """Open the TCP connection for one audio source and start its send loop."""
-    if stream is None:
-        _logger.warning("Audio stream not initialized", extra={"label": label})
-        return None
+    if stream is None or converter is None:
+        msg = "Audio stream not initialized."
+        raise STTError(msg)
     settings = audio_streamer.settings
     try:
         _, writer = await asyncio.open_connection(
@@ -73,9 +85,11 @@ async def _connect_sender(
         )
     except OSError:
         _logger.exception("Failed to connect audio sender", extra={"label": label})
-        return None
+        raise
     return asyncio.create_task(
-        _audio_send_loop(audio_streamer, stream, writer, label=label)
+        _audio_send_loop(
+            audio_streamer, stream, writer, label=label, converter=converter
+        )
     )
 
 
@@ -87,6 +101,7 @@ async def _start_audio_sending(audio_streamer: AudioStreamer) -> None:
             audio_streamer.stream_sys,
             port_offset=_SYSTEM_AUDIO_PORT_OFFSET,
             label="sys",
+            converter=audio_streamer.sys_converter,
         )
     if _needs_sender(audio_streamer.mic_sending_task):
         audio_streamer.mic_sending_task = await _connect_sender(
@@ -94,6 +109,7 @@ async def _start_audio_sending(audio_streamer: AudioStreamer) -> None:
             audio_streamer.stream_mic,
             port_offset=_MICROPHONE_AUDIO_PORT_OFFSET,
             label="mic",
+            converter=audio_streamer.mic_converter,
         )
 
 
@@ -107,10 +123,10 @@ async def _run_command(
             await _start_audio_sending(audio_streamer)
             return StreamReply.STARTED
         case StreamCommand.PAUSE_STREAM:
-            audio_streamer.pause_stream()
+            await audio_streamer.pause_stream()
             return StreamReply.PAUSED
         case StreamCommand.STOP:
-            audio_streamer.pause_stream()
+            audio_streamer.sending = False
             stop_event.set()
             return StreamReply.STOPPED
         case _:

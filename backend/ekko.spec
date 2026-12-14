@@ -1,10 +1,16 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for Ekko — single-file Windows EXE (onefile)."""
+"""PyInstaller spec for EKKO — single-file Windows EXE (onefile)."""
 
 import os
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_delvewheel_libs_directory,
+    collect_dynamic_libs,
+    collect_submodules,
+    copy_metadata,
+)
 
 BACKEND = Path(SPECPATH)
 ROOT = BACKEND.parent
@@ -19,7 +25,10 @@ datas = [
     (str(ROOT / "LICENSE"), "."),
 ]
 datas += collect_data_files("litellm", excludes=["proxy/**", "**/tests/**"])
+datas += copy_metadata("soxr")
 binaries = collect_dynamic_libs("azure.cognitiveservices.speech")
+# SoXR's Windows wheel stores its native runtime beside the Python package.
+datas, binaries = collect_delvewheel_libs_directory("soxr", datas=datas, binaries=binaries)
 hiddenimports = [
     # Uvicorn internals
     "uvicorn.logging",
@@ -28,7 +37,7 @@ hiddenimports = [
     "uvicorn.protocols.http.h11_impl",
     "uvicorn.protocols.websockets.auto",
     "uvicorn.protocols.websockets.wsproto_impl",
-    # Ekko submodules
+    # EKKO submodules
     "ekko.composition.app_factory",
     "ekko.config.settings",
     "ekko.presentation.api.routes",

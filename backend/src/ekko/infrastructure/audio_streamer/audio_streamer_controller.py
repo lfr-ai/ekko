@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-import builtins
 import json
 import logging
+import os
+from pathlib import Path
 import subprocess
 import sys
 from typing import TYPE_CHECKING, Final, Protocol
@@ -24,10 +25,49 @@ _logger = logging.getLogger(__name__)
 FRAMES_PER_BUFFER: Final[int] = 1024
 # Upper bound for one IPC command or reply exchanged with the streamer subprocess.
 MAX_IPC_MESSAGE_BYTES: Final[int] = 100
-_STREAMER_TCP_SERVER_MODULE_PATH = (
-    "ekko.infrastructure.audio_streamer.audio_streamer_tcp_server"
-)
 _WAIT_TIMEOUT_SECONDS = 2
+_IPC_READY_TIMEOUT_SECONDS = 5
+_IPC_READY_PROBE_DELAY_SECONDS = 0.1
+_DEVICE_PROBE_TIMEOUT_SECONDS = 10
+AUDIO_SERVER_COMMAND = "audio-server"
+DEVICE_PROBE_COMMAND = "device-probe"
+
+
+def _process_command(command: str) -> list[str]:
+    """Use Python module execution in source and direct dispatch when frozen."""
+    prefix = (
+        [sys.executable]
+        if getattr(sys, "frozen", False)
+        else [sys.executable, "-m", "ekko.cli.run_app"]
+    )
+    return [*prefix, command]
+
+
+def _process_environment() -> dict[str, str]:
+    """Make source children importable without changing dotenv discovery's cwd."""
+    environment = os.environ.copy()
+    if not getattr(sys, "frozen", False):
+        source = str(Path(__file__).resolve().parents[3])
+        existing = environment.get("PYTHONPATH")
+        environment["PYTHONPATH"] = (
+            os.pathsep.join((source, existing)) if existing else source
+        )
+    return environment
+
+
+def _parse_device_names(output: str | bytes) -> dict[str, str]:
+    try:
+        names: object = json.loads(output)
+    except json.JSONDecodeError as exc:
+        msg = "device probe returned invalid JSON"
+        raise OSError(msg) from exc
+    if isinstance(names, dict):
+        system = names.get("sys_name")
+        microphone = names.get("mic_name")
+        if isinstance(system, str) and isinstance(microphone, str):
+            return {"sys_name": system, "mic_name": microphone}
+    msg = "device probe returned invalid device names"
+    raise OSError(msg)
 
 
 class _AudioConfig(Protocol):
@@ -63,32 +103,36 @@ class AudioStreamerController:
         self.previous_device_names: dict[str, str] | None = None
 
     async def _launch_subprocess(self) -> Process:
-        """Launch the audio-streamer TCP server subprocess."""
+        """Launch the audio-streamer TCP server subprocess.
+
+        Uses internal CLI dispatch (audio-server command) so the executable
+        works as a frozen PyInstaller app without -m or -c flags.
+        """
         return await asyncio.create_subprocess_exec(
-            sys.executable, "-m", _STREAMER_TCP_SERVER_MODULE_PATH
+            *_process_command(AUDIO_SERVER_COMMAND), env=_process_environment()
         )
 
-    async def _get_device_names(self) -> dict[str, str]:
-        """Detect system and microphone device names for change checking."""
-        code = (
-            "import json\n"
-            "import pyaudiowpatch as pyaudio\n"
-            "pa = getattr(pyaudio, 'Pyaudio', None) or pyaudio.PyAudio()\n"
-            "sys_name = pa.get_default_wasapi_loopback().get('name','loopback_default')\n"
-            "mic_name = pa.get_default_input_device_info().get('name','mic_default')\n"
-            "pa.terminate()\n"
-            "print(json.dumps({'sys_name': sys_name,'mic_name': mic_name}))"
-        )
-        # Fixed argv list without a shell, so no injection surface.
-        result = await asyncio.to_thread(
-            subprocess.run,
-            [sys.executable, "-c", code],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    async def _probe_device_names(self) -> dict[str, str]:
+        """Detect system and microphone device names for change checking.
 
-        if result.returncode != 0 or not result.stdout:
+        Uses internal CLI dispatch (device-probe command) for PyInstaller
+        compatibility, raising OSError if detection fails (no fallback).
+        """
+        try:
+            result = await asyncio.to_thread(
+                subprocess.run,
+                _process_command(DEVICE_PROBE_COMMAND),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=_DEVICE_PROBE_TIMEOUT_SECONDS,
+                env=_process_environment(),
+            )
+        except subprocess.TimeoutExpired as exc:
+            msg = "device probe timed out"
+            raise OSError(msg) from exc
+
+        if result.returncode != 0:
             _logger.debug(
                 "Device probe failed",
                 extra={
@@ -96,29 +140,75 @@ class AudioStreamerController:
                     "stderr": (result.stderr or "").strip(),
                 },
             )
-            return {"sys_name": "loopback_default", "mic_name": "mic_default"}
+            msg = "device probe failed"
+            raise OSError(msg)
 
-        try:
-            device_names = json.loads(result.stdout)
-        except json.JSONDecodeError:
-            _logger.debug(
-                "Device probe returned invalid JSON", extra={"stdout": result.stdout}
-            )
-            return {"sys_name": "loopback_default", "mic_name": "mic_default"}
+        if not result.stdout:
+            msg = "device probe returned empty output"
+            raise OSError(msg)
+
+        device_names = _parse_device_names(result.stdout)
 
         _logger.debug(
             "Device probe completed",
             extra={
-                "sys_name": device_names.get("sys_name"),
-                "mic_name": device_names.get("mic_name"),
+                "sys_name": device_names["sys_name"],
+                "mic_name": device_names["mic_name"],
             },
         )
         return device_names
 
+    async def _wait_for_ipc_ready(self) -> None:
+        """Wait for the subprocess IPC server to be ready to accept commands.
+
+        Probes the TCP socket until it responds or timeout expires.
+        Raises OSError if subprocess fails to become ready.
+        """
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _IPC_READY_TIMEOUT_SECONDS
+
+        while loop.time() < deadline:
+            if self.subprocess is not None and self.subprocess.returncode is not None:
+                msg = "audio streamer exited before IPC became ready"
+                raise OSError(msg)
+            try:
+                _, writer = await asyncio.wait_for(
+                    asyncio.open_connection(
+                        self.settings.server.host,
+                        self.settings.audio.streamer_tcp_port,
+                    ),
+                    timeout=_WAIT_TIMEOUT_SECONDS,
+                )
+                writer.close()
+                await writer.wait_closed()
+            except TimeoutError, OSError:
+                await asyncio.sleep(_IPC_READY_PROBE_DELAY_SECONDS)
+            else:
+                return
+
+        msg = "audio streamer subprocess IPC server did not become ready"
+        raise OSError(msg)
+
     async def start(self) -> None:
-        """Start audio streamer subprocess."""
-        self.previous_device_names = await self._get_device_names()
+        """Start audio streamer subprocess.
+
+        Raises OSError if device probe fails or subprocess IPC does not become ready.
+        """
+        self.previous_device_names = await self._probe_device_names()
         self.subprocess = await self._launch_subprocess()
+        try:
+            await self._wait_for_ipc_ready()
+        except OSError:
+            if self.subprocess and self.subprocess.returncode is None:
+                self.subprocess.terminate()
+                try:
+                    await asyncio.wait_for(
+                        self.subprocess.wait(), timeout=_WAIT_TIMEOUT_SECONDS
+                    )
+                except TimeoutError:
+                    self.subprocess.kill()
+                    await self.subprocess.wait()
+            raise
         AUDIO_STREAMS_ACTIVE.add(1)
 
     async def stop(self) -> None:
@@ -132,24 +222,26 @@ class AudioStreamerController:
                 await asyncio.wait_for(
                     self.subprocess.wait(), timeout=_WAIT_TIMEOUT_SECONDS
                 )
-            except builtins.TimeoutError:
+            except TimeoutError:
                 self.subprocess.terminate()
                 try:
                     await asyncio.wait_for(
                         self.subprocess.wait(), timeout=_WAIT_TIMEOUT_SECONDS
                     )
-                except builtins.TimeoutError:
+                except TimeoutError:
                     self.subprocess.kill()
                     await self.subprocess.wait()
             AUDIO_STREAMS_ACTIVE.add(-1)
 
     async def device_check(self) -> None:
         """Restart subprocess if system/mic devices have changed."""
-        current_device_names = await self._get_device_names()
-        if current_device_names != self.previous_device_names:
+        current_device_names = await self._probe_device_names()
+        process_exited = (
+            self.subprocess is None or self.subprocess.returncode is not None
+        )
+        if process_exited or current_device_names != self.previous_device_names:
             await self.stop()
-            self.subprocess = await self._launch_subprocess()
-            self.previous_device_names = current_device_names
+            await self.start()
 
     async def send_command(self, cmd: StreamCommand) -> str:
         """Send a command to the audio-streamer subprocess via TCP."""

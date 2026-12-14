@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from ekko.composition.container import Container
 from ekko.config.base import get_config
 from ekko.core.enums import Prompt
-from ekko.core.exceptions import EkkoError
+from ekko.core.exceptions import EKKOError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -50,7 +50,6 @@ class BacktestMetadata:
     run_name: str
     dataset_label: str
     model_label: str
-    generated_at: str
     prompt_versions: dict[Prompt, PromptVersion]
 
 
@@ -132,7 +131,6 @@ def build_backtest_metadata(
         ),
         dataset_label=dataset_label,
         model_label=model_label,
-        generated_at=effective_now.isoformat(),
         prompt_versions={
             prompt: PromptVersion(version=resolved.version, checksum=resolved.checksum)
             for prompt, resolved in sorted(active_prompt_versions.items())
@@ -198,7 +196,7 @@ def main(argv: list[str] | None = None) -> None:
     handler: Callable[[argparse.Namespace], None] = args.handler
     try:
         handler(args)
-    except EkkoError as exc:
+    except EKKOError as exc:
         parser.exit(_EXIT_FAILURE, f"{parser.prog}: error: {exc}\n")
 
 

@@ -1,4 +1,4 @@
-"""OpenTelemetry metric instruments for Ekko.
+"""OpenTelemetry metric instruments for EKKO.
 
 Instruments are created through the OpenTelemetry API meter. They are no-ops
 until a meter provider is installed (the Azure Monitor distro installs one when

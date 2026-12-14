@@ -1,6 +1,6 @@
 # Governance
 
-Ekko is a single-maintainer project owned by [@lfr-ai](https://github.com/lfr-ai).
+EKKO is a single-maintainer project owned by [@lfr-ai](https://github.com/lfr-ai).
 
 - **Decisions** — the maintainer decides on scope, design, and releases.
   Significant changes are discussed in an issue before a pull request.

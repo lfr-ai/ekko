@@ -1,4 +1,4 @@
-"""OpenAPI specification generator for Ekko.
+"""OpenAPI specification generator for EKKO.
 
 Writes the FastAPI app's OpenAPI 3.1 document to ``docs/api`` as JSON, YAML,
 and a standalone Swagger UI page.

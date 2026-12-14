@@ -1,11 +1,11 @@
-"""OpenAPI specification configuration for Ekko."""
+"""OpenAPI specification configuration for EKKO."""
 
 from __future__ import annotations
 
 from typing import Final
 
 # OpenAPI metadata
-OPENAPI_TITLE: Final[str] = "Ekko API"
+OPENAPI_TITLE: Final[str] = "EKKO API"
 OPENAPI_DESCRIPTION: Final[str] = """\
 AI-powered voice assistant platform with real-time transcription, \
 chat summarization, and PII anonymization.
@@ -26,7 +26,7 @@ Errors return a single human-readable detail:
 """
 
 OPENAPI_CONTACT: Final[dict[str, str]] = {
-    "name": "Ekko Development Team",
+    "name": "EKKO Development Team",
     "email": "lfr@tik-ai.dk",
 }
 

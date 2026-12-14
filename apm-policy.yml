@@ -1,4 +1,4 @@
-name: Ekko explicit APM policy
+name: EKKO explicit APM policy
 version: "1.0.0"
 # Fail closed: violations and an unreadable policy both stop the install (APM defaults to warn).
 enforcement: block

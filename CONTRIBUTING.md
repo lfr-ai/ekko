@@ -42,7 +42,7 @@ duplication across Python, JavaScript, TypeScript, and Bicep.
 
 ### Architecture
 
-Clean Architecture — dependencies flow inward: `presentation/infrastructure → application → core`.
+Clean Architecture — dependencies flow inward: `presentation → application → core`, with `infrastructure` and `ai` implementing `core` ports.
 See [docs/architecture.md](docs/architecture.md) for the full layer breakdown.
 
 ### Testing

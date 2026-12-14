@@ -1,4 +1,4 @@
-"""Authoritative domain enums for the Ekko project.
+"""Authoritative domain enums for the EKKO project.
 
 Re-exports every enum from the sub-modules (``from ekko.core.enums import X``).
 
@@ -14,17 +14,14 @@ from ekko.core.enums.audio import (
     StreamCommand,
     StreamReply,
 )
-from ekko.core.enums.messaging import RecognitionMode
-from ekko.core.enums.pii import PIIEntityType, PIIPolicyErrorCode
+from ekko.core.enums.pii import PIIEntityType
 
 __all__ = [
     "AudioChannel",
     "AudioQueueName",
     "LLMOperation",
     "PIIEntityType",
-    "PIIPolicyErrorCode",
     "Prompt",
-    "RecognitionMode",
     "SampleRate",
     "StreamCommand",
     "StreamReply",

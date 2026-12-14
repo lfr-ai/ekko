@@ -172,4 +172,4 @@ jobs:
             "backend/dist/ekko-sbom.spdx.json",
             "backend/dist/checksums.txt"
           )
-          gh release create $env:TAG_NAME @assets --title "Ekko $($env:TAG_NAME)" --generate-notes
+          gh release create $env:TAG_NAME @assets --title "EKKO $($env:TAG_NAME)" --generate-notes

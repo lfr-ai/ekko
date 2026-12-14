@@ -17,7 +17,6 @@ class PIIMatch:
     start: int
     end: int
     text: str
-    score: float
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)

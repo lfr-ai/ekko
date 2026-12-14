@@ -1,15 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>Ekko</title>
+  <title>EKKO</title>
   <style>
-    .tile { fill: #18181b; }
-    .mark { stroke: #fafafa; }
-    @media (prefers-color-scheme: dark) {
-      .tile { fill: #fafafa; }
-      .mark { stroke: #18181b; }
-    }
+    .tile { fill: #f8fafc; stroke: #e2e8f0; }
+    .mark { stroke: #64748b; }
   </style>
-  <rect class="tile" width="64" height="64" rx="14" />
-  <g class="mark" fill="none" stroke-linecap="round">
+  <rect class="tile" x=".5" y=".5" width="63" height="63" rx="13.5" />
+  <g class="mark" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <path d="M13 32h24a12 12 0 1 0-2.8 7.7" stroke-width="6" />
     <path d="M40.3 19.1a20 20 0 0 1 0 25.8" stroke-width="4" opacity=".65" />
     <path d="M46.8 16.1a27 27 0 0 1 0 31.8" stroke-width="4" opacity=".35" />

@@ -1,4 +1,4 @@
-"""Transcript summarization endpoint."""
+"""Transcript summarization endpoint with format template support."""
 
 from __future__ import annotations
 
@@ -32,17 +32,21 @@ type SummarizerServiceDependency = Annotated[
 def summarize(
     request: SummarizeRequest, service: SummarizerServiceDependency
 ) -> SummarizeResponse:
-    """Summarize submitted transcript chunks.
+    """Summarize submitted transcript chunks with optional format template.
 
-    Every chunk passes through the PII policy before reaching the LLM gateway;
-    a policy failure fails closed with HTTP 503.
+    Every chunk and the template (if provided) pass through the PII policy
+    before reaching the LLM gateway; a policy failure fails closed with HTTP 503.
 
     Args:
-        request (SummarizeRequest): Submitted transcript chunks.
+        request (SummarizeRequest): Submitted transcript chunks and optional template.
         service (SummarizerServiceDependency): Application summarizer.
 
     Returns:
-        SummarizeResponse: Summary of the anonymized transcript chunks.
+        SummarizeResponse: Final summary after template application (if provided).
     """
-    summary = service.summarize(request.chunks)
-    return SummarizeResponse(summary=summary)
+    final_summary = service.summarize(
+        chunks=request.chunks,
+        format_template=request.summary_format_template,
+    )
+
+    return SummarizeResponse(summary=final_summary)

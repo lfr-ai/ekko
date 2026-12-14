@@ -1,4 +1,4 @@
-# Ekko
+# EKKO
 
 > Local-first AI-assisted voice platform: captures desktop audio, transcribes
 > speech, runs AI pipelines (summarization, PII scrubbing), and presents

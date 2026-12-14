@@ -17,7 +17,7 @@ from ekko.ai.prompts.langfuse_prompt_client import LangfusePromptClient
 from ekko.composition.container import Container
 from ekko.config.base import get_config
 from ekko.core.enums import Prompt
-from ekko.core.exceptions import EkkoError
+from ekko.core.exceptions import EKKOError
 
 _JSON_INDENT = 2
 _EXIT_FAILURE = 1
@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     try:
         args.handler(args)
-    except EkkoError as exc:
+    except EKKOError as exc:
         parser.exit(_EXIT_FAILURE, f"{parser.prog}: error: {exc}\n")
 
 

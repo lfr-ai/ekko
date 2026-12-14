@@ -9,6 +9,7 @@ starting another server.
 
 from __future__ import annotations
 
+import json
 import logging
 import socket
 import sys
@@ -19,6 +20,10 @@ import webbrowser
 import uvicorn
 
 from ekko.config.base import get_config
+from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
+    AUDIO_SERVER_COMMAND,
+    DEVICE_PROBE_COMMAND,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -30,8 +35,52 @@ _STARTED_POLL_SECONDS = 0.25
 _BROWSER_WAIT_SECONDS = 120.0
 
 
+def _run_audio_server() -> None:
+    """Run the audio-streamer TCP server subprocess (internal CLI dispatch)."""
+    import asyncio  # noqa: PLC0415
+
+    from ekko.infrastructure.audio_streamer.audio_streamer_tcp_server import (  # noqa: PLC0415
+        main,
+    )
+
+    asyncio.run(main())
+
+
+def _run_device_probe() -> None:
+    """Probe system and microphone device names (internal CLI dispatch)."""
+    import pyaudiowpatch as pyaudio  # noqa: PLC0415
+
+    pa = pyaudio.PyAudio()
+    try:
+        sys_name = pa.get_default_wasapi_loopback()["name"]
+        mic_name = pa.get_default_input_device_info()["name"]
+    finally:
+        pa.terminate()
+    sys.stdout.write(json.dumps({"sys_name": sys_name, "mic_name": mic_name}))
+    sys.stdout.flush()
+
+
+def _handle_cli_dispatch() -> bool:
+    """Handle internal CLI dispatch for subprocess commands.
+
+    Returns:
+        bool: True if a dispatch command was handled, False for normal app launch.
+    """
+    if len(sys.argv) > 1:
+        if sys.argv[1] == AUDIO_SERVER_COMMAND:
+            _run_audio_server()
+            return True
+        if sys.argv[1] == DEVICE_PROBE_COMMAND:
+            _run_device_probe()
+            return True
+    return False
+
+
 def main() -> None:
-    """Launch the Ekko application entrypoint, reusing a running instance."""
+    """Launch the EKKO application entrypoint, reusing a running instance."""
+    if _handle_cli_dispatch():
+        return
+
     settings = get_config().server
     browse_host = _LOOPBACK_HOST if settings.host in _WILDCARD_HOSTS else settings.host
     url = f"http://{browse_host}:{settings.port}"
@@ -43,7 +92,7 @@ def main() -> None:
         if not _is_listening(host=browse_host, port=settings.port):
             raise
         # Logging is unconfigured here, so only WARNING+ reaches stderr.
-        _logger.warning("Ekko is already running; reusing it", extra={"url": url})
+        _logger.warning("EKKO is already running; reusing it", extra={"url": url})
         if should_open_browser:
             webbrowser.open(url)
         return

@@ -7,7 +7,7 @@ allowed-tools:
 
 # Deploy Check
 
-Pre-deployment verification for the Ekko desktop application.
+Pre-deployment verification for the EKKO desktop application.
 
 ## Checklist
 

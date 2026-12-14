@@ -11,7 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ekko.core.enums import PIIPolicyErrorCode
 from ekko.core.exceptions import PIIPolicyViolationError
 
 if TYPE_CHECKING:
@@ -22,7 +21,6 @@ if TYPE_CHECKING:
 class PIIPolicyError:
     """PII policy error contract surfaced to callers."""
 
-    code: PIIPolicyErrorCode
     message: str
 
 
@@ -74,7 +72,6 @@ def apply_pii_policy(
             match_count=0,
             errors=(
                 PIIPolicyError(
-                    code=PIIPolicyErrorCode.ANONYMIZER_FAILURE,
                     message="PII anonymizer failed while strict policy is enabled.",
                 ),
             ),

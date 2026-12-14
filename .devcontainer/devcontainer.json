@@ -1,5 +1,5 @@
 {
-  "name": "Ekko Dev Container",
+  "name": "EKKO Dev Container",
   "dockerComposeFile": "compose.yml",
   "service": "app",
   "workspaceFolder": "/workspace",
@@ -19,10 +19,10 @@
   ],
   "portsAttributes": {
     "8000": {
-      "label": "Ekko API"
+      "label": "EKKO API"
     },
     "3000": {
-      "label": "Ekko Frontend"
+      "label": "EKKO Frontend"
     }
   },
   "mounts": [

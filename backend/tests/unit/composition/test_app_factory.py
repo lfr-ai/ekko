@@ -25,7 +25,7 @@ def test_mount_frontend_when_frozen_uses_pyinstaller_resource_directory(
     """Mount bundled frontend assets from PyInstaller's resource directory."""
     frontend_dir = tmp_path / "frontend"
     frontend_dir.mkdir()
-    (frontend_dir / "index.html").write_text("<html>Ekko</html>", encoding="utf-8")
+    (frontend_dir / "index.html").write_text("<html>EKKO</html>", encoding="utf-8")
     app = FastAPI()
 
     monkeypatch.setattr(sys, "frozen", True, raising=False)
@@ -36,14 +36,14 @@ def test_mount_frontend_when_frozen_uses_pyinstaller_resource_directory(
         response = client.get("/")
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.text == "<html>Ekko</html>"
+    assert response.text == "<html>EKKO</html>"
 
 
 @pytest.mark.unit
 def test_mount_frontend_with_configured_bundle_serves_homepage(tmp_path: Path) -> None:
     """Cover platform spec scenario: Configured frontend bundle serves the homepage."""
     (tmp_path / "index.html").write_text(
-        "<html>Ekko container</html>", encoding="utf-8"
+        "<html>EKKO container</html>", encoding="utf-8"
     )
     app = FastAPI()
 
@@ -52,7 +52,7 @@ def test_mount_frontend_with_configured_bundle_serves_homepage(tmp_path: Path) -
         response = client.get("/")
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.text == "<html>Ekko container</html>"
+    assert response.text == "<html>EKKO container</html>"
 
 
 @pytest.mark.unit

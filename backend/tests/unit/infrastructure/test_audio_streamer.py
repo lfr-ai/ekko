@@ -16,24 +16,79 @@ from ekko.infrastructure.audio_streamer.audio_streamer import AudioStreamer
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_stop_when_queue_tasks_running_cancels_and_awaits_them() -> None:
-    """Stopping the streamer deterministically finishes every owned queue task."""
+async def test_stop_cancels_and_awaits_owned_sender_tasks() -> None:
+    """Stopping the streamer deterministically finishes its active sender."""
     settings = AppConfig(_env_file=None)
     streamer = AudioStreamer(settings)
     stream = MagicMock()
     stream.read.side_effect = lambda _frames: b"audio"
     streamer.stream_sys = stream
     streamer.p = MagicMock()
-    queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=1)
     streamer.running = True
-    task = asyncio.create_task(streamer._stream_audio(stream, queue))
-    streamer._queue_tasks.add(task)
+    task = asyncio.create_task(asyncio.Event().wait())
+    streamer.sys_sending_task = task
     await asyncio.sleep(0)
 
     await streamer.stop()
 
     assert task.done()
-    assert streamer._queue_tasks == set()
+    assert streamer.sys_sending_task is None
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_capture_devices_remain_stopped_until_recording_starts() -> None:
+    """Idle startup opens devices without capturing or accumulating stale audio."""
+    device = {
+        "name": "Test input",
+        "maxInputChannels": 2,
+        "defaultSampleRate": 48000.0,
+        "index": 1,
+    }
+    with patch(
+        "ekko.infrastructure.audio_streamer.audio_streamer.pyaudio.PyAudio"
+    ) as audio_factory:
+        audio = audio_factory.return_value
+        audio.get_default_wasapi_loopback.return_value = device
+        audio.get_default_input_device_info.return_value = device
+        streamer = AudioStreamer(AppConfig(_env_file=None))
+
+        await streamer.start()
+
+        assert audio.open.call_count == 2
+        assert all(call.kwargs["start"] is False for call in audio.open.call_args_list)
+        audio.open.return_value.start_stream.assert_not_called()
+        streamer.start_stream()
+        assert audio.open.return_value.start_stream.call_count == 2
+        await streamer.stop()
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_pause_awaits_sender_flush_before_stopping_capture() -> None:
+    """Pause acknowledgement includes the final converted samples, not cancellation."""
+    streamer = AudioStreamer(AppConfig(_env_file=None))
+    stream = MagicMock()
+    streamer.stream_sys = stream
+    flushed = asyncio.Event()
+
+    async def finish_sender() -> None:
+        await flushed.wait()
+        stream.stop_stream.assert_not_called()
+
+    sender = asyncio.create_task(finish_sender())
+    streamer.sys_sending_task = sender
+    streamer.sending = True
+    pause = asyncio.create_task(streamer.pause_stream())
+    await asyncio.sleep(0)
+    assert streamer.sending is False
+    assert not pause.done()
+
+    flushed.set()
+    await pause
+
+    assert not sender.cancelled()
+    stream.stop_stream.assert_called_once_with()
 
 
 @pytest.mark.unit

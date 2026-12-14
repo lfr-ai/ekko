@@ -12,7 +12,12 @@ const _BACKEND_HTTP_ORIGIN = new URL(
   `http://127.0.0.1:${process.env["EKKO_SERVER__PORT"] ?? _DEFAULT_BACKEND_PORT}`,
 ).origin;
 const _API_PROXY_OPTIONS: ProxyOptions = { target: _BACKEND_HTTP_ORIGIN, changeOrigin: true };
-const _API_PROXY = { "/prompts": _API_PROXY_OPTIONS, "/summarize": _API_PROXY_OPTIONS };
+const _API_PROXY = {
+  "/prompts": _API_PROXY_OPTIONS,
+  "/summarize": _API_PROXY_OPTIONS,
+  "/stream": _API_PROXY_OPTIONS,
+  "/transcripts": _API_PROXY_OPTIONS,
+};
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

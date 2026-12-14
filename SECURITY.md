@@ -9,18 +9,18 @@ unavailable, email [lfr@tik-ai.dk](mailto:lfr@tik-ai.dk).
 
 Include the affected commit or release, a minimal reproduction with synthetic
 data, and the impact. Never attach real transcripts, audio, API keys, or
-personal data. Ekko is maintained on a best-effort basis: there is no response
+personal data. EKKO is maintained on a best-effort basis: there is no response
 SLA or bug bounty, but reports are acknowledged and fixed privately before
 public disclosure.
 
 ## Supported versions
 
-Ekko is pre-release (0.x). Only the latest commit on `main` and the newest
+EKKO is pre-release (0.x). Only the latest commit on `main` and the newest
 release, if one exists, receive security fixes.
 
 ## Deployment boundaries
 
-- Ekko defaults to local desktop use. The API binds to `127.0.0.1` by default and
+- EKKO defaults to local desktop use. The API binds to `127.0.0.1` by default and
   auto-authenticates every request as a local user; it has no multi-user
   authentication. Do not expose it to a network without adding your own
   authentication and TLS in front of it.

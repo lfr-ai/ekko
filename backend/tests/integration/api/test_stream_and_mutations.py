@@ -10,11 +10,10 @@ from fastapi.testclient import TestClient
 import pytest
 
 import ekko.composition.app_factory as app_factory_module
+from ekko.core.enums import AudioQueueName, StreamCommand, StreamReply
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
-
-    from ekko.core.enums import StreamCommand
 
 pytestmark = pytest.mark.integration
 
@@ -31,10 +30,27 @@ class _FakeStreamController:
 
     async def send_command(self, cmd: StreamCommand) -> str:
         self.commands.append(cmd)
-        return cmd
+        return {
+            StreamCommand.START_STREAM: StreamReply.STARTED,
+            StreamCommand.PAUSE_STREAM: StreamReply.PAUSED,
+        }[cmd]
 
     async def stop(self) -> None:
         """Complete the application-owned controller lifecycle."""
+
+
+@dataclass(kw_only=True, slots=True)
+class _FakeSpeech:
+    queues: list[str] = field(default_factory=list)
+
+    async def start(self) -> None:
+        """Start the deterministic speech boundary."""
+
+    async def ensure_queue(self, name: str) -> None:
+        self.queues.append(name)
+
+    async def stop(self) -> None:
+        """Finish the deterministic speech boundary."""
 
 
 def test_pii_anonymization_uses_rest(integration_client: TestClient) -> None:
@@ -74,7 +90,10 @@ def test_stream_commands_use_rest(
 ) -> None:
     """Start and pause audio through canonical REST commands."""
     controller = _FakeStreamController()
+    speech = _FakeSpeech()
     integration_app.state.controller = controller
+    integration_app.state.stt = speech
+    integration_app.state.audio_ready = True
 
     start_response = integration_client.post("/stream/start")
     pause_response = integration_client.post("/stream/pause")
@@ -82,7 +101,11 @@ def test_stream_commands_use_rest(
     assert start_response.status_code == status.HTTP_200_OK
     assert pause_response.status_code == status.HTTP_200_OK
     assert controller.device_check_calls == 1
-    assert controller.commands == ["start_stream", "pause_stream"]
+    assert controller.commands == [
+        StreamCommand.START_STREAM,
+        StreamCommand.PAUSE_STREAM,
+    ]
+    assert speech.queues == [AudioQueueName.SYSTEM, AudioQueueName.MICROPHONE]
 
 
 def test_retired_api_contracts_are_absent(integration_client: TestClient) -> None:

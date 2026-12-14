@@ -90,6 +90,7 @@ def test_summary_flow_redacts_pii_before_provider_http_request(
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == {"summary": "A follow-up was agreed."}
+
     assert provider.call_count == 1
     outgoing = json.loads(provider.calls.last.request.content)
     assert "alice@example.com" not in json.dumps(outgoing)

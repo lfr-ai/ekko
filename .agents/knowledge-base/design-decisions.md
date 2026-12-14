@@ -2,7 +2,7 @@
 
 ## Stateless backend
 
-There is no database and no shared broker. Ekko runs as a single instance (one
+There is no database and no shared broker. EKKO runs as a single instance (one
 onefile `ekko.exe`, one Container Apps replica), so transcript fan-out stays
 in-process. Adding persistence or scale-out requires a separate deliberate decision.
 
@@ -16,7 +16,7 @@ SSE (`/transcripts/stream`); platform probes use fixed health endpoints.
 
 Skills are byte-identical across `.github`, `.claude`, and `.agents`. Provider
 agents and instruction scopes may differ where runtime syntax or the monorepo
-requires it. `PROJECT.md` owns project facts; portable skills contain no Ekko
+requires it. `PROJECT.md` owns project facts; portable skills contain no EKKO
 identity tokens.
 
 ## Lean active MCP inventory

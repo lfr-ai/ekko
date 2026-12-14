@@ -24,15 +24,4 @@ class PIIEntityType(StrEnum):
     ADDRESS = "address"
 
 
-@unique
-class PIIPolicyErrorCode(StrEnum):
-    """Machine-readable reasons a PII policy blocked a payload.
-
-    Members:
-        ANONYMIZER_FAILURE (str): The anonymizer raised under strict policy.
-    """
-
-    ANONYMIZER_FAILURE = "PII_ANONYMIZER_FAILURE"
-
-
-__all__ = ["PIIEntityType", "PIIPolicyErrorCode"]
+__all__ = ["PIIEntityType"]

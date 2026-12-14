@@ -20,6 +20,8 @@ class APIRoute(StrEnum):
     SUMMARIZE = "/summarize"
     START_STREAM = "/stream/start"
     PAUSE_STREAM = "/stream/pause"
+    STOP_STREAM = "/stream/stop"
+    STREAM_STATUS = "/stream/status"
     TRANSCRIPT_STREAM = "/transcripts/stream"
 
 
@@ -46,7 +48,7 @@ _TAG_DESCRIPTIONS = {
     APITag.PROMPTS: "Prompt catalog",
     APITag.STREAM: "Audio capture stream control",
     APITag.SUMMARIZE: "Conversation summarization",
-    APITag.TRANSCRIPT: "Live transcript WebSocket stream",
+    APITag.TRANSCRIPT: "Live transcript stream",
 }
 
 
@@ -86,6 +88,7 @@ class StandardErrorDetail(StrEnum):
         CONFIGURATION_ERROR (str): Server configuration is invalid or incomplete.
         AUDIO_DEVICE_UNAVAILABLE (str): No usable audio capture device.
         STREAM_CONTROLLER_UNAVAILABLE (str): Audio streaming is disabled.
+        STREAM_INACTIVE (str): No active recording session to stop.
         STT_SERVICE_ERROR (str): Speech-to-text service failed.
         PII_ANONYMIZER_UNAVAILABLE (str): Mandatory PII anonymization failed.
         LLM_SERVICE_ERROR (str): LLM service failed.
@@ -101,6 +104,8 @@ class StandardErrorDetail(StrEnum):
     CONFIGURATION_ERROR = "Configuration error"
     AUDIO_DEVICE_UNAVAILABLE = "Audio device unavailable"
     STREAM_CONTROLLER_UNAVAILABLE = "Stream controller unavailable"
+    STREAM_INACTIVE = "No active recording session"
+    RECORDING_CONFLICT = "A recording is already active"
     STT_SERVICE_ERROR = "Speech-to-text service error"
     PII_ANONYMIZER_UNAVAILABLE = "PII anonymization unavailable"
     LLM_SERVICE_ERROR = "LLM service error"
@@ -120,6 +125,8 @@ _STATUS_CODES = {
             StandardErrorDetail.REQUEST_VALIDATION_FAILURE,
             StandardErrorDetail.REQUEST_NOT_PROCESSABLE,
         ),
+        HTTPStatus.BAD_REQUEST: (StandardErrorDetail.STREAM_INACTIVE,),
+        HTTPStatus.CONFLICT: (StandardErrorDetail.RECORDING_CONFLICT,),
         HTTPStatus.INTERNAL_SERVER_ERROR: (
             StandardErrorDetail.INTERNAL_ERROR,
             StandardErrorDetail.RESPONSE_VALIDATION_FAILURE,

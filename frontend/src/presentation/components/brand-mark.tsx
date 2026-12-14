@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-/** Decorative "echo e" mark matching `public/icon.svg`, drawn in `currentColor`. */
+/** Brand mark: sleek professional echo-e in slate on cool light tile with fine edge. */
 export function BrandMark(props: ComponentProps<"svg">): React.JSX.Element {
   return (
     <svg

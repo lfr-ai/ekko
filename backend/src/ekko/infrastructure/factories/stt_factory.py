@@ -1,14 +1,11 @@
-"""Speech-to-text adapter factory.
-
-Prefers Azure Speech and falls back to a stub when the SDK or credentials are
-missing, so tests and local development run without Azure.
-"""
+"""Speech-to-text adapter construction that fails closed when unavailable."""
 
 from __future__ import annotations
 
 import logging
 from typing import TYPE_CHECKING, Protocol
 
+from ekko.core.exceptions import STTError
 from ekko.infrastructure.stt.azure_speech_stt import (
     AZURE_SPEECH_AVAILABLE,
     AzureSpeechSTT,
@@ -34,39 +31,12 @@ class _STTConfig(Protocol):
 _logger = logging.getLogger(__name__)
 
 
-class _StubSTT:
-    """``STTPort`` stub that discards audio when no transcriber is configured."""
-
-    async def start(self) -> None:
-        """Start the stub (no-op)."""
-        _logger.info("Stub speech-to-text started")
-
-    async def stop(self) -> None:
-        """Stop the stub (no-op)."""
-        _logger.info("Stub speech-to-text stopped")
-
-    async def ensure_queue(self, queue_name: str) -> None:
-        """Accept an audio source name without creating a recognizer."""
-        _logger.debug(
-            "Stub speech-to-text source accepted", extra={"queue_name": queue_name}
-        )
-
-    async def accept_bytes(self, queue_name: str, data: bytes) -> None:
-        """Discard audio bytes because no transcriber is configured.
-
-        Args:
-            queue_name (str): Audio source identifier.
-            data (bytes): Raw audio bytes.
-        """
-        del queue_name, data
-
-
 def create_azure_speech_stt(
     settings: _STTConfig,
     *,
     on_transcript: Callable[[TranscriptSegment], object] | None = None,
 ) -> STTPort:
-    """Create the Azure Speech adapter, or a stub when Azure is unavailable.
+    """Create the Azure Speech adapter, rejecting missing SDK or credentials.
 
     Args:
         settings (_STTConfig): Speech settings with Azure credentials.
@@ -74,12 +44,17 @@ def create_azure_speech_stt(
             callback invoked for each final transcript.
 
     Returns:
-        STTPort: Azure Speech adapter or stub.
+        STTPort: Configured Azure Speech adapter.
+
+    Raises:
+        STTError: If recognition cannot be configured.
     """
     if not AZURE_SPEECH_AVAILABLE:
         reason = "azure-cognitiveservices-speech not installed"
     elif settings.key is None:
         reason = "EKKO_SPEECH__KEY not set"
+    elif not settings.region:
+        reason = "EKKO_SPEECH__REGION not set"
     else:
         _logger.info(
             "Creating Azure speech-to-text service",
@@ -87,5 +62,5 @@ def create_azure_speech_stt(
         )
         return AzureSpeechSTT(settings=settings, on_transcript=on_transcript)
 
-    _logger.warning("Stub speech-to-text initialized", extra={"reason": reason})
-    return _StubSTT()
+    _logger.warning("Speech-to-text unavailable", extra={"reason": reason})
+    raise STTError(reason)

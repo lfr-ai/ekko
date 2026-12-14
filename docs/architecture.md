@@ -21,13 +21,14 @@ cli -> composition -> presentation -> application -> core -> config
 ## Stack
 
 FastAPI, LiteLLM, Langfuse, and the Azure Monitor OpenTelemetry distro on the backend;
-React 19, TypeScript, Vite, Tailwind v4, shadcn/ui, and TanStack Query on the
+React 19, TypeScript, Vite, Tailwind v4, and shadcn/ui on the
 frontend.
 
 ## Persistence and observability
 
-The backend is stateless: no database, nothing written to disk except optional
-local log files. Every response carries an `X-Request-ID` (a valid inbound
+There is no database or persistent transcript store; only optional local log
+files are written to disk. The current bounded recording buffer lives in memory
+until the next recording or process exit. Every response carries an `X-Request-ID` (a valid inbound
 value is echoed, anything else is replaced) that is bound to each log line
 alongside the OpenTelemetry trace id; `EKKO_LOG_FORMAT=json` emits one JSON
 object per line for container log collectors. Metrics go through the
@@ -35,7 +36,7 @@ OpenTelemetry API. Setting `APPLICATIONINSIGHTS_CONNECTION_STRING` exports
 requests, dependencies, logs, metrics, and exceptions to Application Insights;
 the Azure deployment sets it.
 
-Ekko runs as a single instance: one `ekko.exe` on the desktop and
+EKKO runs as a single instance: one `ekko.exe` on the desktop and
 `maxReplicas: 1` on Container Apps. The desktop launcher claims its port with an
 exclusive bind before loading the app, so a second or racing launch reuses the
 running server. Live

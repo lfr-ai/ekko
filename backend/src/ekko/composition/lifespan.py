@@ -13,6 +13,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from ekko.core.enums import AudioQueueName, Prompt
+from ekko.core.exceptions import STTError
 from ekko.infrastructure.audio_streamer.audio_streamer_controller import (
     FRAMES_PER_BUFFER,
 )
@@ -24,15 +25,46 @@ if TYPE_CHECKING:
 
     from ekko.config.base import AppConfig
     from ekko.core.ports import PromptPort
+    from ekko.core.value_objects import TranscriptSegment
 
 _logger = logging.getLogger(__name__)
 
 _SYSTEM_AUDIO_PORT_OFFSET = 1
 _MICROPHONE_PORT_OFFSET = 2
 _PCM16_BYTES_PER_SAMPLE = 2
+_AUDIO_DRAIN_TIMEOUT_SECONDS = 10
 
 
 # ── Lifespan helpers ─────────────────────────────────────────
+
+
+async def _receive_audio(
+    *,
+    app: FastAPI,
+    settings: AppConfig,
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+    queue_name: str,
+    errors: list[Exception],
+) -> None:
+    """Forward PCM until EOF, retaining failures so finalization fails closed."""
+    try:
+        while data := await reader.read(
+            FRAMES_PER_BUFFER * _PCM16_BYTES_PER_SAMPLE * settings.audio.channels
+        ):
+            await app.state.stt.accept_bytes(queue_name, data)
+    except Exception as exc:
+        errors.append(exc)
+        _logger.exception("Audio receiver failed", extra={"queue_name": queue_name})
+    finally:
+        writer.close()
+        try:
+            await writer.wait_closed()
+        except OSError as exc:
+            errors.append(exc)
+            _logger.exception(
+                "Failed to close audio writer", extra={"queue_name": queue_name}
+            )
 
 
 async def _start_audio_servers(
@@ -41,42 +73,52 @@ async def _start_audio_servers(
     settings: AppConfig,
     host: str,
 ) -> None:
-    """Start TCP audio receiver servers for system and microphone audio."""
+    """Start TCP audio receivers and track draining independently of SDK stop."""
     sys_port = settings.audio.streamer_tcp_port + _SYSTEM_AUDIO_PORT_OFFSET
     mic_port = settings.audio.streamer_tcp_port + _MICROPHONE_PORT_OFFSET
+    receivers: set[asyncio.Task[None]] = set()
+    errors: list[Exception] = []
 
-    async def _audio_receiver(
+    def receive(
         reader: asyncio.StreamReader, writer: asyncio.StreamWriter, queue_name: str
     ) -> None:
-        try:
-            while True:
-                data = await reader.read(
-                    FRAMES_PER_BUFFER
-                    * _PCM16_BYTES_PER_SAMPLE
-                    * settings.audio.channels
-                )
-                if not data:
-                    break
-                await app.state.stt.accept_bytes(queue_name, data)
-        except Exception as exc:  # noqa: BLE001 - receiver logs and exits on any stream error
-            _logger.debug(
-                "Audio receiver error",
-                extra={"queue_name": queue_name, "error": str(exc)},
+        task = asyncio.create_task(
+            _receive_audio(
+                app=app,
+                settings=settings,
+                reader=reader,
+                writer=writer,
+                queue_name=queue_name,
+                errors=errors,
             )
-        finally:
+        )
+        receivers.add(task)
+        task.add_done_callback(receivers.discard)
+
+    async def drain_audio() -> None:
+        if receivers:
             try:
-                writer.close()
-                await writer.wait_closed()
-            except Exception as exc:  # noqa: BLE001 - best-effort writer cleanup
-                _logger.debug("Failed to close audio writer", extra={"error": str(exc)})
+                await asyncio.wait_for(
+                    asyncio.gather(*tuple(receivers)),
+                    timeout=_AUDIO_DRAIN_TIMEOUT_SECONDS,
+                )
+            except TimeoutError as exc:
+                errors.append(exc)
+                raise
+        if errors:
+            error = errors[0]
+            msg = "Audio receiver failed; transcript may be incomplete."
+            raise STTError(msg) from error
+
+    app.state.drain_audio = drain_audio
 
     app.state.sys_server = await asyncio.start_server(
-        lambda r, w: _audio_receiver(r, w, AudioQueueName.SYSTEM),
+        lambda r, w: receive(r, w, AudioQueueName.SYSTEM),
         host,
         sys_port,
     )
     app.state.mic_server = await asyncio.start_server(
-        lambda r, w: _audio_receiver(r, w, AudioQueueName.MICROPHONE),
+        lambda r, w: receive(r, w, AudioQueueName.MICROPHONE),
         host,
         mic_port,
     )
@@ -113,11 +155,9 @@ async def _shutdown_services(app: FastAPI) -> None:
 async def _start_audio_runtime(*, app: FastAPI, settings: AppConfig) -> None:
     """Start audio runtime components and degrade gracefully on startup failures."""
     try:
-        await app.state.stt.start()
-        await app.state.stt.ensure_queue(AudioQueueName.SYSTEM)
-        await app.state.stt.ensure_queue(AudioQueueName.MICROPHONE)
         await _start_audio_servers(app, settings=settings, host=settings.server.host)
         await app.state.controller.start()
+        app.state.audio_ready = True
     except OSError as exc:
         await _close_audio_servers(app)
         _logger.warning(
@@ -149,6 +189,7 @@ async def create_lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Composition root lifespan. Uses Container for DI."""
     container = app.state.container
     settings = container.settings
+    app.state.audio_ready = False
     await asyncio.to_thread(_prefetch_prompts, container.prompt_client)
 
     if settings.audio.disabled:
@@ -157,10 +198,17 @@ async def create_lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
     try:
         app.state.controller = container.audio_controller
-        app.state.stt = container.build_stt_service(
-            on_transcript=app.state.transcript_broadcaster.publish
-        )
-        await _start_audio_runtime(app=app, settings=settings)
+
+        async def on_transcript(segment: TranscriptSegment) -> None:
+            await app.state.session_manager.add_segment(segment)
+            app.state.transcript_broadcaster.publish(segment)
+
+        try:
+            app.state.stt = container.build_stt_service(on_transcript=on_transcript)
+        except STTError:
+            _logger.warning("Desktop recording unavailable", exc_info=True)
+        else:
+            await _start_audio_runtime(app=app, settings=settings)
 
         yield
     finally:

@@ -27,7 +27,6 @@ dependencies = [
   "openai==2.41.1",
   "pydantic==2.12.5",
   "pydantic-settings==2.16.4",
-  "keyboard==0.13.5; sys_platform == 'win32'",
   "pyaudiowpatch==0.2.12.8; sys_platform == 'win32'",
   "websockets==15.0.1",
   "tiktoken==0.13.0",
@@ -44,6 +43,7 @@ dependencies = [
   # Runtime dep so the frozen PyInstaller EXE can satisfy pkg_resources lookups.
   "setuptools==84.2.1",
   "opentelemetry-semantic-conventions==0.66b3",
+  "soxr==1.2.0",
 ]
 
 [project.urls]

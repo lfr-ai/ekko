@@ -1,6 +1,6 @@
-# Ekko frontend
+# EKKO frontend
 
-React, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, and TanStack Query.
+React, TypeScript, Vite, Tailwind CSS v4, and shadcn/ui.
 Run `task bootstrap` from the repository root before using package scripts.
 
 ## Architecture
@@ -32,7 +32,7 @@ behavior outside `src/presentation/components/ui/`.
 Browse UI components in isolation with Storybook: `task frontend:storybook`
 runs the dev server on port 6006. Stories live in `.storybook/stories/` as
 typed CSF3 `*.stories.tsx` files. A global decorator in `.storybook/preview.tsx`
-supplies the app providers and a light/dark theme toolbar. Feature stories use
+supplies the app providers in the application's single light theme. Feature stories use
 the fixtures in `.storybook/stories/fixtures.ts`, so they make no network calls.
 `tests/unit/stories.test.tsx` renders every story in Vitest and runs its play
 function.
@@ -60,12 +60,25 @@ Run these before merging:
 
 Install browsers once with `bun run playwright:install`. The browser suite uses
 UI port 4173 (`PLAYWRIGHT_FRONTEND_PORT`); the full-stack suite uses API port
-8001 (`PLAYWRIGHT_BACKEND_PORT`) and UI port 4175 (`PLAYWRIGHT_FULLSTACK_PORT`)
-and needs the backend's Python dependencies (`task bootstrap`). The development
+8001 (`PLAYWRIGHT_BACKEND_PORT`) and UI port 4175 (`PLAYWRIGHT_FULLSTACK_PORT`).
+A second pair, 8002/4176 (`PLAYWRIGHT_RECORDING_BACKEND_PORT` /
+`PLAYWRIGHT_RECORDING_FRONTEND_PORT`), exercises real recording routes and SSE
+with deterministic hardware/provider boundaries. These suites need the backend's
+Python dependencies (`task bootstrap`). The development
 proxy uses `EKKO_SERVER__PORT` when set (default 8000); it is server-only and
 never exposed through Vite's public environment prefix.
 
 ## Notes
 
 - Bundle analyzer is opt-in: set `ANALYZE_BUNDLE=true` for build profiling.
+- The primary flow records desktop audio on the Windows backend host, shows live
+  transcripts, and summarizes the finalized recording when stopped.
+- **Summary template** starts with Overview, Decisions, Action items, and Open
+  questions. It controls headings, writing style, detail, and topic focus; managed
+  prompts stay server-side. Blank guidance uses the default, and **Reset to
+  default** restores the editor. Edits remain in memory across tab switches.
+- A disconnected live stream leaves the Stop control available to recover the
+  authoritative transcript. Failed summaries can be retried without re-recording.
+- `task dev:frontend` previews the UI without a backend; recording requires the
+  running desktop backend and configured speech and LLM providers.
 - Keep docs short and current; remove stale details rather than expanding prose.

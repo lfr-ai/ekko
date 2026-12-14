@@ -40,11 +40,8 @@ Pipfile.lock
 .hypothesis/
 .benchmarks/
 .ruff_cache/
-.mypy_cache/
 .ty_cache/
 .import_linter_cache/
-.tox/
-.nox/
 .cache/
 
 # Coverage
@@ -86,16 +83,6 @@ storybook-static/
 *.key
 *.crt
 secrets/
-
-# Databases (SQLite runtime and test files)
-*.db
-*.db-*
-*.sqlite
-*.sqlite-*
-*.sqlite3
-*.sqlite3-*
-
-# Postman environments may hold secrets
 
 # Terraform (commit .terraform.lock.hcl; never state or plans)
 .terraform/

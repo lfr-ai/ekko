@@ -9,16 +9,12 @@ class Environment(StrEnum):
 
     Members:
         LOCAL (str): Developer machine or desktop executable.
-        DEV (str): Shared development environment.
         TEST (str): Automated test runs.
-        STAGING (str): Pre-production environment.
         PROD (str): Production environment.
     """
 
     LOCAL = auto()
-    DEV = auto()
     TEST = auto()
-    STAGING = auto()
     PROD = auto()
 
 
@@ -32,7 +28,6 @@ class ChatProvider(StrEnum):
         ANTHROPIC (str): Anthropic API.
         COHERE (str): Cohere API.
         GOOGLE (str): Google Gemini API.
-        OTHER (str): Any other LiteLLM-supported provider.
     """
 
     OPENAI = auto()
@@ -40,7 +35,6 @@ class ChatProvider(StrEnum):
     ANTHROPIC = auto()
     COHERE = auto()
     GOOGLE = auto()
-    OTHER = auto()
 
 
 @unique

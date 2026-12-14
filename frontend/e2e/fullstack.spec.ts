@@ -15,14 +15,25 @@ test("forwards invalid summary requests to the real backend", async ({ request }
   expect(await response.json()).toHaveProperty("detail");
 });
 
-test("loads the bundled prompt catalog through the frontend proxy", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("tab", { name: "Prompts" }).click();
+test("keeps the managed prompt catalog available for API consumers", async ({ request }) => {
+  const response = await request.get("/prompts?include_content=true");
+  expect(response.ok()).toBe(true);
+  const catalog: unknown = await response.json();
+  expect(catalog).toMatchObject({
+    selector: "filesystem",
+    prompts: expect.arrayContaining([
+      expect.objectContaining({ key: "summary_chunks", version: expect.stringMatching(/^local-/) }),
+    ]),
+  });
+});
 
-  const prompts = page.getByRole("list", { name: "Prompts" }).getByRole("listitem");
-  await expect(prompts.first()).toBeVisible();
-  await page.getByRole("switch", { name: "Show content" }).click();
-  await expect(prompts.first().locator("pre")).toBeVisible();
-  await expect(prompts.first()).toContainText("local-");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+test("reports disabled desktop capture through the real API without a fake recording", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start recording", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(/unavailable|disabled/i);
+  await expect(page.getByRole("button", { name: "Stop and summarize", exact: true })).toHaveCount(
+    0,
+  );
 });

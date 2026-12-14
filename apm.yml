@@ -1,7 +1,7 @@
 name: ekko
 version: "0.1.0"
 license: MIT
-description: Ekko development capabilities installed through APM from lfr-ai/agent-kit.
+description: EKKO development capabilities installed through APM from lfr-ai/agent-kit.
 targets: [copilot, claude]
 # Explicit and empty: apm-policy.yml requires declared includes, never auto-discovery.
 includes: []

@@ -41,6 +41,7 @@ _logger = logging.getLogger(__name__)
 
 # Azure Speech offsets and durations are expressed in 100-nanosecond ticks.
 _TICKS_PER_SECOND = 10_000_000
+_FINALIZATION_TIMEOUT_SECONDS = 30
 
 
 def _ticks_to_seconds(ticks: int) -> float:
@@ -92,6 +93,8 @@ class AzureSpeechSTT:
         self._recognizers: dict[str, speechsdk.SpeechRecognizer] = {}
         self._push_streams: dict[str, speechsdk.audio.PushAudioInputStream] = {}
         self._emission_tasks: set[asyncio.Task[None]] = set()
+        self._session_finished: dict[str, asyncio.Event] = {}
+        self._failure: STTError | None = None
         self._started_at: datetime | None = None
         self._event_loop: asyncio.AbstractEventLoop | None = None
         self._running: bool = False
@@ -123,6 +126,7 @@ class AzureSpeechSTT:
             self._event_loop = asyncio.get_running_loop()
             self._started_at = datetime.now(UTC)
             self._running = True
+            self._failure = None
 
         _logger.info("Azure speech-to-text started")
 
@@ -130,40 +134,65 @@ class AzureSpeechSTT:
         """Stop all recognizers and clean up resources."""
         _logger.info("Stopping Azure speech-to-text")
 
-        async with self._lock:
+        try:
+            async with self._lock:
+                await self._close_recognizers()
+        finally:
+            # SDK callbacks arrive on another thread; retain the final utterances.
+            await asyncio.sleep(0)
+            while self._emission_tasks:
+                await asyncio.gather(*tuple(self._emission_tasks))
             self._running = False
-            await self._close_recognizers()
-
-        emission_tasks = tuple(self._emission_tasks)
-        for task in emission_tasks:
-            task.cancel()
-        await asyncio.gather(*emission_tasks, return_exceptions=True)
-        self._emission_tasks.clear()
-        self._event_loop = None
-        self._started_at = None
+            self._event_loop = None
+            self._started_at = None
+        if self._failure is not None:
+            raise self._failure
 
         _logger.info("Azure speech-to-text stopped")
 
     async def _close_recognizers(self) -> None:
         """Stop every recognizer and close its push stream, logging individual failures."""
-        for queue_name, recognizer in self._recognizers.items():
-            try:
-                await asyncio.to_thread(recognizer.stop_continuous_recognition)
-            except Exception:
-                _logger.exception(
-                    "Failed to stop recognizer", extra={"queue_name": queue_name}
-                )
-
+        failed = False
         for queue_name, push_stream in self._push_streams.items():
             try:
                 push_stream.close()
             except Exception:
+                failed = True
                 _logger.exception(
                     "Failed to close audio stream", extra={"queue_name": queue_name}
                 )
 
+        failed = not await self._wait_for_end_of_audio() or failed
+
+        for queue_name, recognizer in self._recognizers.items():
+            try:
+                await asyncio.to_thread(recognizer.stop_continuous_recognition)
+            except Exception:
+                failed = True
+                _logger.exception(
+                    "Failed to stop recognizer", extra={"queue_name": queue_name}
+                )
+
         self._recognizers.clear()
         self._push_streams.clear()
+        self._session_finished.clear()
+        if failed:
+            msg = "Speech recognition did not finalize cleanly."
+            raise STTError(msg)
+
+    async def _wait_for_end_of_audio(self) -> bool:
+        """Allow final recognition results to arrive before explicitly stopping."""
+        try:
+            await asyncio.wait_for(
+                asyncio.gather(
+                    *(event.wait() for event in self._session_finished.values())
+                ),
+                timeout=_FINALIZATION_TIMEOUT_SECONDS,
+            )
+        except TimeoutError:
+            _logger.exception("Speech recognition did not reach end of audio")
+            return False
+        return True
 
     async def ensure_queue(self, queue_name: str) -> None:
         """Ensure a recognizer for the audio queue; raise ``STTError`` if the service is not started.
@@ -208,6 +237,7 @@ class AzureSpeechSTT:
             )
             self._recognizers[queue_name] = recognizer
             self._push_streams[queue_name] = push_stream
+            self._session_finished[queue_name] = asyncio.Event()
             await asyncio.to_thread(recognizer.start_continuous_recognition)
 
             _logger.info("Recognizer started", extra={"queue_name": queue_name})
@@ -227,6 +257,8 @@ class AzureSpeechSTT:
     ) -> None:
         """Log recognition cancellation; SDK callback thread."""
         details = evt.cancellation_details
+        if details is None:
+            return
         _logger.warning(
             "Recognition canceled",
             extra={
@@ -235,12 +267,19 @@ class AzureSpeechSTT:
                 "error_details": details.error_details,
             },
         )
+        if details.reason == speechsdk.CancellationReason.Error:
+            msg = "Speech recognition was canceled by the provider."
+            self._failure = STTError(msg)
 
     def _on_session_stopped(
         self, queue_name: str, _evt: speechsdk.SessionEventArgs
     ) -> None:
         """Log session stop; SDK callback thread."""
         _logger.info("Recognition session stopped", extra={"queue_name": queue_name})
+        event = self._session_finished.get(queue_name)
+        loop = self._event_loop
+        if event is not None and loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(event.set)
 
     def _emit_segment(
         self, *, queue_name: str, result: speechsdk.SpeechRecognitionResult
@@ -277,10 +316,12 @@ class AzureSpeechSTT:
         # Non-blocking: the SDK buffers internally.
         try:
             push_stream.write(data)
-        except Exception:
+        except Exception as exc:
             _logger.exception(
                 "Failed to push audio to recognizer", extra={"queue_name": queue_name}
             )
+            msg = "Speech recognition could not accept audio."
+            raise STTError(msg) from exc
 
     def _transcript_timestamp(self, *, offset_ticks: int) -> datetime:
         """Resolve transcript time relative to recognition startup."""
@@ -322,3 +363,5 @@ class AzureSpeechSTT:
                 await result
         except Exception:
             _logger.exception("Transcript callback error")
+            msg = "A transcript callback did not complete."
+            self._failure = STTError(msg)

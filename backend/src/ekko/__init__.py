@@ -1,4 +1,4 @@
-"""Ekko — AI-powered voice assistant platform.
+"""EKKO — AI-powered voice assistant platform.
 
 This project uses the ``src/`` layout. Short package metadata and exports live
 here. Keep this file minimal and stable; avoid importing heavy dependencies.
