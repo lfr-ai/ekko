@@ -9,7 +9,7 @@ before approving an apply.
 ```shell
 terraform plan -out=tfplan.binary
 terraform show -json tfplan.binary > plan.json
-uv run python scripts/check_terraform_plan.py plan.json
+uv run python .agents/skills/infrastructure-validation/scripts/check_terraform_plan.py plan.json
 ```
 
 Exit `0` means no `delete` action appears in the plan. Exit `1` lists every
@@ -41,4 +41,4 @@ identity).
 
 - `infrastructure-validation` `SKILL.md` Terraform section — pinning,
   backends, `sensitive` outputs, and the required validation sequence.
-- `scripts/check_terraform_plan.py` — automates the "fast path" above.
+- [`check_terraform_plan.py`](../scripts/check_terraform_plan.py) — automates the "fast path" above.

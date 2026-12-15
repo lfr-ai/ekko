@@ -10,12 +10,11 @@ Audio adapter → STT port → transcript queue → REST SSE `/transcripts/strea
 REST `/pii/anonymize` → Core PII policy → anonymizer port → rendered result.
 Text is anonymized before crossing an AI boundary.
 
-## Prompt registry
+## Prompt sources
 
-Application service → prompt registry port → AI prompt-registry client → versioned
-prompt files and registry metadata.
+Application service → prompt client port → bundled templates or Langfuse.
 
-## Persistence
+## Summarization
 
-Composition creates the SQLAlchemy engine/session factory. ORM models stay in
-infrastructure; Alembic owns schema history under `backend/alembic/`.
+REST `/summarize` → anonymize every chunk → prompt template → LiteLLM chat
+client (Azure OpenAI uses Entra ID when no key is set). No state is persisted.

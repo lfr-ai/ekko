@@ -5,7 +5,7 @@ user-invocable: false
 disable-model-invocation: false
 agents: []
 model: ['Claude Haiku 4.5 (copilot)', 'GPT-5 mini (copilot)']
-tools: ['read', 'search', 'web', 'gitnexus/*', 'context7/*', 'microsoft-learn/*']
+tools: ['read', 'search', 'web', 'context7/*', 'microsoft-learn/*']
 ---
 
 # Security Reviewer

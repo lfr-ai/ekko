@@ -1,13 +1,13 @@
 ---
-description: Infrastructure and operations config conventions for IaC (Bicep/Terraform), reverse proxies (Caddy/nginx), and observability (Prometheus/Grafana) — parameterized per-environment deploys, pinned versions, least-privilege identity, no secrets, and validate-before-apply.
-applyTo: "**/*.bicep, **/*.bicepparam, **/*.tf, **/*.tfvars, **/Caddyfile, **/*.caddy, **/prometheus*.yml, **/prometheus*.yaml, **/grafana/**"
+description: Infrastructure and operations config conventions for IaC (Bicep/Terraform), reverse proxies (Caddy/nginx), and observability (OpenTelemetry/Azure Monitor) — parameterized per-environment deploys, pinned versions, least-privilege identity, no secrets, and validate-before-apply.
+applyTo: "**/*.bicep, **/*.bicepparam, **/*.tf, **/*.tfvars, **/Caddyfile, **/*.caddy"
 ---
 
 # Infrastructure and operations config conventions
 
 Validate the layers that exist; do not add an alternate IaC or orchestration
-stack for completeness. The `infrastructure-validation` and `observability-stack`
-skills own the full workflows; the rules below always apply when editing IaC,
+stack for completeness. The `infrastructure-validation` skill owns the
+full workflow; the rules below always apply when editing IaC,
 reverse-proxy, or observability config. Read the deploy targets from `PROJECT.md`.
 
 ## Infrastructure as code (Bicep/Terraform)
@@ -29,11 +29,14 @@ reverse-proxy, or observability config. Read the deploy targets from `PROJECT.md
   define the trusted-proxy boundary. Keep hosts and secrets in env/import files,
   not inline.
 
-## Observability (Prometheus/Grafana)
+## Observability (OpenTelemetry/Azure Monitor)
 
-- Keep metric names and labels stable and low-cardinality; dashboards and alerts
-  must query metrics the app actually emits.
-- Provision dashboards and datasources as code, not hand-edited in the UI.
+- Emit telemetry through the OpenTelemetry API and export it with the Azure
+  Monitor distro; never add a scrape endpoint or a self-hosted metrics stack.
+- Keep metric names and attributes stable and low-cardinality, following the
+  OpenTelemetry semantic conventions; alerts and workbooks must query telemetry
+  the app actually emits.
+- Provision alerts and workbooks as IaC, not hand-edited in the portal.
 
 ## Before finishing
 

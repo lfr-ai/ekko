@@ -11,15 +11,12 @@
   ],
   "ignorePaths": [
     "uv.lock",
-    "bun.lockb",
     ".venv/**",
     "node_modules/**",
     "build/**",
     "dist/**",
     "htmlcov/**",
-    "storybook-static/**",
-    "*.lock",
-    ".gsd/**"
+    "*.lock"
   ],
   "words": [
     "ekko",
@@ -31,16 +28,12 @@
     "pydantic",
     "sqlalchemy",
     "alembic",
-    "aiosqlite",
     "crewai",
     "litellm",
     "strawberry",
     "markdownlint",
     "yamllint",
     "hadolint",
-    "shellcheck",
-    "typos",
-    "lychee",
     "pyproject",
     "htmlcov",
     "dotenv",
@@ -53,9 +46,6 @@
     "vite",
     "vitest",
     "tanstack",
-    "gitnexus",
-    "openspec",
-    "opsx",
     "xenon",
     "commitizen"
   ]

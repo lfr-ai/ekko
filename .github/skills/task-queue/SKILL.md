@@ -70,8 +70,8 @@ restarts, retries, scheduling, fan-out, or a separately scaled worker pool.
 ## Observability and ops
 
 - `logging.getLogger(__name__)` (stdlib, Hard Rule 15) inside tasks; enable
-  `task_track_started` for long jobs. Export worker/queue metrics to Prometheus
-  (`observability-stack`): queue depth, task latency, failure rate.
+  `task_track_started` for long jobs. Export worker/queue metrics through
+  OpenTelemetry: queue depth, task latency, failure rate.
 - Route long-running and short tasks to dedicated queues/workers; set soft and
   hard `time_limit`s to bound stragglers.
 

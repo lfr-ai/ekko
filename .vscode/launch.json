@@ -1,107 +1,56 @@
 {
-  // ═══════════════════════════════════════════════════════════
-  // Launch Configurations for Ekko
-  // ═══════════════════════════════════════════════════════════
-
   "version": "0.2.0",
   "configurations": [
-    // ──────────────────────────────────────────────────────────
-    // Python/Backend Debugging
-    // ──────────────────────────────────────────────────────────
     {
-      "name": "Python: FastAPI",
+      "name": "Backend: FastAPI",
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
       "args": [
         "ekko.composition.app_factory:create_app",
         "--factory",
-        "--reload",
-        "--host", "127.0.0.1",
-        "--port", "8000"
+        "--app-dir",
+        "src",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000"
       ],
       "cwd": "${workspaceFolder}/backend",
-      "env": {
-        "EKKO_ENVIRONMENT": "local",
-        "EKKO_DEBUG": "true",
-        "UV_LINK_MODE": "copy"
-      },
-      "console": "integratedTerminal",
-      "justMyCode": false
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "linux": { "python": "${workspaceFolder}/backend/.venv/bin/python" },
+      "osx": { "python": "${workspaceFolder}/backend/.venv/bin/python" }
     },
     {
-      "name": "Python: Current File",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${file}",
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}/backend",
-      "env": {
-        "PYTHONPATH": "${workspaceFolder}/backend/src",
-        "UV_LINK_MODE": "copy"
-      },
-      "justMyCode": true
-    },
-    {
-      "name": "Python: Pytest Current File",
+      "name": "Backend: current test file",
       "type": "debugpy",
       "request": "launch",
       "module": "pytest",
-      "args": [
-        "${file}",
-        "-v",
-        "--tb=short"
-      ],
+      "args": ["${file}", "-v"],
       "cwd": "${workspaceFolder}/backend",
-      "console": "integratedTerminal",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "linux": { "python": "${workspaceFolder}/backend/.venv/bin/python" },
+      "osx": { "python": "${workspaceFolder}/backend/.venv/bin/python" },
       "justMyCode": false
     },
     {
-      "name": "Python: Pytest All",
-      "type": "debugpy",
+      "name": "Frontend: Vite + Chrome",
+      "type": "node-terminal",
       "request": "launch",
-      "module": "pytest",
-      "args": [
-        "tests/",
-        "-v"
-      ],
-      "cwd": "${workspaceFolder}/backend",
-      "console": "integratedTerminal",
-      "justMyCode": false
-    },
-
-    // ──────────────────────────────────────────────────────────
-    // Frontend Debugging
-    // ──────────────────────────────────────────────────────────
-    {
-      "name": "Frontend: Chrome",
-      "type": "chrome",
-      "request": "launch",
-      "url": "http://localhost:5173",
-      "webRoot": "${workspaceFolder}/frontend",
-      "sourceMaps": true,
-      "trace": "verbose"
-    },
-    {
-      "name": "Frontend: Edge",
-      "type": "msedge",
-      "request": "launch",
-      "url": "http://localhost:5173",
-      "webRoot": "${workspaceFolder}/frontend",
-      "sourceMaps": true
+      "command": "task dev:frontend",
+      "cwd": "${workspaceFolder}",
+      "serverReadyAction": {
+        "pattern": "Local:\\s+(https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "debugWithChrome",
+        "webRoot": "${workspaceFolder}/frontend"
+      }
     }
   ],
-
-  // ──────────────────────────────────────────────────────────
-  // Compound Configurations
-  // ──────────────────────────────────────────────────────────
   "compounds": [
     {
-      "name": "Full Stack: Backend + Frontend",
-      "configurations": [
-        "Python: FastAPI",
-        "Frontend: Chrome"
-      ],
+      "name": "Full stack",
+      "configurations": ["Backend: FastAPI", "Frontend: Vite + Chrome"],
       "stopAll": true
     }
   ]

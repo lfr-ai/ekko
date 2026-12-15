@@ -2,18 +2,37 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
 
 from ekko.ai.pii.anonymizer import PIIAnonymizer
 from ekko.application.services import PIIService
+from ekko.presentation.api.enums import StandardErrorDetail
+from ekko.presentation.api.exception_handlers import register_exception_handlers
 from ekko.presentation.api.routes.pii import router
 
+if TYPE_CHECKING:
+    from ekko.core.ports import PIIAnonymizerPort
+    from ekko.core.value_objects import AnonymizedText
 
-def _client() -> TestClient:
+
+class _FailingAnonymizer:
+    def anonymize(self, text: str) -> AnonymizedText:
+        raise RuntimeError(text)
+
+    def contains_pii(self, text: str) -> bool:
+        raise RuntimeError(text)
+
+
+def _client(*, anonymizer: PIIAnonymizerPort | None = None) -> TestClient:
     app = FastAPI()
     app.include_router(router)
-    app.state.pii_service = PIIService(anonymizer=PIIAnonymizer(), profile="strict")
+    register_exception_handlers(app)
+    app.state.pii_service = PIIService(
+        anonymizer=anonymizer or PIIAnonymizer(), strict=True
+    )
     return TestClient(app)
 
 
@@ -34,3 +53,13 @@ def test_anonymize_pii_rejects_empty_text() -> None:
     response = _client().post("/pii/anonymize", json={"text": ""})
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_anonymize_pii_reports_strict_anonymizer_failure() -> None:
+    """Fail closed with the standard 503 detail when anonymization breaks."""
+    response = _client(anonymizer=_FailingAnonymizer()).post(
+        "/pii/anonymize", json={"text": "secret"}
+    )
+
+    assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    assert response.json() == {"detail": StandardErrorDetail.PII_ANONYMIZER_UNAVAILABLE}

@@ -2,57 +2,68 @@ name: Terraform validation
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - "azure/iac/terraform/**"
-      - "tasks/terraform.yml"
+      - "azure/iac/policies/**"
       - ".github/workflows/terraform-validation.yml"
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
       - "azure/iac/terraform/**"
-      - "tasks/terraform.yml"
+      - "azure/iac/policies/**"
       - ".github/workflows/terraform-validation.yml"
-  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  TERRAFORM_VERSION: 1.17.3
+  TFLINT_VERSION: v0.66.0
+
 jobs:
-  terraform-validation:
-    name: Terraform format, validate, and lint
+  terraform:
+    name: Terraform fmt, validate, test, and lint
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: azure/iac/terraform
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          terraform_version: 1.9.2
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
-      - name: Terraform format check
-        working-directory: azure/iac/terraform
-        run: terraform fmt -recursive -check .
+      - name: Check formatting
+        run: terraform fmt -check -recursive
 
-      - name: Terraform init without backend
-        working-directory: azure/iac/terraform
-        run: terraform init -backend=false
+      - name: Init without backend
+        run: terraform init -backend=false -lockfile=readonly -input=false
 
-      - name: Terraform validate
-        working-directory: azure/iac/terraform
+      - name: Validate
         run: terraform validate
 
+      - name: Test
+        run: terraform test
+
       - name: Set up TFLint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
         with:
-          tflint_version: v0.52.0
+          tflint_version: ${{ env.TFLINT_VERSION }}
 
-      - name: Initialize TFLint plugins
-        working-directory: azure/iac/terraform
-        run: tflint --init
-
-      - name: Run TFLint
-        working-directory: azure/iac/terraform
-        run: tflint
+      - name: Lint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init
+          tflint --recursive

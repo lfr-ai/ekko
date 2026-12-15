@@ -8,9 +8,8 @@ VS Code Dev Container configuration for local development.
 2. When prompted, click **Reopen in Container** (or use the command palette:
    `Dev Containers: Reopen in Container`).
 3. The container builds from `Containerfile.dev` (Python 3.14, Node 24, Bun
-   1.4.2, uv 0.12.5, and Task 3.48.0). `post-create.zsh` installs project
-   dependencies, the Playwright Chromium browser, and the pinned OpenSpec and
-   GitNexus CLIs with Bun.
+   1.4.5, uv 0.13.14, and Task 3.48.0). `post_create.py` installs project
+   dependencies and the Playwright Chromium browser.
 4. Start development tasks from inside the container.
 
 ## Forwarded Ports
@@ -18,8 +17,7 @@ VS Code Dev Container configuration for local development.
 | Port | Service |
 | ---- | ------- |
 | 8000 | Backend |
-| 5173 | Frontend |
-| 6006 | Storybook |
+| 3000 | Frontend |
 
 ## Files
 
@@ -28,10 +26,10 @@ VS Code Dev Container configuration for local development.
 | `devcontainer.json` | Dev container metadata, ports, extensions, and settings. |
 | `compose.yml` | Compose service (`app`) for the dev container. |
 | `Containerfile.dev` | Dev-specific Dockerfile. |
-| `Containerfile.dev.dockerignore` | Build-context exclusions for the dev image. |
+| `.dockerignore` | Excludes every file from the dev image build context. |
 | `keybindings.json` | Container-only keybindings copied into the remote user's machine profile at startup. |
-| `post-create.zsh` | One-time setup script (runs after the container is created). |
-| `post-start.zsh` | Startup script (applies keybindings each time the container starts). |
+| `post_create.py` | One-time setup script (runs after the container is created). |
+| `post_start.py` | Startup script (applies keybindings each time the container starts). |
 
 ## Environment
 

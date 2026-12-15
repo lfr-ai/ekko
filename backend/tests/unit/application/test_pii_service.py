@@ -11,7 +11,7 @@ from ekko.application.services import PIIService
 @pytest.mark.unit
 def test_anonymize_applies_configured_policy() -> None:
     """Redact detected PII through the application boundary."""
-    service = PIIService(anonymizer=PIIAnonymizer(), profile="strict")
+    service = PIIService(anonymizer=PIIAnonymizer(), strict=True)
 
     result = service.anonymize("Email me at test@example.com")
 

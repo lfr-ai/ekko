@@ -1,0 +1,13 @@
+extends: [recommended] # Keep the standard rules when adding exceptions.
+
+# Give the exported OpenAPI file a name (`ekko@v1`) so lint and docs use the same file.
+apis:
+  ekko@v1:
+    root: ../docs/api/openapi.json
+
+rules:
+  operation-operationId: error # Generated clients need a name for every operation.
+  operation-description: warn # Flag operations the API reference cannot describe.
+  security-defined: "off" # API Management validates Entra tokens upstream of the app.
+
+telemetry: "off" # Disable telemetry in the CLI and generated docs.

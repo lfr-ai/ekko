@@ -30,13 +30,12 @@ servers), `assets.json` with `assets/` holds copyable agent-facing bundles, and
 - **Full-stack:** uv at root and a bounded `frontend/` Bun package. Never share
   package-manager state or import source across the backend/frontend boundary.
 
-Bun is also a `shared`-tier prerequisite in every shape, independent of the
-application stack: it is the sole runtime for the agent hook scripts under
-`.agents/guard/` (`tool-guardian.ts` for `PreToolUse`, `license-guardian.ts` for
-`PostToolUse`, and `session-context.ts` for `SessionStart`), the same tier Python+uv already occupies for
-`verify_agent_config.py` and the other portable guard scripts. A backend-only
-project installs Bun for this reason alone, the same way a frontend-only
-project already installs Python+uv for the agent-config guard.
+Python+uv is also a `shared`-tier prerequisite in every shape, independent of the
+application stack: it runs the agent hook scripts under `.agents/guard/`
+(`tool_guardian.py` for `PreToolUse`, `license_guardian.py` for `PostToolUse`,
+and `session_context.py` for `SessionStart`) alongside `verify_agent_config.py`
+and the other portable guard scripts. A frontend-only project installs Python+uv
+for this reason alone.
 
 Concrete ports, proxies, coverage thresholds, visual tokens, environment prefixes,
 cloud identifiers, and deployment topology belong in `PROJECT.md` or normal
@@ -49,7 +48,7 @@ application configuration—not portable skills.
 | `copier-fullstack-template` | feature-aware project shapes, layered frontend, rendered-template thinking | giant service locator, unsafe defaults, Copier/git mechanics outside a template repo |
 | `ekko` | Bun/Vite/Biome configs, semantic Tailwind tokens, architecture-check concept | product-specific desktop/audio/GraphQL setup, unpinned remote installers |
 | `claim_handler_v3` | cross-platform hook concept, namespaced full-stack tasks | stale inventories, Git/pip license hook, ORM-in-Core guidance |
-| `kris_frontend` | shadcn aliases, Vitest/Playwright patterns, frontend agent focus | instruction discovery drift, mixed lockfiles, stale OpenSpec prompts, oversized tool lists |
+| `kris_frontend` | shadcn aliases, Vitest/Playwright patterns, frontend agent focus | instruction discovery drift, mixed lockfiles, stale workflow prompts, oversized tool lists |
 
 This repository remains the canonical reference implementation for three-tree
 skill parity, project overlays, uv-only Python, strict typing, stdlib logging,
@@ -78,7 +77,6 @@ configuration facets, and Clean Architecture boundaries.
 - `main.py`/app factory assembles FastAPI, lifespan, middleware, exception handlers,
   routers, metrics, and request-state dependencies.
 - `infrastructure/logging.py` owns idempotent stdlib logging and context filters.
-- `presentation/api/middleware/rate_limiter.py` owns rate-limit policy and limiter.
 - Configuration uses typed `*Settings` facets and consumer-owned `_XConfig`
   protocols; infrastructure never imports the aggregate app config.
 - Postman MCP (minimal tool set) covers a project that owns a maintained
@@ -93,9 +91,20 @@ that skill if the procedure changes.
 
 ## Hook model
 
-- Shared hook logic is dependency-light TypeScript executed directly by Bun.
+- Shared hook logic is stdlib-only Python run through `uv run --no-project`.
+- Every hook command is one repo-relative shell string that runs the fail-open
+  launcher `.agents/guard/run_hook.py <hook>`: no `args` array and no
+  `${CLAUDE_PROJECT_DIR}`. The Copilot CLI/Agent Host also loads
+  `.claude/settings.json` hooks, does not set that variable, and denies every
+  tool call when a `preToolUse` command errors, so a Claude-only command or a
+  crashing guard script would block all tools. The launcher turns crashes into
+  exit `0`, and every command ends in `; exit 0` (valid in PowerShell and bash)
+  so a missing `uv` or Python also exits `0`. Decisions travel only as stdout
+  JSON: a `preToolUse` deny via `permissionDecision`, `license_guardian`
+  feedback via `additionalContext`.
 - `.github/hooks/*.json` and `.claude/settings.json` mirror event-to-script
-  wiring; the guard compares them and checks every target exists.
+  wiring; the guard compares them, checks every target exists, and enforces
+  the portable launcher command.
 - VS Code loads only `.github/hooks`. Its default Claude-settings hook discovery
   is disabled because VS Code currently ignores Claude matchers and would run
   mirrored policies twice.

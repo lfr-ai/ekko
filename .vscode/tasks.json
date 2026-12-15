@@ -1,235 +1,119 @@
 {
-  // ═══════════════════════════════════════════════════════════
-  // Tasks Configuration for Ekko
-  // ═══════════════════════════════════════════════════════════
-
   "version": "2.0.0",
+  "type": "process",
+  "command": "task",
+  "problemMatcher": [],
   "tasks": [
-    // ──────────────────────────────────────────────────────────
-    // Backend Tasks
-    // ──────────────────────────────────────────────────────────
     {
-      "label": "Backend: Install Dependencies",
-      "type": "shell",
-      "command": "uv sync",
-      "options": {
-        "cwd": "${workspaceFolder}/backend",
-        "env": {
-          "UV_LINK_MODE": "copy"
-        }
-      },
+      "label": "bootstrap",
+      "detail": "Install locked dependencies, Playwright browsers, and hooks (task bootstrap).",
+      "args": ["bootstrap"],
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "check",
+      "detail": "Fast inner loop: format (writes files), lint, types, fast unit tests (task check).",
+      "args": ["check"],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "verify",
+      "detail": "Full read-only gate incl. contract, security, all suites, build (task verify).",
+      "args": ["verify"],
       "group": "build",
-      "problemMatcher": []
+      "presentation": { "panel": "dedicated", "clear": true }
     },
     {
-      "label": "Backend: Run Dev Server",
-      "type": "shell",
-      "command": "uv run uvicorn ekko.composition.app_factory:create_app --factory --host 127.0.0.1 --port 8000",
-      "options": {
-        "cwd": "${workspaceFolder}/backend",
-        "env": {
-          "PYTHONPATH": "src;..",
-          "UV_LINK_MODE": "copy"
-        }
-      },
+      "label": "format",
+      "detail": "Ruff and Biome formatting; writes files (task format).",
+      "args": ["format"],
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "lint",
+      "detail": "Ruff, Xenon, yamllint, Biome with layer boundaries (task lint).",
+      "args": ["lint"],
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "typecheck",
+      "detail": "ty and tsc (task typecheck).",
+      "args": ["typecheck"],
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "pre-commit",
+      "detail": "Every commit-stage hook on all files (task pre-commit).",
+      "args": ["pre-commit"],
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "test",
+      "detail": "Backend, guard, and frontend unit tests (task test).",
+      "args": ["test"],
+      "group": { "kind": "test", "isDefault": true },
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "test: all",
+      "detail": "Every backend, guard, and frontend test below the browser layer (task test:all).",
+      "args": ["test:all"],
       "group": "test",
-      "isBackground": true,
-      "problemMatcher": {
-        "pattern": {
-          "regexp": "^(.*)$",
-          "file": 1,
-          "location": 2,
-          "message": 3
-        },
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": "^.*Started reloader process.*$",
-          "endsPattern": "^.*Application startup complete.*$"
-        }
-      }
+      "presentation": { "panel": "dedicated", "clear": true }
     },
     {
-      "label": "Backend: Run Tests",
-      "type": "shell",
-      "command": "uv run python -m pytest tests/ -v",
-      "options": {
-        "cwd": "${workspaceFolder}/backend",
-        "env": {
-          "UV_LINK_MODE": "copy"
-        }
-      },
+      "label": "test: backend path",
+      "detail": "pytest for a path relative to backend/ (task test:backend).",
+      "args": ["test:backend", "--", "${input:backendTestPath}"],
       "group": "test",
-      "problemMatcher": []
+      "presentation": { "panel": "dedicated", "clear": true }
     },
     {
-      "label": "Backend: Lint",
-      "type": "shell",
-      "command": "uv run python -m ruff check src",
-      "options": {
-        "cwd": "${workspaceFolder}/backend",
-        "env": {
-          "UV_LINK_MODE": "copy"
-        }
-      },
+      "label": "test: browser",
+      "detail": "Mocked Playwright browser journeys, no backend (task test:browser).",
+      "args": ["test:browser"],
       "group": "test",
-      "problemMatcher": []
+      "presentation": { "panel": "dedicated", "clear": true }
     },
     {
-      "label": "Backend: Format",
-      "type": "shell",
-      "command": "uv run python -m ruff format src",
-      "options": {
-        "cwd": "${workspaceFolder}/backend",
-        "env": {
-          "UV_LINK_MODE": "copy"
-        }
-      },
-      "group": "build",
-      "problemMatcher": []
-    },
-    {
-      "label": "Backend: Type Check",
-      "type": "shell",
-      "command": "uv run python -m ty check src/ekko tests ../tests ../tools ../scripts ../registry alembic",
-      "options": {
-        "cwd": "${workspaceFolder}/backend",
-        "env": {
-          "UV_LINK_MODE": "copy"
-        }
-      },
+      "label": "test: e2e",
+      "detail": "Full-stack Playwright journeys against the real backend (task test:e2e).",
+      "args": ["test:e2e"],
       "group": "test",
-      "problemMatcher": []
+      "presentation": { "panel": "dedicated", "clear": true }
     },
     {
-      "label": "Backend: Architecture",
-      "type": "shell",
-      "command": "uv run --project backend python tools/security/check_architecture_boundaries.py",
-      "options": {
-        "cwd": "${workspaceFolder}",
-        "env": {
-          "UV_LINK_MODE": "copy"
-        }
-      },
-      "group": "test",
-      "problemMatcher": []
-    },
-
-    // ──────────────────────────────────────────────────────────
-    // Frontend Tasks
-    // ──────────────────────────────────────────────────────────
-    {
-      "label": "Frontend: Install Dependencies",
-      "type": "shell",
-      "command": "bun install --frozen-lockfile",
-      "options": {
-        "cwd": "${workspaceFolder}/frontend"
-      },
-      "windows": {
-        "options": {
-          "cwd": "${workspaceFolder}/frontend",
-          "env": {
-            "BUN_INSTALL_CACHE_DIR": "${env:LOCALAPPDATA}\\bun\\install\\cache",
-            "HOME": "${env:USERPROFILE}"
-          }
-        }
-      },
-      "group": "build",
-      "problemMatcher": []
+      "label": "dev",
+      "detail": "Backend and frontend dev servers (task dev).",
+      "args": ["dev"],
+      "isBackground": true
     },
     {
-      "label": "Frontend: Architecture",
-      "type": "shell",
-      "command": "node ./scripts/check-architecture.mjs",
-      "options": {
-        "cwd": "${workspaceFolder}/frontend",
-        "env": {}
-      },
-      "group": "test",
-      "problemMatcher": []
+      "label": "storybook",
+      "detail": "Storybook component workbench on localhost:6006 (task frontend:storybook).",
+      "args": ["frontend:storybook"],
+      "isBackground": true
     },
     {
-      "label": "Frontend: Run Dev Server",
-      "type": "shell",
-      "command": "bun run dev",
-      "options": {
-        "cwd": "${workspaceFolder}/frontend",
-        "env": {}
-      },
-      "group": "test",
-      "isBackground": true,
-      "problemMatcher": {
-        "pattern": {
-          "regexp": "^(.*)$",
-          "file": 1,
-          "location": 2,
-          "message": 3
-        },
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": "^.*VITE.*$",
-          "endsPattern": "^.*Local:.*$"
-        }
-      }
+      "label": "commit",
+      "detail": "Interactive Conventional Commit for the staged changes (task commit).",
+      "args": ["commit"],
+      "presentation": { "focus": true, "panel": "dedicated", "clear": true }
     },
     {
-      "label": "Frontend: Build",
-      "type": "shell",
-      "command": "bun run build",
-      "options": {
-        "cwd": "${workspaceFolder}/frontend",
-        "env": {}
-      },
-      "group": "build",
-      "problemMatcher": []
-    },
+      "label": "docker: up",
+      "detail": "Build and run the local container stack (task docker:up).",
+      "args": ["docker:up"],
+      "isBackground": true
+    }
+  ],
+  "inputs": [
     {
-      "label": "Frontend: Test",
-      "type": "shell",
-      "command": "bun run test",
-      "options": {
-        "cwd": "${workspaceFolder}/frontend",
-        "env": {}
-      },
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
-      "label": "Frontend: Lint",
-      "type": "shell",
-      "command": "bun run lint",
-      "options": {
-        "cwd": "${workspaceFolder}/frontend",
-        "env": {}
-      },
-      "group": "test",
-      "problemMatcher": []
-    },
-
-    // ──────────────────────────────────────────────────────────
-    // Compound Tasks
-    // ──────────────────────────────────────────────────────────
-    {
-      "label": "Dev: Start Full Stack",
-      "dependsOn": [
-        "Backend: Run Dev Server",
-        "Frontend: Run Dev Server"
-      ],
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
-      "label": "Quality: Run All Checks",
-      "dependsOn": [
-        "Backend: Lint",
-        "Backend: Architecture",
-        "Backend: Type Check",
-        "Backend: Run Tests",
-        "Frontend: Lint",
-        "Frontend: Architecture",
-        "Frontend: Test"
-      ],
-      "group": "test",
-      "problemMatcher": []
+      "id": "backendTestPath",
+      "type": "promptString",
+      "description": "Test path relative to backend/",
+      "default": "tests/unit"
     }
   ]
 }

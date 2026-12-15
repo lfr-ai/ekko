@@ -1,1 +1,0 @@
-"""Naming registry generation package."""

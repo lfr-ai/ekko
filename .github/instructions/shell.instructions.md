@@ -1,81 +1,52 @@
 ---
-description: Shell script standards
+description: Script standards — Python or PowerShell only for hooks and scripts
 applyTo: "**/*.zsh, **/*.sh, **/*.ps1, **/Taskfile.yml"
 ---
 
-# Shell Script Conventions
+# Script Conventions
 
-## Shell Choice
+## Language Choice
 
-### PowerShell (.ps1)
-- **Use for**: Windows scripts, cross-platform automation
-- **Default**: PowerShell 7+ (Core)
-- **Rationale**: Better Windows support, structured objects
+Hooks and scripts are **Python** (default) or **PowerShell**. Do not add new
+`.sh`/`.zsh`/`.bash` files; port any you find. Inline shell inside CI `run:`
+steps, Taskfile `cmds:`, and container `RUN` lines is fine.
 
-### Zsh (.zsh)
-- **Use for**: Unix/Linux scripts, developer tooling
-- **Shebang**: `#!/usr/bin/env zsh`
-- **Options**: `emulate -L zsh` and `setopt ERR_EXIT PIPE_FAIL`
+- **Python (default)** — cross-platform automation, agent hooks, devcontainer
+  lifecycle scripts. Run through `uv run` (or `python3` where uv is absent).
+- **PowerShell 7+** — Windows-only operator tasks that need cmdlets or
+  structured objects.
 
-### POSIX shell (.sh)
-- **Use for**: Portable scripts and CI/CD
-- **Default shebang**: `#!/usr/bin/env sh`
-- **Default options**: `set -eu`
-- Use Bash and `set -euo pipefail` only when arrays, `[[ ... ]]`, `BASH_SOURCE`,
-  or another documented Bash feature is required.
+## Python Scripts
+
+Follow the Python conventions. Additionally: a module docstring with synopsis
+and usage, a `main() -> int` entry point with `raise SystemExit(main())`, and
+`subprocess.run([...], check=True)` with argument lists (never `shell=True`).
+Use `shutil.which` to check a tool exists and `pathlib.Path` for paths.
 
 ## PowerShell Standards
 
 Use `#Requires -Version 7.0`, `[CmdletBinding()]`, typed `param()` blocks, and
-`$ErrorActionPreference = "Stop"`. Wrap risky operations in `try`/`catch` and
-`exit 1` on failure (see Error Handling below).
-
-## Zsh Standards
-
-`#!/usr/bin/env zsh`, then `emulate -L zsh` and `setopt ERR_EXIT PIPE_FAIL`.
-Declare path constants with `readonly` (e.g. `readonly SCRIPT_DIR="${0:A:h}"`).
-
-## POSIX sh Standards
-
-`#!/usr/bin/env sh` with `set -eu`. Resolve the script directory portably:
-`SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"`.
+`$ErrorActionPreference = "Stop"`. Wrap risky calls in `try`/`catch`, log
+`$_`/`$_.ScriptStackTrace`, and `exit 1` on failure. Check a command with
+`Get-Command uv -ErrorAction SilentlyContinue`; require environment variables
+with `if (-not $env:VAR) { throw "VAR is required" }`.
 
 ## Taskfile.yml
 
 Every task declares `desc:` for discoverability. Use `deps:` for tasks that can
 run in parallel, `cmds:` for sequential steps, `dir:` to change working
-directory, and `silent: true` for status/help-only tasks.
-
-## Error Handling
-
-- **PowerShell**: wrap risky calls in `try`/`catch`, log `$_`/`$_.ScriptStackTrace`,
-  `exit 1` on failure.
-- **Bash/Zsh**: `set -e` (or a `trap 'handler $LINENO' ERR`) plus an explicit
-  `if ! command; then ...; exit 1; fi` check for commands whose failure must be
-  handled explicitly rather than just aborting.
-
-## Common Patterns
-
-- **Check a command exists** before using it: `command -v uv` (POSIX/Zsh) or
-  `Get-Command uv -ErrorAction SilentlyContinue` (PowerShell).
-- **Environment variables**: default with `${VAR:-default}` (POSIX/Zsh) or
-  `$env:VAR ?? "default"` (PowerShell); require with `: "${VAR:?VAR is required}"`
-  (POSIX/Zsh) or an explicit `if (-not $env:VAR) { throw "VAR is required" }`.
-- **Colored output**: ANSI codes in Bash/Zsh, `Write-Host -ForegroundColor` in
-  PowerShell.
+directory, and `silent: true` for status/help-only tasks. Delegate non-trivial
+logic to a Python script instead of multi-line shell.
 
 ## Security
 
-- **No secrets in scripts** — load from `.env`/a secret manager, never a
-  hardcoded literal value; require it explicitly
-  (`export API_KEY="${API_KEY:?API_KEY not set}"`).
-- **Validate input** against an explicit allow-pattern before use (for example
-  `[[ "$input" =~ ^[a-zA-Z0-9_-]+$ ]]`).
-- **Quote variables** (`"${file_name}"`, `"${temp_file}"`) to prevent word
-  splitting on spaces — never leave a path/filename variable unquoted.
+- **No secrets in scripts** — read from the environment or a secret manager and
+  fail fast when missing; never hardcode a literal value.
+- **Validate input** against an explicit allow-pattern before use.
+- **Never interpolate input into a shell string** — pass argument lists.
 
 ## Documentation
 
 Every script states, at the top: a one-line synopsis, usage, each parameter,
-and at least one example invocation (PowerShell: comment-based help; POSIX/Zsh:
-a leading comment block).
+and at least one example invocation (Python: module docstring; PowerShell:
+comment-based help).

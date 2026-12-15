@@ -72,7 +72,7 @@ no running dev server just sits there erroring:
 2. **Add a real dev-server task** — `bun run storybook` (or a `frontend:storybook`
    Task target) serving on port 6006. The endpoint only responds while this
    process is running.
-3. **Add the MCP entry** to `.mcp.json`, `.vscode/mcp.json`, and `.warp/.mcp.json`
+3. **Add the MCP entry** to `.mcp.json`, `.vscode/mcp.json`, and `.claude/mcp.json`
    together (parity is enforced), pointing at the same port as step 2:
 
    ```json

@@ -1,224 +1,125 @@
-"""FastAPI exception handler registration.
-
-Provides a centralized place for exception-to-HTTP-response mapping.
-Aligns with Clean Architecture by keeping exception handling in the
-presentation layer without leaking domain internals.
-"""
+"""FastAPI exception handlers: one table maps each exception to its API error."""
 
 from __future__ import annotations
 
+from functools import partial
+from http import HTTPStatus
 import logging
 from typing import TYPE_CHECKING
 
-from fastapi import status
-from fastapi.exceptions import RequestValidationError
-from slowapi.errors import RateLimitExceeded
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
+from pydantic import ValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
 
 from ekko.core.exceptions import (
     AudioDeviceError,
     ConfigurationError,
-    EkkoError,
+    EKKOError,
     LLMError,
-    PromptNotFoundError,
+    PIIPolicyViolationError,
+    PromptError,
     STTError,
 )
+from ekko.presentation.api.enums import StandardErrorDetail
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
     from starlette.requests import Request
-
-    from ekko.core.types import JSONDict
+    from starlette.responses import Response
 
 _logger = logging.getLogger(__name__)
 
+# Starlette picks the handler of the closest class in the exception's MRO.
+_EXCEPTION_ERRORS = {
+    RequestValidationError: StandardErrorDetail.REQUEST_VALIDATION_FAILURE,
+    ResponseValidationError: StandardErrorDetail.RESPONSE_VALIDATION_FAILURE,
+    ValidationError: StandardErrorDetail.INTERNAL_ERROR,
+    ConfigurationError: StandardErrorDetail.CONFIGURATION_ERROR,
+    AudioDeviceError: StandardErrorDetail.AUDIO_DEVICE_UNAVAILABLE,
+    STTError: StandardErrorDetail.STT_SERVICE_ERROR,
+    LLMError: StandardErrorDetail.LLM_SERVICE_ERROR,
+    PromptError: StandardErrorDetail.PROMPT_SERVICE_ERROR,
+    PIIPolicyViolationError: StandardErrorDetail.PII_ANONYMIZER_UNAVAILABLE,
+    EKKOError: StandardErrorDetail.REQUEST_NOT_PROCESSABLE,
+    Exception: StandardErrorDetail.INTERNAL_ERROR,
+}
 
-def _request_log_extra(request: Request, *, status_code: int) -> JSONDict:
-    """Build structured logging context from request metadata.
+# Their messages or chains may hold request input, response values, or HTTP details.
+_OPAQUE_ERRORS = (
+    RequestValidationError,
+    ResponseValidationError,
+    ValidationError,
+    StarletteHTTPException,
+)
+# Their exception chains may hold provider payloads with transcript or prompt text.
+_UNCHAINED_ERRORS = (
+    LLMError,
+    PromptError,
+    STTError,
+)
+
+
+def _loggable(exc: Exception) -> Exception:
+    """Copy of ``exc`` that keeps its traceback but drops sensitive text or chains."""
+    if isinstance(exc, _OPAQUE_ERRORS):
+        return Exception(type(exc).__name__).with_traceback(exc.__traceback__)
+    if isinstance(exc, _UNCHAINED_ERRORS):
+        return Exception(str(exc)).with_traceback(exc.__traceback__)
+    return exc
+
+
+def _log_failure(exc: Exception, *, status_code: int) -> None:
+    """Log a failed request: 5xx at ERROR with a traceback, others at WARNING without.
+
+    Client errors are expected outcomes, so a traceback would only add noise.
+    Server tracebacks suppress known sensitive exception details. Request
+    validation failures log field locations and error types, never input values.
+    Method and route live on the correlated ``ekko.access`` record (same
+    ``request_id``), so raw paths are never logged.
 
     Args:
-        request (Request): Incoming HTTP request.
-        status_code (int): HTTP status returned to the client.
-
-    Returns:
-        JSONDict: Structured request metadata. The request correlation id is
-            injected globally by the logging filter, so it is omitted here.
+        exc (Exception): Exception that ended the request.
+        status_code (int): HTTP status code sent to the client.
     """
-    return {
-        "method": request.method,
-        "scheme": request.url.scheme,
-        "path": request.url.path,
-        "query": request.url.query,
-        "status_code": status_code,
+    extra: dict[str, object] = {
+        "http_status": status_code,
+        "error_type": type(exc).__name__,
     }
+    if isinstance(exc, RequestValidationError):
+        extra["validation_errors"] = [
+            f"{'.'.join(map(str, error['loc']))}:{error['type']}"
+            for error in exc.errors()
+        ]
+    is_server_error = status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+    _logger.log(
+        logging.ERROR if is_server_error else logging.WARNING,
+        "Request failed",
+        exc_info=_loggable(exc) if is_server_error else None,
+        extra=extra,
+    )
 
 
-def _error_detail(message: str) -> JSONDict:
-    """Create a standardized JSON error payload.
-
-    Args:
-        message (str): Error message for API clients.
-
-    Returns:
-        JSONDict: Standardized payload with error detail.
-    """
-    return {"detail": message}
+async def _handle_error(
+    _request: Request, exc: Exception, *, error: StandardErrorDetail
+) -> JSONResponse:
+    """Send the mapped API error for an exception."""
+    _log_failure(exc, status_code=error.status_code)
+    return JSONResponse(status_code=error.status_code, content={"detail": error})
 
 
-def _log_failure(
-    request: Request,
-    *,
-    event: str,
-    level: int,
-    status_code: int,
-    exc: Exception | None = None,
-    detail: str | None = None,
-) -> None:
-    """Log a handled request failure with request context.
-
-    Args:
-        request (Request): Incoming HTTP request.
-        event (str): Human-readable event message.
-        level (int): Logging severity.
-        status_code (int): HTTP status returned to the client.
-        exc (Exception | None): Original exception; when provided, its traceback
-            is attached for server-side debugging.
-        detail (str | None): Human-readable cause for expected failures that
-            carry no traceback.
-    """
-    extra = _request_log_extra(request, status_code=status_code)
-    if detail:
-        extra["detail"] = detail
-    _logger.log(level, event, exc_info=exc, extra=extra)
+async def _handle_http_exception(
+    request: Request, exc: StarletteHTTPException
+) -> Response:
+    """Send an HTTP exception exactly as FastAPI would, logging it first."""
+    _log_failure(exc, status_code=exc.status_code)
+    return await http_exception_handler(request, exc)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """Register exception handlers on application.
-
-    Args:
-        app (FastAPI): FastAPI application instance.
-    """
-
-    @app.exception_handler(RequestValidationError)
-    async def _request_validation_error(request: Request, _exc: RequestValidationError) -> JSONResponse:
-        _log_failure(
-            request,
-            event="Request validation failed",
-            level=logging.WARNING,
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        )
-        return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            content=_error_detail("Request validation error"),
-        )
-
-    @app.exception_handler(RateLimitExceeded)
-    async def _rate_limit_exceeded(request: Request, _exc: RateLimitExceeded) -> JSONResponse:
-        _log_failure(
-            request,
-            event="Rate limit exceeded",
-            level=logging.WARNING,
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        )
-        return JSONResponse(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            content=_error_detail("Too many requests; please try again later"),
-        )
-
-    @app.exception_handler(PromptNotFoundError)
-    async def _prompt_not_found(request: Request, exc: PromptNotFoundError) -> JSONResponse:
-        _log_failure(
-            request,
-            event="Prompt not found",
-            level=logging.WARNING,
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        )
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content=_error_detail(str(exc)),
-        )
-
-    @app.exception_handler(ConfigurationError)
-    async def _configuration_error(request: Request, exc: ConfigurationError) -> JSONResponse:
-        _log_failure(
-            request,
-            event="Configuration error",
-            level=logging.ERROR,
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            exc=exc,
-        )
-        return JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content=_error_detail("Configuration error"),
-        )
-
-    @app.exception_handler(AudioDeviceError)
-    async def _audio_error(request: Request, exc: AudioDeviceError) -> JSONResponse:
-        _log_failure(
-            request,
-            event="Audio device error",
-            level=logging.ERROR,
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            exc=exc,
-        )
-        return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content=_error_detail("Audio device unavailable"),
-        )
-
-    @app.exception_handler(STTError)
-    async def _stt_error(request: Request, exc: STTError) -> JSONResponse:
-        _log_failure(
-            request,
-            event="Speech-to-text error",
-            level=logging.ERROR,
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            exc=exc,
-        )
-        return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content=_error_detail("Speech-to-text service error"),
-        )
-
-    @app.exception_handler(LLMError)
-    async def _llm_error(request: Request, exc: LLMError) -> JSONResponse:
-        _log_failure(
-            request,
-            event="LLM error",
-            level=logging.ERROR,
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            exc=exc,
-        )
-        return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content=_error_detail("LLM service error"),
-        )
-
-    @app.exception_handler(EkkoError)
-    async def _domain_error(request: Request, exc: EkkoError) -> JSONResponse:
-        _log_failure(
-            request,
-            event="Domain error",
-            level=logging.WARNING,
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(exc),
-        )
-        return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            content=_error_detail("Request could not be processed"),
-        )
-
-    @app.exception_handler(Exception)
-    async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
-        _log_failure(
-            request,
-            event="Unhandled exception",
-            level=logging.ERROR,
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            exc=exc,
-        )
-        return JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content=_error_detail("Internal server error"),
-        )
+    """Register exception handlers on the application."""
+    for exc_type, error in _EXCEPTION_ERRORS.items():
+        app.add_exception_handler(exc_type, partial(_handle_error, error=error))
+    # Starlette types handlers for any Exception but dispatches by class.
+    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)  # ty: ignore[invalid-argument-type]

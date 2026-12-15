@@ -1,150 +1,92 @@
-"""Shared API response models and constants."""
+"""OpenAPI response builders and shared HTTP error contracts."""
 
 from __future__ import annotations
 
-from typing import Annotated, Final
+from collections import defaultdict
+from http import HTTPStatus
+from typing import TYPE_CHECKING, Annotated, Final
 
-from fastapi import status
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from ekko.core.types import BaseDict
+from ekko.presentation.api.enums import StandardErrorDetail
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from ekko.core.types import BaseDict
+
+# A route's or router's 'responses=' argument, keyed by HTTP status.
+type ResponseMap = dict[int | str, BaseDict]
 
 _MIME_JSON = "application/json"
+# Errors any route can produce regardless of its dependencies (body limit,
+# validation, unhandled failures); documented app-wide.
+_GLOBAL_ERRORS = (
+    StandardErrorDetail.CONTENT_TOO_LARGE,
+    StandardErrorDetail.REQUEST_VALIDATION_FAILURE,
+    StandardErrorDetail.INTERNAL_ERROR,
+    StandardErrorDetail.RESPONSE_VALIDATION_FAILURE,
+)
+# The body-limit middleware rejects oversized requests before routing, as text/plain.
+_PLAIN_TEXT_STATUS = HTTPStatus.CONTENT_TOO_LARGE
+_MIME_TEXT = "text/plain"
 
 
-class ErrorResponse(BaseModel):
-    """Standardized error response.
-
-    Attributes:
-        detail (str): Human-readable error detail describing the failure.
-    """
+class _ErrorResponse(BaseModel):
+    """Standardized error response."""
 
     model_config = ConfigDict(frozen=True)
 
-    detail: Annotated[
-        str,
-        Field(
-            description="Human-readable error detail describing the failure",
-            examples=[
-                "Resource not found",
-                "Authentication required",
-            ],
-        ),
-    ]
+    detail: Annotated[str, Field(description="Human-readable error detail")]
 
 
-JSON_OK_RESPONSE: Final[BaseDict] = {
-    "description": "Successful response",
-    "content": {
+def api_error(
+    detail: StandardErrorDetail, *, headers: Mapping[str, str] | None = None
+) -> HTTPException:
+    """Build the HTTP exception that sends ``detail`` with its mapped status."""
+    return HTTPException(status_code=detail.status_code, detail=detail, headers=headers)
+
+
+def _build_error_response(
+    status_code: HTTPStatus, details: tuple[StandardErrorDetail, ...]
+) -> BaseDict:
+    """Build one OpenAPI error response with a named example per detail."""
+    content: BaseDict = {
         _MIME_JSON: {
             "examples": {
-                "success": {
-                    "summary": "Successful response payload",
-                    "value": {"message": "Request processed successfully"},
-                }
+                detail.name: {"value": {"detail": detail.value}} for detail in details
             }
         }
-    },
-}
-
-BAD_REQUEST_RESPONSE: Final[BaseDict] = {
-    "description": "Request was malformed or invalid",
-    "model": ErrorResponse,
-    "content": {
-        _MIME_JSON: {
-            "examples": {
-                "bad_request": {
-                    "summary": "Malformed payload",
-                    "value": {"detail": "Bad request. Please check your input data"},
-                }
-            }
+    }
+    if status_code is _PLAIN_TEXT_STATUS:
+        content[_MIME_TEXT] = {
+            "schema": {"type": "string"},
+            "example": status_code.phrase,
         }
-    },
-}
-
-NOT_FOUND_RESPONSE: Final[BaseDict] = {
-    "description": "Requested resource could not be found",
-    "model": ErrorResponse,
-    "content": {
-        _MIME_JSON: {
-            "examples": {
-                "not_found": {
-                    "summary": "Resource missing",
-                    "value": {"detail": "Resource not found"},
-                }
-            }
-        }
-    },
-}
-
-UNPROCESSABLE_CONTENT_RESPONSE: Final[BaseDict] = {
-    "description": (
-        "Request was well-formed, but the server cannot process it due to it being "
-        "semantically invalid (validation error)."
-    ),
-    "model": ErrorResponse,
-    "content": {
-        _MIME_JSON: {
-            "examples": {
-                "validation_error": {
-                    "summary": "Validation failure",
-                    "value": {"detail": "Request validation error"},
-                }
-            }
-        }
-    },
-}
-
-TOO_MANY_REQUESTS_RESPONSE: Final[BaseDict] = {
-    "description": ("Client has sent too many requests in a given amount of time (rate limiting)."),
-    "model": ErrorResponse,
-    "content": {
-        _MIME_JSON: {
-            "examples": {
-                "rate_limited": {
-                    "summary": "Rate limit exceeded",
-                    "value": {"detail": "Too many requests; please try again later"},
-                }
-            }
-        }
-    },
-}
-
-SERVICE_UNAVAILABLE_RESPONSE: Final[BaseDict] = {
-    "description": "Service temporarily unavailable",
-    "model": ErrorResponse,
-    "content": {
-        _MIME_JSON: {
-            "examples": {
-                "service_unavailable": {
-                    "summary": "Service unavailable",
-                    "value": {"detail": "Service temporarily unavailable"},
-                }
-            }
-        }
-    },
-}
-
-INTERNAL_SERVER_ERROR_RESPONSE: Final[BaseDict] = {
-    "description": ("Unexpected server error. A problem occurred on the server while processing the request."),
-    "model": ErrorResponse,
-    "content": {
-        _MIME_JSON: {
-            "examples": {
-                "server_error": {
-                    "summary": "Unhandled server failure",
-                    "value": {"detail": "Server error"},
-                }
-            }
-        }
-    },
-}
+    return {
+        "description": status_code.phrase,
+        "model": _ErrorResponse,
+        "content": content,
+    }
 
 
-type _StatusResponseMap = dict[int, BaseDict]
+def error_responses(*errors: StandardErrorDetail) -> ResponseMap:
+    """Build a route's OpenAPI ``responses=`` map for ``errors``, grouped by HTTP status.
 
-STANDARD_ERROR_RESPONSES: Final[_StatusResponseMap] = {
-    status.HTTP_422_UNPROCESSABLE_CONTENT: UNPROCESSABLE_CONTENT_RESPONSE,
-    status.HTTP_429_TOO_MANY_REQUESTS: TOO_MANY_REQUESTS_RESPONSE,
-    status.HTTP_500_INTERNAL_SERVER_ERROR: INTERNAL_SERVER_ERROR_RESPONSE,
-}
+    A route-level status replaces the app-level response with the same status,
+    so global errors sharing that status are listed first to keep them documented.
+    """
+    grouped: defaultdict[HTTPStatus, list[StandardErrorDetail]] = defaultdict(list)
+    for error in errors:
+        grouped[error.status_code].append(error)
+
+    responses: ResponseMap = {}
+    for status_code, details in sorted(grouped.items()):
+        shared = [error for error in _GLOBAL_ERRORS if error.status_code == status_code]
+        unique_details = tuple(dict.fromkeys([*shared, *details]))
+        responses[status_code] = _build_error_response(status_code, unique_details)
+    return responses
+
+
+GLOBAL_ERROR_RESPONSES: Final[ResponseMap] = error_responses(*_GLOBAL_ERRORS)

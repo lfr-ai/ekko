@@ -1,0 +1,125 @@
+resource "azapi_resource" "container_environment" {
+  type      = "Microsoft.App/managedEnvironments@2025-07-01"
+  parent_id = azapi_resource.resource_group.id
+  name      = "${local.base_name}-cae"
+  location  = var.location
+  tags      = local.tags
+  body = {
+    properties = {
+      workloadProfiles = [{ name = "Consumption", workloadProfileType = "Consumption" }]
+      # Azure Monitor routes logs through the diagnostic setting below, so no
+      # workspace shared key is read or stored in the environment.
+      appLogsConfiguration = { destination = "azure-monitor" }
+    }
+  }
+}
+
+# Newest diagnosticSettings API supporting categoryGroup.
+resource "azapi_resource" "container_environment_logs" {
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  parent_id = azapi_resource.container_environment.id
+  name      = "app-logs"
+  body = {
+    properties = {
+      workspaceId                 = azapi_resource.log_analytics.id
+      logAnalyticsDestinationType = "Dedicated"
+      logs                        = [{ categoryGroup = "allLogs", enabled = true }]
+    }
+  }
+}
+
+locals {
+  acr_login_server = azapi_resource.registry.output.properties.loginServer
+  image = (var.image_digest == ""
+    ? "${local.acr_login_server}/${var.image_name}:${var.image_tag}"
+  : "${local.acr_login_server}/${var.image_name}@${var.image_digest}")
+
+  settings = merge(
+    {
+      # Host, audio, and file-logging container defaults are baked into the image.
+      EKKO_ENVIRONMENT        = var.environment
+      EKKO_SERVER__PORT       = tostring(local.target_port)
+      EKKO_LOG_LEVEL          = local.is_prod ? "WARNING" : "INFO"
+      EKKO_PII_POLICY_PROFILE = local.is_prod ? "strict" : "standard"
+      EKKO_PROMPTS__SOURCE    = local.use_langfuse ? "langfuse" : "filesystem"
+      # Keyless Azure OpenAI: DefaultAzureCredential picks the workload identity via AZURE_CLIENT_ID.
+      EKKO_CHAT__PROVIDER                   = "azure_openai"
+      EKKO_CHAT__AZURE_OPENAI_ENDPOINT      = azapi_resource.openai.output.properties.endpoint
+      EKKO_CHAT__DEFAULT_DEPLOYMENT         = azapi_resource.chat_deployment.name
+      AZURE_CLIENT_ID                       = azapi_resource.workload_identity.output.properties.clientId
+      APPLICATIONINSIGHTS_CONNECTION_STRING = azapi_resource.app_insights.output.properties.ConnectionString
+    },
+    local.use_langfuse ? {
+      EKKO_PROMPTS__LABEL     = var.prompt_label
+      EKKO_LANGFUSE__BASE_URL = var.langfuse_base_url
+    } : {},
+  )
+
+  # Env var name -> Key Vault secret name.
+  key_vault_references = local.use_langfuse ? {
+    EKKO_LANGFUSE__PUBLIC_KEY = "langfuse-public-key"
+    EKKO_LANGFUSE__SECRET_KEY = "langfuse-secret-key" # pragma: allowlist secret
+  } : {}
+}
+
+resource "azapi_resource" "container_app" {
+  type      = "Microsoft.App/containerApps@2025-07-01"
+  parent_id = azapi_resource.resource_group.id
+  name      = "${local.base_name}-ca"
+  location  = var.location
+  tags      = local.tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azapi_resource.workload_identity.id]
+  }
+
+  body = {
+    properties = {
+      environmentId       = azapi_resource.container_environment.id
+      workloadProfileName = "Consumption"
+      configuration = {
+        activeRevisionsMode = "Single"
+        ingress = {
+          external      = true
+          targetPort    = local.target_port
+          allowInsecure = false
+          transport     = "auto"
+        }
+        registries = [{ server = local.acr_login_server, identity = azapi_resource.workload_identity.id }]
+        secrets = [for secret in distinct(values(local.key_vault_references)) : {
+          name        = secret
+          keyVaultUrl = "${azapi_resource.key_vault.output.properties.vaultUri}secrets/${secret}"
+          identity    = azapi_resource.workload_identity.id
+        }]
+      }
+      template = {
+        containers = [{
+          name  = "ekko"
+          image = local.image
+          env = concat(
+            [for name, value in local.settings : { name = name, value = value }],
+            [for name, secret in local.key_vault_references : { name = name, secretRef = secret }],
+          )
+          resources = { cpu = 1.0, memory = "2Gi" }
+          probes = [
+            { type = "Startup", httpGet = { path = "/health", port = local.target_port }, periodSeconds = 5, failureThreshold = 60 },
+            { type = "Liveness", httpGet = { path = "/health", port = local.target_port }, periodSeconds = 30 },
+            { type = "Readiness", httpGet = { path = "/readiness", port = local.target_port }, periodSeconds = 15 },
+          ]
+        }]
+        # Single instance by design: transcripts fan out in-process to this replica's clients.
+        scale = {
+          minReplicas = local.is_prod ? 1 : 0
+          maxReplicas = 1
+          rules       = [{ name = "http-concurrency", http = { metadata = { concurrentRequests = "50" } } }]
+        }
+      }
+    }
+  }
+
+  response_export_values = ["properties.configuration.ingress.fqdn"]
+
+  # Roles and secrets must exist before the first revision pulls the image and reads secrets.
+  depends_on = [azapi_resource.role_assignment, azapi_resource.langfuse_secret]
+}

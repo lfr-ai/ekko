@@ -23,15 +23,15 @@ Full test templates, fixture patterns, and anti-patterns live in the
 
 ## Test markers and tasks
 
-Both pytest configurations register `unit`, `integration`, `property`,
-`performance`, and `slow` markers. Mark tests according to their dependencies
-and runtime.
+Read each suite's pytest configuration for its registered markers. The root
+suite covers repository tooling; application tests and their integration,
+property, performance, and end-to-end markers belong to the backend suite.
 
 ```bash
 task test             # backend + repository + frontend unit tests
 task test:all         # full backend and repository Python suites + frontend unit tests
-task test:integration # backend integration tests
-task test:e2e         # browser end-to-end tests
+task test:backend -- tests/integration -m integration  # backend-relative test path
+task test:e2e         # Playwright browser journeys against the real backend
 ```
 
 The root and backend test suites have separate pytest configurations. Keep them

@@ -3,39 +3,46 @@
 from __future__ import annotations
 
 import logging
-import sys
 from pathlib import Path
+import sys
+from typing import TYPE_CHECKING
 
-from fastapi import FastAPI
+from opentelemetry import trace
+from starlette.middleware.body_limit import RequestBodyLimitMiddleware
+from starlette.middleware.gzip import GZipMiddleware
+from starlette.staticfiles import StaticFiles
 
-from ekko import APP_NAME
+from ekko import APP_NAME, __version__
+from ekko.ai.pii.patterns import PII_PATTERNS
 from ekko.composition.container import Container
 from ekko.composition.lifespan import create_lifespan
+from ekko.config.base import get_config
+from ekko.config.enums import LogFormat
 from ekko.config.openapi_config import (
     OPENAPI_CONTACT,
     OPENAPI_DESCRIPTION,
     OPENAPI_LICENSE,
-    OPENAPI_RESPONSES,
     OPENAPI_SERVERS,
-    OPENAPI_TAGS,
     OPENAPI_TITLE,
-    OPENAPI_VERSION,
 )
-from ekko.config.runtime import get_config
-from ekko.core.correlation_context import get_request_id
-from ekko.core.registry_constants import (
-    FIELD_REQUEST_ID,
-    ROUTE_DOCS,
-    ROUTE_OPENAPI_JSON,
-    ROUTE_REDOC,
-)
+from ekko.core.correlation_context import current_request_id
+from ekko.core.enums import PIIEntityType
 from ekko.infrastructure.logging import (
     ContextInjectingFilter,
+    JsonFormatter,
+    TextFormatter,
     configure_logging,
     resolve_process_log_filename,
 )
-from ekko.presentation.api.rate_limiter import create_limiter
-from ekko.presentation.api.routes import health_router, pii_router, stream_router, summarize_router, transcript_router
+from ekko.presentation.api.enums import APIRoute, APITag
+from ekko.presentation.api.exception_handlers import register_exception_handlers
+from ekko.presentation.api.middleware.cors import setup_cors
+from ekko.presentation.api.middleware.stack import CorrelatedFastAPI
+from ekko.presentation.api.responses import GLOBAL_ERROR_RESPONSES
+from ekko.presentation.api.router import api_router
+
+if TYPE_CHECKING:
+    import fastapi
 
 _logger = logging.getLogger(__name__)
 
@@ -46,159 +53,160 @@ _NOISY_LOGGERS = (
     "hpack",
     "websockets",
     "watchfiles",
+    "openai",
     "LiteLLM",
+    "litellm",
     "azure.core.pipeline.policies.http_logging_policy",
+    "azure.identity",
+    "azure.monitor.opentelemetry",
+    "langfuse",
 )
-_CONTEXT_FIELD_ORDER = (FIELD_REQUEST_ID,)
-_CONTEXT_FIELD_PROVIDERS = ((FIELD_REQUEST_ID, get_request_id),)
+_REQUEST_ID_FIELD = "request_id"
+_TRACE_ID_FIELD = "trace_id"
+_CONTEXT_FIELD_ORDER = (_REQUEST_ID_FIELD, _TRACE_ID_FIELD)
+_BYTES_PER_KIB = 1024
+_GZIP_MINIMUM_SIZE_BYTES = _BYTES_PER_KIB
+# Fits hours of transcript text while bounding memory per request.
+_MAX_REQUEST_BODY_BYTES = _BYTES_PER_KIB * _BYTES_PER_KIB
+_CPR_LOG_PATTERN = next(
+    pattern for pattern in PII_PATTERNS if pattern.entity_type is PIIEntityType.CPR
+)
 
 
-def _resolve_log_level(value: str | int) -> int:
-    """Resolve a configured log level (name or numeric string) to its int value.
+def _redact_log_cpr(text: str) -> str:
+    """Mask CPR numbers without logging or altering other numeric metadata."""
+    return _CPR_LOG_PATTERN.pattern.sub(_CPR_LOG_PATTERN.replacement, text)
 
-    Args:
-        value (str | int): Configured level such as ``"INFO"``, ``"20"``, or ``20``.
 
-    Returns:
-        int: Numeric logging level; falls back to ``logging.INFO`` when unknown.
-    """
-    if isinstance(value, int):
-        return value
-    text = value.strip()
-    if text.isdigit():
-        return int(text)
-    return logging.getLevelNamesMapping().get(text.upper(), logging.INFO)
+def _current_trace_id() -> str | None:
+    """Hex trace id of the active OpenTelemetry span, or None without one."""
+    span_context = trace.get_current_span().get_span_context()
+    return (
+        trace.format_trace_id(span_context.trace_id) if span_context.is_valid else None
+    )
+
+
+def _build_log_formatter(log_format: LogFormat) -> logging.Formatter:
+    """CPR-redacting formatter for the configured output format."""
+    if log_format is LogFormat.JSON:
+        return JsonFormatter(redact=_redact_log_cpr)
+    return TextFormatter(
+        redact=_redact_log_cpr, prioritized_fields=_CONTEXT_FIELD_ORDER
+    )
+
+
+_CONTEXT_FIELD_PROVIDERS = (
+    (_REQUEST_ID_FIELD, current_request_id),
+    (_TRACE_ID_FIELD, _current_trace_id),
+)
 
 
 # ── Middleware wiring ────────────────────────────────────────
 
 
-def _register_middleware(app: FastAPI, container: Container) -> None:
-    """Register all middleware in correct order (last added = first executed)."""
-    from ekko.presentation.api.middleware import (
-        AuthenticationMiddleware,
-        RequestIdMiddleware,
-        SecurityHeadersMiddleware,
-        TimingMiddleware,
-        register_exception_handlers,
-        setup_cors,
+def _register_middleware(app: fastapi.FastAPI) -> None:
+    """Register exception handlers, CORS, compression, and the body-size limit.
+
+    The last middleware added runs first: the body limit rejects oversized
+    requests before compression or CORS run. Correlation, security headers, and
+    access logging wrap the whole stack via CorrelatedFastAPI so they also
+    cover unhandled 500 responses.
+    """
+    register_exception_handlers(app)
+    setup_cors(app)
+    app.add_middleware(GZipMiddleware, minimum_size=_GZIP_MINIMUM_SIZE_BYTES)
+    app.add_middleware(
+        RequestBodyLimitMiddleware, max_body_size=_MAX_REQUEST_BODY_BYTES
     )
 
-    # Error handlers (exception → HTTP response mapping)
-    register_exception_handlers(app)
 
-    # CORS
-    setup_cors(app, settings=container.settings)
+def _mount_frontend(app: fastapi.FastAPI, *, directory: Path | None = None) -> None:
+    """Serve the web UI without shadowing API routes registered earlier."""
+    if directory is None and getattr(sys, "frozen", False):
+        directory = (
+            Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / "frontend"
+        )
+        if not directory.is_dir():
+            _logger.warning(
+                "Frontend bundle missing", extra={"frontend_dir": str(directory)}
+            )
+            return
 
-    # Middleware stack — order: Request ID → Security → Timing → Auth
-    # (added in reverse because Starlette executes last-added first)
-    app.add_middleware(AuthenticationMiddleware)
-    app.add_middleware(TimingMiddleware)
-    app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(RequestIdMiddleware)
-
-
-# ── Static frontend serving (frozen EXE) ────────────────────
-
-
-def _mount_frontend(app: FastAPI) -> None:
-    """In a frozen PyInstaller bundle, serve the built frontend at /."""
-    bundle_dir = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) if getattr(sys, "frozen", False) else None
-    if bundle_dir is None:
+    if directory is None:
         return
 
-    frontend_dir = bundle_dir / "frontend"
-    if not frontend_dir.is_dir():
-        _logger.warning("Frontend bundle missing", extra={"frontend_dir": str(frontend_dir)})
+    app.mount("/", StaticFiles(directory=directory, html=True), name="frontend")
+
+
+def _enable_azure_monitor(app: fastapi.FastAPI, connection_string: str | None) -> None:
+    """Export traces, metrics, and EKKO logs to Application Insights when configured.
+
+    The distro's global FastAPI patch cannot reach the CorrelatedFastAPI
+    subclass, so the app instance is instrumented explicitly instead.
+    """
+    if not connection_string:
         return
+    from azure.monitor.opentelemetry import (  # noqa: PLC0415 - heavy exporters load only with telemetry
+        configure_azure_monitor,
+    )
+    from opentelemetry.instrumentation.fastapi import (  # noqa: PLC0415 - loads only with telemetry
+        FastAPIInstrumentor,
+    )
 
-    from starlette.staticfiles import StaticFiles
-
-    app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")
-
-
-# ── Router registration ──────────────────────────────────────
-
-
-def _register_routers(app: FastAPI) -> None:
-    """Register all API routers on the application."""
-    app.include_router(health_router)
-    app.include_router(pii_router)
-    app.include_router(stream_router)
-    app.include_router(summarize_router)
-    app.include_router(transcript_router)
-
-    # GraphQL router — canonical endpoint at /graphql
-    from ekko.presentation.graphql.router import graphql_router
-
-    app.include_router(graphql_router)
+    configure_azure_monitor(
+        connection_string=connection_string,
+        logger_name=APP_NAME,
+        instrumentation_options={"fastapi": {"enabled": False}},
+    )
+    FastAPIInstrumentor.instrument_app(app)
+    _logger.info("Azure Monitor telemetry enabled")
 
 
 # ── Factory ──────────────────────────────────────────────────
 
 
-def create_app() -> FastAPI:
+def create_app() -> fastapi.FastAPI:
     """Create and return a FastAPI application wired with routers."""
     settings = get_config()
+    log_dir_path = settings.logs_dir if settings.log_to_file else None
     log_filename = resolve_process_log_filename(APP_NAME)
     configure_logging(
-        log_dir_path=settings.logs_dir_path,
+        log_dir_path=log_dir_path,
         log_filename=log_filename,
-        log_level=_resolve_log_level(settings.log_level),
+        formatter=_build_log_formatter(settings.log_format),
+        log_level=logging.getLevelNamesMapping()[settings.log_level],
         record_filter=ContextInjectingFilter(field_providers=_CONTEXT_FIELD_PROVIDERS),
-        prioritized_fields=_CONTEXT_FIELD_ORDER,
         noisy_loggers=_NOISY_LOGGERS,
     )
-    _logger.info("Logging configured", extra={"log_file": log_filename, "environment": settings.environment})
 
     container = Container(settings=settings)
 
-    app = FastAPI(
+    app = CorrelatedFastAPI(
         title=OPENAPI_TITLE,
         description=OPENAPI_DESCRIPTION,
-        version=OPENAPI_VERSION,
+        version=__version__,
         lifespan=create_lifespan,
-        openapi_tags=OPENAPI_TAGS,
+        openapi_tags=[{"name": tag, "description": tag.description} for tag in APITag],
         servers=OPENAPI_SERVERS,
         contact=OPENAPI_CONTACT,
         license_info=OPENAPI_LICENSE,
-        openapi_url=ROUTE_OPENAPI_JSON,
-        docs_url=ROUTE_DOCS,
-        redoc_url=ROUTE_REDOC,
-        responses=OPENAPI_RESPONSES,
+        openapi_url=APIRoute.OPENAPI_JSON,
+        docs_url=APIRoute.DOCS,
+        redoc_url=APIRoute.REDOC,
+        responses=GLOBAL_ERROR_RESPONSES,
     )
 
-    # Store container and rate limiter on app state
     app.state.container = container
-    app.state.limiter = create_limiter(settings)
     app.state.pii_service = container.pii_service
     app.state.prompt_catalog_service = container.prompt_catalog_service
-    app.state.readiness_service = container.readiness_service
-    app.state.redis_client = container.redis_client
+    app.state.session_manager = container.session_manager
     app.state.summarizer_service = container.summarizer_service
     app.state.transcript_broadcaster = container.transcript_broadcaster
 
-    # Register middleware
-    _register_middleware(app, container)
+    _register_middleware(app)
+    app.include_router(api_router)
+    _enable_azure_monitor(app, settings.applicationinsights_connection_string)
 
-    # Register routers
-    _register_routers(app)
+    _mount_frontend(app, directory=settings.server.frontend_directory)
 
-    # Prometheus HTTP metrics at /metrics
-    if settings.metrics_enabled:
-        from prometheus_fastapi_instrumentator import Instrumentator
-
-        Instrumentator(should_group_status_codes=True).instrument(app).expose(
-            app,
-            include_in_schema=False,
-            endpoint="/metrics",
-        )
-
-    # Serve built frontend when running as frozen EXE
-    _mount_frontend(app)
-
-    _logger.info(
-        "Application initialized",
-        extra={"environment": settings.environment, "version": OPENAPI_VERSION},
-    )
     return app

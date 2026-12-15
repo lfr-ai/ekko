@@ -1,42 +1,30 @@
 """Property-based tests for settings invariants."""
 
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import ValidationError
+import pytest
 
-from ekko.config.enums import Environment
-from ekko.config.environments.local import LocalConfig
-from ekko.config.environments.test import TestConfig
+from ekko.config.settings import ServerSettings
 
-ALL_CONFIG_CLASSES = [LocalConfig, TestConfig]
-
-
-class TestSettingsInvariants:
-    @given(st.sampled_from(ALL_CONFIG_CLASSES))
-    @settings(max_examples=10)
-    def test_all_configs_have_valid_environment(self, config_cls):
-        cfg = config_cls()
-        assert cfg.environment in Environment
-
-    @given(st.sampled_from(ALL_CONFIG_CLASSES))
-    @settings(max_examples=10)
-    def test_all_configs_have_valid_port(self, config_cls):
-        cfg = config_cls()
-        assert 0 < cfg.port < 65536
-
-    @given(st.sampled_from(ALL_CONFIG_CLASSES))
-    @settings(max_examples=10)
-    def test_all_configs_are_frozen(self, config_cls):
-        cfg = config_cls()
-        assert cfg.model_config.get("frozen") is True
+_MIN_PORT = 1
+_MAX_PORT = 65535
 
 
-class TestEnumProperties:
-    @given(st.sampled_from(list(Environment)))
-    def test_environment_roundtrip(self, env):
-        """Environment value can be used to reconstruct the member."""
-        assert Environment(env.value) is env
+@pytest.mark.unit
+@given(port=st.integers(min_value=_MIN_PORT, max_value=_MAX_PORT))
+def test_in_range_port_is_accepted(port: int) -> None:
+    """Accept every TCP port in the valid range."""
+    assert ServerSettings(port=port).port == port
 
-    @given(st.sampled_from(list(Environment)))
-    def test_environment_is_str(self, env):
-        assert isinstance(env, str)
-        assert isinstance(env.value, str)
+
+@pytest.mark.unit
+@given(
+    port=st.one_of(
+        st.integers(max_value=_MIN_PORT - 1), st.integers(min_value=_MAX_PORT + 1)
+    )
+)
+def test_out_of_range_port_is_rejected(port: int) -> None:
+    """Reject ports outside the valid TCP range."""
+    with pytest.raises(ValidationError):
+        ServerSettings(port=port)

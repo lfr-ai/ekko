@@ -5,7 +5,7 @@ agents: ['planner', 'plan-architect', 'codebase-researcher', 'backend-implemente
 model: sonnet
 disable-model-invocation: true
 user-invocable: false
-tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__gitnexus__*, mcp__context7__*, mcp__microsoft-learn__*
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__context7__*, mcp__microsoft-learn__*
 ---
 
 # Orchestrator Agent
@@ -63,7 +63,7 @@ out of the main context:
 
 - Enforce every `AGENTS.md` Hard Rule and the inward Dependency Rule; read
   `PROJECT.md` for project facts and toolchain before acting.
-- Run `gitnexus_impact` before editing a shared symbol; heed HIGH/CRITICAL.
-- Validate on the changed scope and run `gitnexus_detect_changes` before handing
+- Inspect references, callers, and tests before editing a shared symbol.
+- Validate on the changed scope and review affected references before handing
   work back. Never run `git`; never weaken a gate; no secrets in code.
 - End with a `tldr;` summarizing delegated results, changes, and next steps.

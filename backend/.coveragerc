@@ -2,18 +2,18 @@
 source = src/ekko
 branch = true
 omit =
-    tests/*
-    scripts/*
     src/ekko/__main__.py
     src/ekko/cli/*
+    # Windows-only pyaudiowpatch device modules cannot import on the Linux coverage runner.
+    src/ekko/infrastructure/audio_streamer/audio_streamer.py
+    src/ekko/infrastructure/audio_streamer/audio_streamer_tcp_server.py
 
 [report]
 show_missing = true
 skip_empty = true
 fail_under = 80
 precision = 2
-exclude_lines =
-    pragma: no cover
+exclude_also =
     if TYPE_CHECKING:
     if __name__ == .__main__.
     @abstractmethod

@@ -24,7 +24,7 @@ class ChatClientPort(Protocol):
     async def complete(self, *, messages: Sequence[ChatMessage]) -> ChatCompletion: ...
 
 
-# infrastructure/clients/chat.py — the only module that imports litellm
+# infrastructure/clients/chat_client.py — the only module that imports litellm
 class ChatClient(ChatClientPort):
     """Chat client implementing ChatClientPort via LiteLLM."""
 ```
@@ -62,9 +62,9 @@ partially-validated dict inward.
   tokens client-side — it reflects what the provider actually billed.
 - For cross-provider cost estimates use `litellm.completion_cost(response)`
   rather than hand-maintained per-provider price tables that drift stale.
-- Record token/cost figures through the `MetricsPort` boundary (see the
-  `observability-stack` skill) — never a raw `prometheus_client` call from
-  the adapter that already implements `ChatClientPort`.
+- Record token/cost figures through the `MetricsPort` boundary, implemented
+  with OpenTelemetry instruments — never a raw metrics-SDK call from the
+  adapter that already implements `ChatClientPort`.
 
 ## Noise control
 
@@ -85,7 +85,7 @@ provider-internal debug lines on every call.
 ## Observability
 
 Wrap a completion call in an OTel span when it is not already covered by an
-HTTP-client auto-instrumentor (see the `observability-stack` skill); record
+HTTP-client auto-instrumentor (OpenTelemetry instrumentation); record
 provider, deployment name, and latency as span attributes — never the prompt
 or completion content itself (data-boundary concern, not just size).
 

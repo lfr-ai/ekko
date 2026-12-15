@@ -16,5 +16,5 @@ applyTo: "**/*.jinja, **/*.jinja2, **/*.j2, **/templates/**/*.html, **/templates
   sanitization is proven, and never concatenate markup from untrusted values.
 - Extract repeated presentation fragments into macros/includes and test rendered
   output with representative, missing, and hostile values.
-- Do not use Jinja2 for prompt-registry templates unless that registry explicitly
+- Do not use Jinja2 for prompt-management templates unless that pipeline explicitly
   adopts it; follow the `jinja2` skill for environment and security details.

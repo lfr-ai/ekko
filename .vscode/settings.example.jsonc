@@ -1,0 +1,75 @@
+// Optional personal settings for the EKKO workspace.
+//
+// These are cosmetic / personal-workflow preferences that are intentionally NOT
+// enforced workspace-wide -- committing them to .vscode/settings.json would
+// override each developer's own choices. This file is the settings equivalent of
+// `.env.example`: a copy-paste template, never an active settings file.
+//
+// Copy any block you like into your USER settings:
+//   Ctrl+Shift+P -> "Preferences: Open User Settings (JSON)"
+// Host keybindings are separate; copy `.vscode/keybindings.example.jsonc` into
+// Preferences: Open Keyboard Shortcuts (JSON) if you want those shortcuts.
+{
+    // ── Appearance ────────────────────────────────────────────────────────────
+    "workbench.colorTheme": "Dark Modern",
+    "workbench.iconTheme": "vscode-icons",
+    // ── Layout & editor behavior ──────────────────────────────────────────────
+    "workbench.panel.defaultLocation": "right",
+    "workbench.startupEditor": "none",
+    "workbench.editor.closeOnFileDelete": true,
+    "editor.folding": false,
+    "editor.autoIndentOnPaste": true,
+    "files.autoSave": "afterDelay",
+    "diffEditor.ignoreTrimWhitespace": true,
+    // The repo curates .vscode/extensions.json; set this to silence the
+    // "recommended extensions" prompt.
+    "extensions.ignoreRecommendations": true,
+    // ── GitHub Copilot / Chat (personal preferences) ──────────────────────────
+    // Inline (ghost-text) and next-edit suggestions are OFF by default here: this
+    // workflow is chat/agent-driven, and inline completions add a steady stream of
+    // extra model requests for suggestions that are usually discarded. Flip
+    // "github.copilot.enable" back to true per-language if you want ghost text.
+    "chat.detectParticipant.enabled": false,
+    "github.copilot.nextEditSuggestions.enabled": false,
+    "editor.inlineSuggest.enabled": false,
+    "github.copilot.enable": {
+        "*": false
+    },
+    "claudeCode.preferredLocation": "panel",
+    // ── TODO Tree (personal highlight + scope) ────────────────────────────────
+    // Set "todo-tree.ripgrep.ripgrep" to your own rg.exe path if it isn't on PATH.
+    "todo-tree.highlights.defaultHighlight": {
+        "background": "pink",
+        "foreground": "black",
+        "opacity": 50
+    },
+    "todo-tree.filtering.passGlobsToRipgrep": true,
+    "todo-tree.filtering.useBuiltInExcludes": "file and search excludes",
+    "todo-tree.filtering.excludeGlobs": [
+        "**/.github/**",
+        "**/.claude/**",
+        "**/AGENTS.md",
+        "**/CLAUDE.md",
+        "**/logs/copilot/**"
+    ],
+    // ── Misc tooling (personal) ───────────────────────────────────────────────
+    "docker.extension.enableComposeLanguageServer": false,
+    "playwright.showTrace": false,
+    "playwright.reuseBrowser": false,
+    "json.schemaDownload.trustedDomains": {
+        "https://schemastore.azurewebsites.net/": true,
+        "https://raw.githubusercontent.com/microsoft/vscode/": true,
+        "https://www.schemastore.org/": true,
+        "https://json.schemastore.org/": true,
+        "https://json-schema.org/": true
+    },
+    // ── Terminal (Windows host -- machine-specific; adjust paths as needed) ────
+    // `terminal.integrated.profiles.windows` can ONLY live in USER settings
+    // (VS Code ignores machine-specific shell paths at workspace scope for security).
+    "terminal.integrated.defaultProfile.windows": "PowerShell",
+    "terminal.integrated.profiles.windows": {
+        "PowerShell": {
+            "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+        }
+    }
+}

@@ -3,538 +3,187 @@
 version: "3"
 
 vars:
-  REDOCLY_CLI: "bunx --bun @redocly/cli@2.58.1"
-  OPENSPEC_CLI: "bunx --bun @fission-ai/openspec@1.13.2"
+  # Python paths relative to backend/, which owns ruff.toml, ty.toml, and pytest.ini.
+  PY_PATHS: src tests scripts ../.agents/guard ../.devcontainer
+  GUARD_TESTS: ../.agents/guard/tests
 
-dotenv: [".env", ".env.local"]
-
-includes:
-  backend:
-    taskfile: ./tasks/backend.yml
-    dir: backend
-  frontend:
-    taskfile: ./tasks/frontend.yml
-    dir: frontend
-  terraform:
-    taskfile: ./tasks/terraform.yml
-    dir: azure/iac/terraform
+env:
+  UV_PROJECT: "{{.ROOT_DIR}}/backend"
+  UV_LOCKED: "1"
+  UV_NO_SYNC: "1" # `task bootstrap` syncs explicitly.
 
 tasks:
   default:
-    desc: "Show available tasks"
-    cmds: [task --list]
+    desc: "List available tasks"
+    cmd: task --list
     silent: true
 
+  # Setup
+
+  bootstrap:
+    desc: "Install locked dependencies, Playwright browsers, and pre-commit hooks"
+    preconditions:
+      - sh: uv --version
+        msg: Install uv (see CONTRIBUTING.md), then rerun `task bootstrap`.
+      - sh: bun --version
+        msg: Install Bun (see CONTRIBUTING.md), then rerun `task bootstrap`.
+    cmds:
+      - uv sync
+      - bun install --cwd frontend --frozen-lockfile
+      - bun run --cwd frontend playwright:install
+      - uv run pre-commit install --install-hooks
+
+  # Run
+
   dev:
-    desc: "Start backend + frontend in development mode"
-    deps:
-      - backend:dev
-      - frontend:dev
+    desc: "Start the backend and frontend development servers"
+    deps: [dev:backend, dev:frontend]
 
   dev:backend:
-    desc: "Start backend only"
-    cmds:
-      - task: backend:dev
+    desc: "Start the FastAPI app with reload on 127.0.0.1:8000"
+    dir: backend
+    cmd: >-
+      uv run uvicorn ekko.composition.app_factory:create_app --factory --reload
+      --app-dir src --host 127.0.0.1 --port 8000
 
   dev:frontend:
-    desc: "Start frontend only"
-    cmds:
-      - task: frontend:dev
+    desc: "Start the Vite dev server on localhost:3000"
+    dir: frontend
+    cmd: bun run dev
 
-  # ── Testing ──────────────────────────────────────────────────
-  test:
-    desc: "Run fast backend, repository, and frontend tests"
-    cmds:
-      - task: backend:test:unit
-      - task: test:root:fast
-      - task: frontend:test:unit
+  frontend:storybook:
+    desc: "Start Storybook dev server on localhost:6006 (optional component workbench)"
+    dir: frontend
+    cmd: bun run storybook
 
-  test:unit:
-    desc: "Run backend unit tests only"
-    cmds:
-      - task: backend:test:unit
+  frontend:storybook:build:
+    desc: "Build Storybook static output for deployment"
+    dir: frontend
+    cmd: bun run build-storybook
 
-  test:all:
-    desc: "Run full backend, repository, and frontend unit test suites"
+  docker:up:
+    desc: "Build and run the local container stack (pass compose up flags after --)"
     cmds:
-      - task: backend:test
-      - task: test:root
-      - task: frontend:test:unit
+      # ponytail: `docker build` exports via tarball; Kiri's `compose --build` image load fails.
+      - docker build -f docker/Containerfile -t ekko:local .
+      - docker compose -f docker/compose.yaml -f docker/compose.override.yaml up {{.CLI_ARGS}}
 
-  test:root:
-    desc: "Run all repository-level Python tests"
-    cmds:
-      - uv run --project backend python -m pytest tests/ -v --tb=short
-
-  test:root:fast:
-    desc: "Run repository-level Python unit tests"
-    cmds:
-      - uv run --project backend python -m pytest tests/unit/ -v --tb=short
-
-  test:integration:
-    desc: "Run integration tests"
-    cmds:
-      - task: backend:test:integration
-
-  test:coverage:
-    desc: "Run tests with coverage reports"
-    cmds:
-      - task: backend:test:coverage
-
-  test:property:
-    desc: "Run property-based tests"
-    cmds:
-      - task: backend:test:property
-
-  test:performance:
-    desc: "Run performance benchmarks"
-    cmds:
-      - task: backend:test:performance
-
-  test:e2e:
-    desc: "Run browser end-to-end tests with Playwright"
-    cmds:
-      - task: frontend:test:e2e
-
-  test:frontend:
-    desc: "Run frontend tests (Vitest)"
-    cmds:
-      - task: frontend:test:unit
-
-  # ── Linting ──────────────────────────────────────────────────
-  lint:
-    desc: "Run all linters"
-    cmds:
-      - task: lint:python
-      - task: frontend:lint
-      - task: lint:shell
-      - task: lint:yaml
-      - task: lint:spelling
-      - task: lint:duplicates
-
-  lint:python:
-    desc: "Lint Python code (ruff check + format check)"
-    cmds:
-      - task: backend:lint
-      - task: backend:format:check
-      - uv run --project backend ruff check tools scripts tests
-      - uv run --project backend ruff format --check tools scripts tests
-
-  lint:types:
-    desc: "Type check Python code"
-    cmds:
-      - task: backend:typecheck
-
-  lint:api:
-    desc: "Generate and lint the OpenAPI contract (Redocly)"
-    cmds:
-      - task: tools:openapi:generate
-      - "{{.REDOCLY_CLI}} lint"
-
-  lint:frontend:
-    desc: "Lint and type check frontend"
-    cmds:
-      - task: frontend:lint
-      - task: frontend:typecheck
-      - task: frontend:graphql:validate
-
-  lint:shell:
-    desc: "Lint shell scripts with ShellCheck"
-    cmds:
-      - cmd: shellcheck --severity=warning scripts/*.sh
-        platforms: [linux, darwin]
-      - cmd: echo "ShellCheck runs in the Linux Dev Container and CI"
-        platforms: [windows]
-
-  lint:yaml:
-    desc: "Lint YAML files"
-    cmds:
-      - uv run --project backend yamllint -c .yamllint.yaml .
-
-  lint:spelling:
-    desc: "Check spelling with typos"
-    cmds:
-      - uv run --project backend typos
-
-  lint:duplicates:
-    desc: "Detect copy-paste code with jscpd"
-    cmds:
-      - bunx jscpd@5.4.0 --config jscpd.json .
-
-  lint:secrets:
-    desc: "Scan for leaked secrets"
-    cmds:
-      - cd backend && uv run detect-secrets scan --baseline ../.secrets.baseline
-
-  lint:markdown:
-    desc: "Lint Markdown files"
-    cmds:
-      - bunx --bun markdownlint-cli2@0.22.0 '**/*.md' '#node_modules'
-
-  lint:links:
-    desc: "Check for broken links with lychee"
-    cmds:
-      - lychee --config .lychee.toml .
-
-  # ── Formatting ───────────────────────────────────────────────
-  format:
-    desc: "Format all code"
-    cmds:
-      - task: backend:format
-      - task: frontend:format
-
-  # ── Type checking ────────────────────────────────────────────
-  typecheck:
-    desc: "Run type checkers"
-    cmds:
-      - task: backend:typecheck
-      - task: frontend:typecheck
-
-  # ── Code quality ─────────────────────────────────────────────
-  xenon:
-    desc: "Cyclomatic complexity gate"
-    cmds:
-      - task: backend:xenon
+  # Quality gates
 
   check:
-    desc: "Full local quality gate (lint + architecture + test:unit + typecheck + xenon)"
+    desc: "Fast inner loop: format (writes files), lint, types, then fast unit tests, last failures first"
     cmds:
+      - task: format
       - task: lint
-      - task: architecture
-      - task: frontend:arch:check
-      - task: test:unit
       - task: typecheck
-      - task: xenon
-
-  ci:local:
-    desc: "Run full local test suites and quality checks"
-    cmds:
-      - task: lint
-      - task: architecture
-      - task: frontend:arch:check
-      - task: typecheck
-      - task: test:all
-      - task: xenon
-      - task: lint:api
-      - task: security:scan
-      - task: pre-commit
-
-  # ── Architecture ─────────────────────────────────────────────
-  architecture:
-    desc: "Validate Clean Architecture import boundaries (import-linter)"
-    cmds:
-      - uv run --project backend python tools/security/check_architecture_boundaries.py
-
-  # ── Pre-commit ───────────────────────────────────────────────
-  pre-commit:
-    desc: "Run pre-commit on all files"
-    env:
-      SKIP: no-commit-to-branch
-    cmds:
-      - uvx pre-commit run --all-files
-
-  # ── Database ─────────────────────────────────────────────────
-  db:migrate:
-    desc: "Run Alembic migrations"
-    cmds:
-      - task: backend:db:migrate
-
-  db:revision:
-    desc: "Create new Alembic migration"
-    cmds:
-      - task: backend:db:revision
-
-  db:downgrade:
-    desc: "Rollback last migration"
-    cmds:
-      - task: backend:db:downgrade
-
-  db:reset:
-    desc: "Delete SQLite DB and re-migrate"
-    cmds:
-      - cmd: rm -f backend/ekko.db
-      - task: backend:db:migrate
-
-  # ── Registry ─────────────────────────────────────────────────
-  registry:generate:
-    desc: "Generate registry constants from naming_registry.json"
-    dir: registry
-    cmds:
-      - uv run python generate_registry.py
-      - uv run --project ../backend ruff format ../backend/src/ekko/core/registry_constants.py
-
-  prompts:provision:
-    desc: "Provision prompt versions from current prompt sources"
-    cmds:
-      - task: backend:prompts:provision
-
-  prompts:list:
-    desc: "List prompt version history"
-    cmds:
-      - task: backend:prompts:list
-
-  eval:backtest:run-name:
-    desc: "Generate a prompt-version-aware backtest run name"
-    cmds:
-      - task: backend:eval:backtest:run-name
-
-  eval:backtest:metadata:
-    desc: "Generate backtest metadata (run name + prompt versions)"
-    cmds:
-      - task: backend:eval:backtest:metadata
-
-  # ── Installation ─────────────────────────────────────────────
-  install:
-    desc: "Install all project dependencies"
-    cmds:
-      - task: backend:install
-      - task: frontend:install
-
-  # ── Build ────────────────────────────────────────────────────
-  build:
-    desc: "Build frontend and backend for production"
-    cmds:
-      - task: frontend:build
-      - task: backend:build
-
-  build:exe:
-    desc: "Build standalone Windows EXE (frontend + PyInstaller)"
-    cmds:
-      - pwsh -NoProfile -File scripts/build_exe.ps1
-
-  build:exe:debug:
-    desc: "Build standalone Windows EXE with debug logging"
-    cmds:
-      - pwsh -NoProfile -File scripts/build_exe.ps1 -Debug
-
-  # ── Containers ───────────────────────────────────────────────
-  docker:up:
-    desc: "Run local backend container stack"
-    cmds:
-      - docker compose -f docker/compose.yaml -f docker/compose.override.yaml up --build
-
-  docker:up:caddy:
-    desc: "Run local backend + Caddy HTTPS stack"
-    cmds:
-      - docker compose -f docker/compose.yaml -f docker/compose.override.yaml --profile caddy up --build
-
-  docker:down:
-    desc: "Stop local container stack"
-    cmds:
-      - docker compose -f docker/compose.yaml -f docker/compose.override.yaml down
-
-  # ── Security ─────────────────────────────────────────────────
-  security:audit:
-    desc: "Run security audits on all dependencies"
-    cmds:
-      - task: backend:security:audit
-
-  security:scan:
-    desc: "Run all security scans (Bandit + pip-audit + secrets)"
-    cmds:
-      - task: backend:security:bandit
-      - task: backend:security:audit
-      - task: lint:secrets
-
-  # ── Cleanup ──────────────────────────────────────────────────
-  clean:
-    desc: "Clean build artifacts and caches"
-    cmds:
-      - task: backend:clean
-      - task: frontend:clean
-      - cmd: rm -rf dist/ build/
-
-  # ── Versioning (Commitizen) ──────────────────────────────────
-  version-cz:
-    desc: "Show current version (commitizen)"
-    cmds:
-      - uv run cz version -p
-
-  changelog-cz:
-    desc: "Generate changelog (commitizen)"
-    cmds:
-      - uv run cz changelog
-
-  bump-cz:
-    desc: "Bump version with commitizen"
-    cmds:
-      - uv run cz bump --yes
-
-  # ══════════════════════════════════════════════════════════════════════════
-  # Tool Management (CodeRabbit, OpenSpec, GitNexus)
-  # ══════════════════════════════════════════════════════════════════════════
-
-  tools:openapi:generate:
-    desc: "Generate OpenAPI specification (JSON, YAML, HTML)"
-    cmds:
-      - uv run --project backend python tools/generate_openapi.py
-
-  tools:openapi:view:
-    desc: "Open generated OpenAPI documentation in browser"
-    cmds:
-      - cmd: open docs/api/index.html
-        platforms: [darwin]
-      - cmd: xdg-open docs/api/index.html
-        platforms: [linux]
-      - cmd: start docs/api/index.html
-        platforms: [windows]
-
-  tools:coderabbit:validate:
-    desc: "Validate CodeRabbit configuration"
-    cmds:
-      - |
-        if [ -f .coderabbit.yaml ]; then
-          echo "✓ CodeRabbit configuration found"
-        else
-          echo "✗ CodeRabbit configuration missing"
-          exit 1
-        fi
-
-  tools:gitnexus:validate:
-    desc: "Validate GitNexus configuration"
-    cmds:
-      - |
-        if [ -f .gitnexus/config.json ]; then
-          echo "✓ GitNexus configuration found (.gitnexus/config.json)"
-        else
-          echo "✗ GitNexus configuration missing"
-          exit 1
-        fi
-
-  tools:agent-config:validate:
-    desc: "Validate agent policy, profiles, runtime parity, MCP manifests, and skill mirrors"
-    cmds:
-      - uv run --project backend python .agents/guard/verify_agent_config.py
-      - uv run --project backend python tools/conventions/check_agent_customizations.py
-
-  tools:openspec:validate:
-    desc: "Validate OpenSpec scaffolding and strict artifact/schema integrity"
-    cmds:
-      - |
-        if [ -f openspec/config.yaml ] && [ -d openspec/specs ] && [ -d openspec/changes ]; then
-          echo "✓ OpenSpec repository scaffold found (openspec/config.yaml + specs/ + changes/)"
-        else
-          echo "✗ OpenSpec scaffold missing"
-          echo "  Expected: openspec/config.yaml, openspec/specs/, openspec/changes/"
-          exit 1
-        fi
-      - "{{.OPENSPEC_CLI}} validate --all --strict"
-      - "{{.OPENSPEC_CLI}} schema validate ekko-production"
-
-  tools:openspec:init:
-    desc: "Initialize OpenSpec integrations for Copilot, Claude, and Codex"
-    cmds:
-      - >-
-        {{.OPENSPEC_CLI}} init . --tools github-copilot,claude,codex
-        --profile core --force
-
-  tools:openspec:update:
-    desc: "Refresh OpenSpec-generated agent skills and command prompts"
-    cmds:
-      - "{{.OPENSPEC_CLI}} update ."
-
-  # ── OpenSpec Shortcuts ───────────────────────────────────────
-  spec:validate:
-    desc: "Validate all OpenSpec specs and changes"
-    cmds:
-      - "{{.OPENSPEC_CLI}} validate --all --strict"
-
-  spec:list:
-    desc: "List active OpenSpec changes and specs"
-    cmds:
-      - "{{.OPENSPEC_CLI}} list"
-      - "{{.OPENSPEC_CLI}} list --specs"
-
-  spec:status:
-    desc: "Show status of active changes"
-    cmds:
-      - "{{.OPENSPEC_CLI}} list --json"
-
-  tools:actionlint:validate:
-    desc: "Run actionlint when installed locally (CI always validates workflows)"
-    cmds:
-      - |
-        if command -v actionlint >/dev/null 2>&1; then
-          actionlint -color
-        else
-          echo "⚠ actionlint not installed locally (CI workflow will still validate workflows)"
-        fi
-
-  tools:setup:
-    desc: "Setup all development tools (CodeRabbit, OpenSpec, GitNexus)"
-    cmds:
-      - task: tools:coderabbit:validate
-      - task: tools:gitnexus:validate
-      - task: tools:agent-config:validate
-      - task: tools:openspec:validate
-      - task: tools:actionlint:validate
-      - task: tools:openapi:generate
-      - echo "✓ All tools configured successfully"
-
-  tools:status:
-    desc: "Check status of all configured tools"
-    cmds:
-      - |
-        echo "=== Tool Configuration Status ==="
-        echo ""
-        echo "CodeRabbit:"
-        if [ -f .coderabbit.yaml ]; then
-          echo "  ✓ Configured (.coderabbit.yaml)"
-        else
-          echo "  ✗ Not configured"
-        fi
-        echo ""
-        echo "GitNexus:"
-        if [ -f .gitnexus/config.json ]; then
-          echo "  ✓ Configured (.gitnexus/config.json)"
-        else
-          echo "  ✗ Not configured"
-        fi
-        echo ""
-        echo "OpenSpec:"
-        if [ -f openspec/config.yaml ] && [ -d openspec/specs ] && [ -d openspec/changes ]; then
-          echo "  ✓ Configured (openspec/config.yaml + specs/ + changes/)"
-        else
-          echo "  ✗ Not configured"
-        fi
-        echo ""
-        echo "OpenAPI:"
-        if [ -f docs/api/openapi.json ]; then
-          echo "  ✓ Generated (docs/api/)"
-        else
-          echo "  ⚠ Not yet generated (run: task tools:openapi:generate)"
-        fi
-        echo ""
-        echo "VS Code:"
-        if [ -f .vscode/settings.json ]; then
-          echo "  ✓ Configured (.vscode/settings.json)"
-          echo "  ✓ Copilot settings present (verify model in Copilot Chat picker)"
-        else
-          echo "  ✗ Not configured"
-        fi
-
-  # ══════════════════════════════════════════════════════════════════════════
-  # Pipeline Verification
-  # ══════════════════════════════════════════════════════════════════════════
+      - cd backend && uv run pytest tests/unit {{.GUARD_TESTS}} -n auto -m "not slow" --failed-first -q
+      - bun run --cwd frontend test
 
   verify:
-    desc: "Verify that CI/CD pipeline will pass before pushing"
+    desc: "Full gate: check plus agent config, API contract, security, all suites, build"
     cmds:
-      - cmd: bash scripts/verify-pipeline.sh
-        platforms: [darwin, linux]
-      - cmd: pwsh -NoProfile -File scripts/verify-pipeline.ps1
-        platforms: [windows]
+      - task: lint
+      - task: typecheck
+      - task: agent-config:validate
+      - task: lint:api
+      - task: security
+      - task: test:all
+      - task: test:browser
+      - task: test:e2e
+      - bun run --cwd frontend build
 
-  verify:full:
-    desc: "Verify with full checks (longer-running tests)"
-    cmds:
-      - cmd: bash scripts/verify-pipeline.sh --full
-        platforms: [darwin, linux]
-      - cmd: pwsh -NoProfile -File scripts/verify-pipeline.ps1 -Full
-        platforms: [windows]
+  pre-commit:
+    desc: "Run commit-stage hooks on all files (pass a hook id or --hook-stage after --)"
+    cmd: uv run pre-commit run --all-files {{.CLI_ARGS}}
 
-  verify:fullstack:
-    desc: "Verify backend/frontend independently and together via runtime smoke checks"
+  commit:
+    desc: "Write a Conventional Commit interactively"
+    interactive: true
+    cmd: uv run cz commit
+
+  version:preview:
+    desc: "Preview the next version and changelog without writing files"
     cmds:
-      - cmd: pwsh -NoProfile -File scripts/verify-fullstack.ps1
-        platforms: [windows]
+      - uv run cz bump --dry-run --yes
+      - uv run cz changelog --dry-run
+
+  lint:
+    desc: "Lint Python (Ruff, Xenon), YAML, and the frontend (Biome, including layer boundaries)"
+    cmds:
+      - cd backend && uv run ruff check {{.PY_PATHS}}
+      - cd backend && uv run ruff format --check {{.PY_PATHS}}
+      - cd backend && uv run xenon --max-absolute=B --max-modules=B --max-average=A src
+      - uv run yamllint -c .yamllint.yaml .
+      - bun run --cwd frontend lint
+
+  lint:api:
+    desc: "Generate and lint the OpenAPI contract with Redocly"
+    cmds:
+      - uv run python backend/scripts/generate_openapi.py
+      - bunx --bun @redocly/cli@2.88.0 lint --config backend/redocly.yaml
+
+  format:
+    desc: "Format Python and frontend code"
+    cmds:
+      - cd backend && uv run ruff check --fix {{.PY_PATHS}}
+      - cd backend && uv run ruff format {{.PY_PATHS}}
+      - bun run --cwd frontend format
+
+  typecheck:
+    desc: "Type-check Python (ty) and the frontend (tsc)"
+    cmds:
+      - cd backend && uv run ty check src/ekko tests scripts ../.agents/guard
+      - bun run --cwd frontend typecheck
+
+  security:
+    desc: "Run the backend and frontend dependency audits, and the secrets scan"
+    cmds:
+      - uv run python backend/scripts/dependency_audit.py
+      - cd frontend && bun audit
+      - uv run detect-secrets scan --baseline .secrets.baseline
+
+  agent-config:validate:
+    desc: "Validate agent policy, runtime parity, MCP manifests, and skill mirrors"
+    cmds:
+      - uv run python .agents/guard/verify_agent_config.py
+      - uv run python .agents/guard/check_agent_customizations.py
+
+  # Tests: pass runner options after --, e.g. `task test:backend -- tests/unit/core`
+
+  test:
+    desc: "Unit tests: backend (incl. architecture contracts), agent-config guard, frontend"
+    cmds:
+      - cd backend && uv run pytest tests/unit {{.GUARD_TESTS}} -n auto
+      - bun run --cwd frontend test
+
+  test:all:
+    desc: "Every backend (incl. API e2e), guard, and frontend test below the browser layer"
+    cmds:
+      - cd backend && uv run pytest tests {{.GUARD_TESTS}} -n auto
+      - bun run --cwd frontend test
+
+  test:backend:
+    desc: "Backend pytest suite, or the paths and options given after --"
+    dir: backend
+    cmd: uv run pytest {{.CLI_ARGS}}
+
+  test:frontend:
+    desc: "Frontend Vitest suite, or the options given after --"
+    dir: frontend
+    cmd: bun run test {{.CLI_ARGS}}
+
+  test:browser:
+    desc: "Mocked Playwright browser journeys (Vite only, API mocked), e.g. -- --project=chromium"
+    dir: frontend
+    cmd: bun run test:browser {{.CLI_ARGS}}
+
+  test:e2e:
+    desc: "Full-stack Playwright journeys against the real backend"
+    dir: frontend
+    cmd: bun run test:e2e {{.CLI_ARGS}}
+
+  # Packaging
+
+  build:exe:
+    desc: "Build and smoke-test the standalone Windows EXE (frontend + PyInstaller)"
+    cmd: pwsh -NoProfile -File backend/scripts/build_exe.ps1

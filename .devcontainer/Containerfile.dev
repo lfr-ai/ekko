@@ -1,46 +1,32 @@
 # syntax=docker/dockerfile:1
-#
-# Development container for Ekko.
-# Used by VS Code Dev Containers via .devcontainer/compose.yml.
-#
-# DEVCONTAINER NOTES
-# ------------------
-# This Containerfile.dev follows a practical devcontainer setup:
-# - Microsoft's official devcontainers Python base image for VSCode integration
-# - uv for Python dependency management with link-mode copy
-# - task (Taskfile.dev) for unified task running
-# - hadolint for Dockerfile linting
-# - shellcheck for shell script linting
-# - zsh as default shell for vscode user
-# - Comprehensive tooling for development workflow
-#
-# INTENTIONAL DEVIATIONS
-# ----------------------
-# 1. Apt packages NOT version-pinned.
-#    Reason: Dev container reproducibility vs maintenance overhead tradeoff favors convenience.
-#    Production Containerfile (docker/Containerfile) uses pinned base image tags for reproducibility.
-# 2. Bun installed for frontend package management.
-#    Reason: Project-specific frontend tooling choice for performance and modern workflows.
+# check=error=true
+# Dev toolchain only: the workspace is bind-mounted, so no sources are copied in.
 
-ARG BUN_VERSION=1.4.2
 ARG TASK_VERSION=v3.48.0
 
-FROM oven/bun:${BUN_VERSION} AS bun
-FROM ghcr.io/astral-sh/uv:0.12.5 AS uv
-FROM ghcr.io/hadolint/hadolint:v2.14.0-debian AS hadolint
-FROM mcr.microsoft.com/devcontainers/python:1-3.14-bookworm
+# Base images are pinned by tag and digest; Dependabot bumps both.
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS bun
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
+FROM ghcr.io/hadolint/hadolint:v2.14.0-debian@sha256:158cd0184dcaa18bd8ec20b61f4c1cabdf8b32a592d062f57bdcb8e4c1d312e2 AS hadolint
+FROM mcr.microsoft.com/devcontainers/python:3.3.4-3.14-bookworm@sha256:6ed8a83ed447d20613b2a7160c710f70426c41f904da9a6c3a546c4c9f30f303
+
+# BuildKit supplies the CPU architecture for the pinned Task release.
+ARG TARGETARCH
+ARG TASK_VERSION
 
 ENV DEBIAN_FRONTEND=noninteractive \
+    # The uv cache and .venv are separate volumes, so uv cannot use hard links.
     UV_LINK_MODE=copy
-
-ARG TASK_VERSION
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+# Binary for the hadolint editor extension; the pre-commit hook runs its own image.
 COPY --from=hadolint /bin/hadolint /usr/local/bin/hadolint
 
+# Apt packages are unpinned because the base image rolls.
+# The base ships a Yarn apt source with an expired key that breaks apt-get update.
 # hadolint ignore=DL3008
 RUN rm -f /etc/apt/sources.list.d/yarn.list \
     && apt-get update \
@@ -52,10 +38,17 @@ RUN rm -f /etc/apt/sources.list.d/yarn.list \
     jq \
     unzip \
     zsh \
-    shellcheck \
     && rm -rf /var/lib/apt/lists/*
 
-RUN sh -c "$(curl --location https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin "${TASK_VERSION}"
+# Checksum-verified Task release instead of piping an install script to a shell.
+WORKDIR /tmp
+RUN archive="task_linux_${TARGETARCH}.tar.gz" \
+    && base_url="https://github.com/go-task/task/releases/download/${TASK_VERSION}" \
+    && curl -fsSLO "${base_url}/${archive}" \
+    && curl -fsSLO "${base_url}/task_checksums.txt" \
+    && sha256sum --check --ignore-missing --strict task_checksums.txt \
+    && tar -xzf "${archive}" --no-same-owner -C /usr/local/bin task \
+    && rm "${archive}" task_checksums.txt
 
 RUN chsh -s /usr/bin/zsh vscode
 

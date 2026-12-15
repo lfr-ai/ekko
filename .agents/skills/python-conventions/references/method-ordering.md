@@ -7,8 +7,7 @@ question — §3.4.2, "new methods are not just habitually added to the end of
 the class ... which is not a logical ordering" — and it generalizes past Java).
 This project applies two distinct, direction-opposite conventions depending on
 scope, both mechanically enforced by
-[`scripts/check_method_ordering.py`](../scripts/check_method_ordering.py)
-(wired into `task guard`).
+[`scripts/check_method_ordering.py`](../scripts/check_method_ordering.py).
 
 ## Class scope: top-down stepdown
 
@@ -18,7 +17,7 @@ followed by the private helper(s) used only by it (Clean Code's "stepdown
 rule" — read top-to-bottom like a newspaper, most-abstract first, the same
 Locality of Behavior principle applied to member order).
 
-**Worked example** — `ChatClient` (`infrastructure/clients/chat.py`):
+**Worked example** — `ChatClient` (`infrastructure/clients/chat_client.py`):
 `_completion_kwargs` sits directly above the two `query_*_async` methods that
 call it, not banished to a separate "private methods" block at the bottom.
 
@@ -72,7 +71,7 @@ and top-level functions together in a module" — unlike Java's one-class-per-
 file rule); order it by **dependency/usage**, never alphabetically:
 
 - **Supporting module-level functions/`Protocol`s before the class(es) that
-  use them** — `infrastructure/clients/chat.py`: `_is_reasoning_model`,
+  use them** — `infrastructure/clients/chat_client.py`: `_is_reasoning_model`,
   `_build_messages`, and the `_ChatConfig`/`_ChatProviderConfig` `Protocol`s
   all precede `ChatClient`, the class that uses them.
 - **Base/mixin before the classes that extend it** —

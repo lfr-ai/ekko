@@ -1,15 +1,24 @@
-"""Unit tests for the summarizer application service."""
+"""Managed-prompt and fail-closed PII summarization boundaries."""
+
+import json
 
 import pytest
 
 from ekko.application.services.summarizer_service import SummarizerService
-from ekko.core.exceptions import PIIPolicyViolationError
+from ekko.core.enums import Prompt
+from ekko.core.exceptions import PIIPolicyViolationError, PromptError
 from ekko.core.policies.pii_policy import PIIPolicyError, PIIPolicyOutcome
-from ekko.core.ports import PromptRegistryError
+from ekko.core.value_objects import ResolvedPrompt
+
+pytestmark = pytest.mark.unit
 
 
-class DummyGateway:
-    """LLM gateway test double returning a prompt-derived summary."""
+class CapturingGateway:
+    """Capture the single provider request."""
+
+    system_prompt = ""
+    user_prompt = ""
+    calls = 0
 
     def chat(
         self,
@@ -20,116 +29,122 @@ class DummyGateway:
         temperature: float,
         max_completion_tokens: int,
     ) -> str:
-        """Summarize the beginning of the submitted user prompt."""
-        _ = (system_prompt, model, temperature, max_completion_tokens)
-        return "summary:" + user_prompt[:20]
+        """Keep prompt data inspectable without calling a provider."""
+        _ = (model, temperature, max_completion_tokens)
+        self.system_prompt = system_prompt
+        self.user_prompt = user_prompt
+        self.calls += 1
+        return "Final summary."
 
 
-class DummyPromptRegistryPort:
-    """Prompt registry test double returning configured text."""
+class ManagedPrompts:
+    """Resolve both managed prompt roles."""
 
-    def __init__(self, text: str = "Summarize:\n{content}"):
-        self._text = text
+    selector = "fixture"
 
-    def load_prompt(self, prompt_key: str) -> str:
-        """Load the configured prompt text."""
-        _ = prompt_key
-        return self._text
-
-
-class FailingPromptRegistryPort:
-    """Prompt registry test double that simulates a missing prompt."""
-
-    def load_prompt(self, prompt_key: str) -> str:
-        """Raise a prompt registry lookup error."""
-        _ = prompt_key
-        msg = "not found"
-        raise PromptRegistryError(msg)
-
-
-class PassthroughPIIService:
-    """Chunk-preserving PII service test double."""
-
-    def anonymize(self, text: str) -> PIIPolicyOutcome:
-        """Preserve the supplied text unchanged."""
-        return PIIPolicyOutcome(anonymized_text=text, pii_found=False, match_count=0)
-
-
-class RedactingPIIService:
-    """Replaces every chunk with a fixed redacted marker."""
-
-    def anonymize(self, text: str) -> PIIPolicyOutcome:
-        """Replace the supplied text with a marker."""
-        _ = text
-        return PIIPolicyOutcome(anonymized_text="[REDACTED]", pii_found=True, match_count=1)
-
-
-class BlockingPIIService:
-    """Fails the PII policy for every chunk (e.g. strict mode, no anonymizer)."""
-
-    def anonymize(self, text: str) -> PIIPolicyOutcome:
-        """Produce a blocking PII policy outcome."""
-        _ = text
-        return PIIPolicyOutcome(
-            anonymized_text="",
-            pii_found=False,
-            match_count=0,
-            errors=(PIIPolicyError(code="PII_POLICY_VIOLATION", message="blocked"),),
+    def resolve(self, prompt: Prompt) -> ResolvedPrompt:
+        """Preserve a recognizable managed user-message prefix."""
+        return ResolvedPrompt(
+            prompt=prompt,
+            version="fixture-v2",
+            text=(
+                "Managed:\n{{content}}"
+                if prompt is Prompt.SUMMARY_CHUNKS
+                else "Managed system rules"
+            ),
         )
 
 
-@pytest.mark.unit
-def test_summarizer_basic() -> None:
-    """Summarize chunks with the default test doubles."""
-    svc = SummarizerService(
-        gateway=DummyGateway(),
-        prompt_registry=DummyPromptRegistryPort(),
-        pii_service=PassthroughPIIService(),
-    )
-    chunks = ["This is a first chunk.", "Second chunk with more details."]
-    s = svc.summarize(chunks)
-    assert s.startswith("summary:")
+class RedactingPolicy:
+    """Sanitize both transcript and format guidance."""
+
+    def anonymize(self, text: str) -> PIIPolicyOutcome:
+        """Replace fixture PII before it crosses the chat boundary."""
+        return PIIPolicyOutcome(
+            anonymized_text=text.replace("private@example.com", "[EMAIL-REDACTED]"),
+            pii_found="private@example.com" in text,
+            match_count=text.count("private@example.com"),
+        )
 
 
-@pytest.mark.unit
-def test_summarizer_file_not_found_uses_fallback() -> None:
-    """Missing prompt lookup falls back to the default template."""
-    gateway = DummyGateway()
-    svc = SummarizerService(
+@pytest.mark.parametrize("template", [None, "## Decisions\n## Actions"])
+def test_complete_transcript_uses_both_managed_prompts(template: str | None) -> None:
+    """Templates never bypass managed compilation or trigger per-chunk summaries."""
+    gateway = CapturingGateway()
+    service = SummarizerService(
         gateway=gateway,
-        prompt_registry=FailingPromptRegistryPort(),
-        pii_service=PassthroughPIIService(),
+        prompt_client=ManagedPrompts(),
+        pii_service=RedactingPolicy(),
+        model="fixture",
     )
-    chunks = ["Test chunk"]
+    assert service.summarize(["First.", "Last."], template) == "Final summary."
+    assert gateway.calls == 1
+    assert gateway.system_prompt == "Managed system rules"
+    assert gateway.user_prompt.startswith("Managed:\n")
+    assert json.loads(gateway.user_prompt.removeprefix("Managed:\n")) == {
+        "transcript": "First.\n\nLast.",
+        "summary_format": template,
+    }
 
-    result = svc.summarize(chunks)
 
-    assert result.startswith("summary:")
-
-
-@pytest.mark.unit
-def test_summarizer_sends_anonymized_text_to_gateway() -> None:
-    """PII service output is sent to the gateway instead of raw text."""
-    svc = SummarizerService(
-        gateway=DummyGateway(),
-        prompt_registry=DummyPromptRegistryPort(),
-        pii_service=RedactingPIIService(),
+def test_transcript_and_template_are_anonymized() -> None:
+    """No raw PII appears in either field of the compiled user message."""
+    gateway = CapturingGateway()
+    service = SummarizerService(
+        gateway=gateway,
+        prompt_client=ManagedPrompts(),
+        pii_service=RedactingPolicy(),
+        model="fixture",
     )
-
-    result = svc.summarize(["Ring mig på 12345678"])
-
-    assert "12345678" not in result
-    assert "[REDACT" in result
-
-
-@pytest.mark.unit
-def test_summarizer_raises_on_pii_policy_violation() -> None:
-    """Blocking PII policy outcomes raise an application error."""
-    svc = SummarizerService(
-        gateway=DummyGateway(),
-        prompt_registry=DummyPromptRegistryPort(),
-        pii_service=BlockingPIIService(),
+    service.summarize(
+        ["Contact private@example.com."], "For private@example.com: ## Actions"
     )
+    assert "private@example.com" not in gateway.user_prompt
+    assert gateway.user_prompt.count("[EMAIL-REDACTED]") == 2
 
+
+def test_policy_failure_does_not_call_provider() -> None:
+    """A rejected template is not forwarded to the model."""
+
+    class BlockingPolicy:
+        def anonymize(self, text: str) -> PIIPolicyOutcome:
+            _ = text
+            return PIIPolicyOutcome(
+                anonymized_text="",
+                pii_found=False,
+                match_count=0,
+                errors=(PIIPolicyError(message="blocked"),),
+            )
+
+    gateway = CapturingGateway()
+    service = SummarizerService(
+        gateway=gateway,
+        prompt_client=ManagedPrompts(),
+        pii_service=BlockingPolicy(),
+        model="fixture",
+    )
     with pytest.raises(PIIPolicyViolationError):
-        svc.summarize(["Some text"])
+        service.summarize(["Private text"])
+    assert gateway.calls == 0
+
+
+def test_missing_prompt_fails_closed() -> None:
+    """A managed-prompt failure cannot fall back to hard-coded instructions."""
+
+    class MissingPrompts:
+        selector = "missing"
+
+        def resolve(self, prompt: Prompt) -> ResolvedPrompt:
+            msg = f"Missing {prompt.value}"
+            raise PromptError(msg)
+
+    gateway = CapturingGateway()
+    service = SummarizerService(
+        gateway=gateway,
+        prompt_client=MissingPrompts(),
+        pii_service=RedactingPolicy(),
+        model="fixture",
+    )
+    with pytest.raises(PromptError, match="Missing"):
+        service.summarize(["Text"], "## Actions")
+    assert gateway.calls == 0

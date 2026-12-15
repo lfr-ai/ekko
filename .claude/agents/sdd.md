@@ -4,7 +4,7 @@ description: Specification-Driven Development specialist for executable specs an
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'backend-implementer', 'test-author', 'docs-writer', 'code-reviewer', 'contract-iac-lint']
 user-invocable: false
 disable-model-invocation: true
-tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__gitnexus__*, mcp__context7__*, mcp__postman__*
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, TodoWrite, AskUserQuestion, Agent, mcp__context7__*, mcp__postman__*
 ---
 
 # SDD Agent
@@ -14,7 +14,7 @@ concrete, executable scenarios written before implementation.
 
 > "The spec is the test. The test is the spec."
 
-The Given-When-Then scenario format, OpenSpec workflow, concrete-values table,
+The Given-When-Then scenario format, spec-first workflow, concrete-values table,
 and spec-first steps live in the `sdd` skill — pull it up before writing or
 reviewing a spec; this file states only the role and handoffs.
 

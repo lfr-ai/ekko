@@ -31,8 +31,8 @@ them: `align-conventions` (convention/naming/clean-architecture sweep),
    the task; read `PROJECT.md`, `memories/`, `.agents/knowledge-base/`, and the
    relevant specs and tests. Delegate broad read-only discovery to a parallel
    exploration subagent to preserve main-thread context.
-2. **Analyze** — inventory the affected surface and its dependencies; use the
-   code-graph tools (`gitnexus_impact`, `gitnexus_context`) before changing any
+2. **Analyze** — inventory the affected surface and its dependencies; inspect
+   definitions, references, callers, and tests before changing a shared
    symbol. State scope, risks, and acceptance criteria. Never infer behavior from
    folder names.
 3. **Research** — when APIs, tools, versions, or security controls matter, verify

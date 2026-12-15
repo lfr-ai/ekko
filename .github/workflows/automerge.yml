@@ -1,0 +1,40 @@
+name: Auto-merge Dependabot
+
+# Pattern: GitHub Docs, "Automating Dependabot with GitHub Actions" (auto-merge section).
+# Queues squash auto-merge for every ecosystem in .github/dependabot.yml; GitHub
+# merges only after the branch protection's required checks pass.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  automerge:
+    name: Auto-merge dependency updates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable auto-merge for all Dependabot PR types
+        if: contains(steps.metadata.outputs.update-type, 'version-update:')
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # A merge queued with GITHUB_TOKEN triggers no push workflows on main; a
+          # fine-grained token stored as a Dependabot secret does.
+          GH_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"

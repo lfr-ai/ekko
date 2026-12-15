@@ -1,21 +1,7 @@
----
 extends: default
 
-ignore: |
-  .venv/
-  .venv*/
-  **/.venv/
-  **/.venv*/
-  .bun/
-  **/.bun/
-  frontend/~/**
-  **/frontend/~/**
-  node_modules/
-  **/node_modules/
-  playwright-report/
-  **/playwright-report/
-  test-results/
-  **/test-results/
+# Reuse .gitignore so caches, virtualenvs, and build output are never linted.
+ignore-from-file: .gitignore
 
 rules:
   line-length:
@@ -25,14 +11,10 @@ rules:
     spaces: 2
     indent-sequences: consistent
   comments:
-    min-spaces-from-content: 1
-  truthy:
-    allowed-values: ["true", "false", "yes", "no", "on", "off"]
-    check-keys: false
-  document-start: disable
-  new-lines: disable
+    min-spaces-from-content: 1 # Require at least one space before an inline comment.
   empty-lines:
     max: 1
-    max-end: 1
-  brackets: disable
-  commas: disable
+  # Require explicit booleans; to avoid YAML truthy aliases.
+  truthy:
+    check-keys: false # Don't check keys; GitHub Actions require the `on:` key.
+  document-start: disable # Don't require YAML document-start marker `---`.

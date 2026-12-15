@@ -1,22 +1,19 @@
+# Start the VS Code workspace.
 name: ekko-dev
 
-x-ekko-env-files: &ekko_env_files
+x-ekko-env-files: &ekko_env_files # Later files override earlier ones.
   - path: ../.env
     required: false
   - path: ../.env.local
-    required: false
+    required: false # Allow the workspace to run without local overrides.
 
 services:
-  app:
+  app: # Development shell for VS Code and Task.
     build:
-      context: ..
-      dockerfile: .devcontainer/Containerfile.dev
+      context: . # Send only the Dev Container files to this image build.
+      dockerfile: Containerfile.dev
     volumes:
-      - ..:/workspace:cached
-    command: sleep infinity
-    init: true
-    env_file: *ekko_env_files
-    ports:
-      - "8000:8000"
-      - "5173:5173"
-      - "6006:6006"
+      - ..:/workspace:cached # Edit the host checkout from inside the container.
+    command: sleep infinity # Keep the workspace available for VS Code.
+    init: true # Forward shutdown signals and reap child processes.
+    env_file: *ekko_env_files # Ports are forwarded by devcontainer.json.

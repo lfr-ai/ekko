@@ -1,16 +1,13 @@
-"""Azure Speech (speech-to-text) settings."""
+"""Azure Speech (speech-to-text) settings (``EKKO_SPEECH__*``)."""
 
 from pydantic import SecretStr
 
-from ekko.config.settings._shared import ConfiguredSettings
+from ekko.config.settings._shared import NestedSettings
 
 
-class SpeechSettings(ConfiguredSettings):
-    """Azure Speech Services credentials and recognition settings."""
+class SpeechSettings(NestedSettings):
+    """Azure Speech Services credentials and recognition locale."""
 
-    azure_speech_key: SecretStr | None = None
-    azure_speech_region: str = "northeurope"
-    azure_speech_language: str = "da-DK"
-    azure_speech_recognition_mode: str = "continuous"
-    stt_device: str = "cpu"
-    stt_compute_type: str = "default"
+    key: SecretStr | None = None
+    region: str = "northeurope"
+    language: str = "da-DK"

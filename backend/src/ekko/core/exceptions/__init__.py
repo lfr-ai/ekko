@@ -1,29 +1,41 @@
-"""Core domain exceptions."""
+"""Core domain exceptions.
+
+Every EKKO error derives from ``EKKOError``; concrete errors are ``@final`` so
+the presentation layer maps each one to exactly one client-facing detail.
+"""
+
+from typing import final
 
 
-class EkkoError(Exception):
-    """Base exception for all Ekko domain errors."""
+class EKKOError(Exception):
+    """Base exception for all EKKO domain errors."""
 
 
-class ConfigurationError(EkkoError):
+@final
+class ConfigurationError(EKKOError):
     """Invalid or missing application configuration."""
 
 
-class AudioDeviceError(EkkoError):
+@final
+class AudioDeviceError(EKKOError):
     """Audio device cannot be found or initialized."""
 
 
-class STTError(EkkoError):
+@final
+class STTError(EKKOError):
     """Speech-to-text processing failure."""
 
 
-class LLMError(EkkoError):
+@final
+class LLMError(EKKOError):
     """LLM request failure."""
 
 
-class PIIPolicyViolationError(EkkoError):
+@final
+class PromptError(EKKOError):
+    """Prompt template cannot be resolved from its source."""
+
+
+@final
+class PIIPolicyViolationError(EKKOError):
     """Text fails the mandatory PII policy check before an LLM call."""
-
-
-class PromptNotFoundError(EkkoError):
-    """Prompt template file cannot be found."""

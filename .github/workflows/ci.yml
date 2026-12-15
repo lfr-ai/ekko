@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
   merge_group:
 
 concurrency:
@@ -24,36 +24,32 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          uv-version: "0.12.5"
+          version: "0.13.14"
           enable-cache: true
 
       - name: Install dependencies
-        run: cd backend && uv sync --locked --all-extras --dev
+        run: cd backend && uv sync --locked
 
       - name: Lint with ruff
-        run: cd backend && uv run ruff check src tests
+        run: cd backend && uv run --locked ruff check src tests scripts ../.agents/guard ../.devcontainer
 
       - name: Format check with ruff
-        run: cd backend && uv run ruff format --check src tests
-
-      - name: Lint tools, scripts, and root tests
-        run: uv run --project backend ruff check tools scripts tests
-
-      - name: Format check tools, scripts, and root tests
-        run: uv run --project backend ruff format --check tools scripts tests
+        run: cd backend && uv run --locked ruff format --check src tests scripts ../.agents/guard ../.devcontainer
 
       - name: Lint YAML configuration
-        run: uv run --project backend yamllint -c .yamllint.yaml .
+        run: uv run --project backend --locked yamllint -c .yamllint.yaml .
 
       - name: Prune uv cache
         run: uv cache prune --ci
@@ -64,24 +60,26 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          uv-version: "0.12.5"
+          version: "0.13.14"
           enable-cache: true
 
       - name: Install dependencies
-        run: cd backend && uv sync --locked --all-extras --dev
+        run: cd backend && uv sync --locked
 
       - name: Type check with ty
-        run: cd backend && uv run python -m ty check src/ekko tests ../tests ../tools ../scripts ../registry alembic
+        run: cd backend && uv run --locked ty check src/ekko tests scripts ../.agents/guard
 
       - name: Prune uv cache
         run: uv cache prune --ci
@@ -92,24 +90,29 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          uv-version: "0.12.5"
+          version: "0.13.14"
           enable-cache: true
 
       - name: Install dependencies
-        run: cd backend && uv sync --locked --all-extras --dev
+        run: cd backend && uv sync --locked
 
       - name: Run unit tests
-        run: cd backend && uv run python -m pytest tests/unit -q
+        run: cd backend && uv run --locked pytest tests/unit ../.agents/guard/tests -q
+
+      - name: Run backend API end-to-end tests
+        run: cd backend && uv run --locked python -m pytest tests/e2e -q
 
       - name: Prune uv cache
         run: uv cache prune --ci
@@ -121,53 +124,26 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          uv-version: "0.12.5"
+          version: "0.13.14"
           enable-cache: true
 
       - name: Install dependencies
-        run: cd backend && uv sync --locked --all-extras --dev
+        run: cd backend && uv sync --locked
 
       - name: Run integration tests
-        run: cd backend && uv run python -m pytest tests/integration -v --tb=short -m integration
-
-      - name: Prune uv cache
-        run: uv cache prune --ci
-
-  repository-tests:
-    name: Repository-level Python tests
-    runs-on: ubuntu-latest
-    needs: [backend-lint, backend-typecheck]
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.14"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
-        with:
-          uv-version: "0.12.5"
-          enable-cache: true
-
-      - name: Install backend dependencies
-        run: cd backend && uv sync --locked --all-extras --dev
-
-      - name: Run repository-level tests
-        run: uv run --project backend python -m pytest tests/ -q
+        run: cd backend && uv run --locked python -m pytest tests/integration -v --tb=short -m integration
 
       - name: Prune uv cache
         run: uv cache prune --ci
@@ -182,32 +158,34 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.2
+          bun-version: 1.4.5
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          uv-version: "0.12.5"
+          version: "0.13.14"
           enable-cache: true
 
       - name: Install dependencies
-        run: cd backend && uv sync --locked --all-extras --dev
+        run: cd backend && uv sync --locked
 
       - name: Generate OpenAPI schema
-        run: cd backend && uv run python ../tools/generate_openapi.py
+        run: cd backend && uv run --locked python scripts/generate_openapi.py
 
       - name: Lint OpenAPI contract with Redocly
-        run: bunx --bun @redocly/cli@2.58.1 lint
+        run: bunx --bun @redocly/cli@2.88.0 lint --config backend/redocly.yaml
 
       - name: Prune uv cache
         run: uv cache prune --ci
@@ -221,105 +199,40 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          uv-version: "0.12.5"
+          version: "0.13.14"
           enable-cache: true
 
       - name: Install dependencies
-        run: cd backend && uv sync --locked --all-extras --dev
+        run: cd backend && uv sync --locked
 
-      - name: Run bandit
-        run: cd backend && uv run python -m bandit -c ../bandit.toml -r src/ekko
+      - name: Run dependency vulnerability and license audit
+        run: cd backend && uv run --locked python scripts/dependency_audit.py
 
-      - name: Run dependency audit
-        run: python scripts/security/dependency_audit.py
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Run frontend vulnerability audit
+        run: cd frontend && bun audit
 
       - name: Run detect-secrets
-        run: cd backend && uv run detect-secrets scan --baseline ../.secrets.baseline
+        run: cd backend && uv run --locked detect-secrets scan --baseline ../.secrets.baseline
 
       - name: Prune uv cache
         run: uv cache prune --ci
-
-  # =================================================================
-  # Architecture & Code Quality
-  # =================================================================
-  architecture:
-    name: Architecture boundaries
-    runs-on: ubuntu-latest
-    needs: [backend-lint, backend-typecheck, backend-test]
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.14"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
-        with:
-          uv-version: "0.12.5"
-          enable-cache: true
-
-      - name: Install dependencies
-        run: cd backend && uv sync --locked --all-extras --dev
-
-      - name: Check architecture boundaries
-        run: uv run --project backend python tools/security/check_architecture_boundaries.py
-
-      - name: Report results
-        if: always()
-        run: |
-          echo "### Clean Architecture Boundary Check" >> $GITHUB_STEP_SUMMARY
-          echo "Architecture boundary enforcement completed." >> $GITHUB_STEP_SUMMARY
-
-  magic-strings:
-    name: Magic string check
-    runs-on: ubuntu-latest
-    needs: backend-lint
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.14"
-
-      - name: Install ripgrep
-        run: sudo apt-get update && sudo apt-get install -y ripgrep
-
-      - name: Check magic strings
-        id: check
-        run: |
-          python tools/conventions/check_magic_strings.py > output.txt 2>&1
-          exit_code=$?
-          cat output.txt
-          echo "exit_code=$exit_code" >> $GITHUB_OUTPUT
-          exit $exit_code
-
-      - name: Report results
-        if: always()
-        run: |
-          echo "### Magic String Constants Check" >> $GITHUB_STEP_SUMMARY
-          if [ -f output.txt ]; then
-            violation_count=$(grep -c "violation" output.txt || echo "0")
-            echo "Violations found: $violation_count" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "Check completed successfully." >> $GITHUB_STEP_SUMMARY
-          fi
 
   # =================================================================
   # Workflow Validation
@@ -330,74 +243,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run actionlint
         uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
         with:
           fail-on-error: true
-
-  # =================================================================
-  # Shell Script Validation
-  # =================================================================
-  shellcheck:
-    name: ShellCheck
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Lint shell scripts
-        run: |
-          if [ -d .github/hooks/scripts ]; then
-            shellcheck --severity=warning .github/hooks/scripts/*.sh
-          fi
-          if [ -d scripts ]; then
-            find scripts -name "*.sh" -exec shellcheck --severity=warning {} +
-          fi
-
-  # =================================================================
-  # Link Validation
-  # =================================================================
-  links:
-    name: Check markdown links
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Check links
-        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
-        with:
-          args: >-
-            --no-progress
-            --config .lychee.toml
-            "**/*.md"
-          fail: true
-
-  # =================================================================
-  # OpenSpec Validation
-  # =================================================================
-  openspec-validation:
-    name: OpenSpec strict validation
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Install Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.2
-
-      - name: Validate OpenSpec artifacts (strict)
-        run: bunx --bun @fission-ai/openspec@1.13.2 validate --all --strict
-
-      - name: Validate OpenSpec schema
-        run: bunx --bun @fission-ai/openspec@1.13.2 schema validate ekko-production
 
   # =================================================================
   # Frontend: Lint, Type Check, Test, and Build
@@ -411,21 +264,20 @@ jobs:
         working-directory: frontend
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.2
+          bun-version: 1.4.5
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Lint and format check
         run: bun run lint
-
-      - name: Architecture boundaries
-        run: node ./scripts/check-architecture.mjs
 
       - name: Type check
         run: bun run typecheck
@@ -436,54 +288,31 @@ jobs:
       - name: Build
         run: bun run build
 
-  frontend-storybook:
-    name: Frontend Storybook
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Install Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.2
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build Storybook
-        run: bun run build-storybook
-
-      - name: Run Storybook tests
-        run: bun run test:storybook
-
   windows-frozen-app:
     name: Windows frozen application
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          uv-version: "0.12.5"
+          version: "0.13.14"
           enable-cache: true
 
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.2
+          bun-version: 1.4.5
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -491,11 +320,11 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: backend
-        run: uv sync --locked --all-extras --dev
+        run: uv sync --locked
 
       - name: Build and smoke frozen application
         shell: pwsh
-        run: ./scripts/build_exe.ps1
+        run: ./backend/scripts/build_exe.ps1
 
   # =================================================================
   # All Checks Complete
@@ -508,17 +337,10 @@ jobs:
       - backend-typecheck
       - backend-test
       - backend-integration
-      - repository-tests
       - security
-      - architecture
-      - magic-strings
       - api-contract
       - actionlint
-      - shellcheck
-      - links
-      - openspec-validation
       - frontend-quality
-      - frontend-storybook
       - windows-frozen-app
     steps:
       - name: Report success

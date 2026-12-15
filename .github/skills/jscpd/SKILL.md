@@ -25,7 +25,7 @@ bunx jscpd --reporters ai --min-lines 10 --min-tokens 80 <path>
 For full-repo scan (can be slower):
 
 ```bash
-bunx jscpd -c jscpd.json .
+bunx --bun jscpd --config .jscpd.json .
 ```
 
 ## Output expectations

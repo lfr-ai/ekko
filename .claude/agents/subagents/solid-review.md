@@ -5,7 +5,7 @@ user-invocable: false
 disable-model-invocation: false
 agents: []
 model: haiku
-tools: Read, Grep, Glob, WebFetch, WebSearch, mcp__gitnexus__*, mcp__context7__*
+tools: Read, Grep, Glob, WebFetch, WebSearch, mcp__context7__*
 ---
 
 # Solid Review
@@ -15,3 +15,15 @@ under one SOLID principle; confirm Dependency Inversion findings against the
 repository's layer rules. Report `path:line — principle — symptom — suggested
 technique`, ordered by risk. Do not label ordinary smells as SOLID violations
 or recommend abstractions for one call site. Never edit, mutate state, or run Git.
+
+| Principle | Concrete evidence to seek |
+| --- | --- |
+| Single Responsibility | Unrelated reasons to change in one component; split by cohesive behavior, not method count |
+| Open/Closed | Repeated edits to growing behavior-dispatch chains; keep closed unions/enums and boundary narrowing simple |
+| Liskov Substitution | Stronger preconditions, weaker postconditions, incompatible signatures or failure behavior; type hints do not prove runtime contracts |
+| Interface Segregation | Consumers depend on unused capabilities; prefer focused consumer-owned protocols over a universal interface |
+| Dependency Inversion | Policy imports concrete adapters or constructs external collaborators; inject an inward contract at a real boundary |
+
+Prefer a function, composition, or an existing seam before adding a hierarchy.
+Do not flag `isinstance` itself: distinguish validation/narrowing from behavioral
+dispatch using the [polymorphism guidance](../../skills/python-conventions/references/polymorphism-patterns.md).

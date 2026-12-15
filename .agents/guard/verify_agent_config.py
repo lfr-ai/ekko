@@ -11,16 +11,21 @@ from __future__ import annotations
 
 import ast
 import json
+from pathlib import Path
 import re
 import sys
 import tomllib
-from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SKILL_TREES = (".github/skills", ".claude/skills", ".agents/skills")
 _PROJECT_SKILL_ROOT = "project"
 _SKILL_FILE = "SKILL.md"
 _SKILL_NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# Agent Skills spec limits: https://agentskills.io/specification
+_SKILL_NAME_MAX_LENGTH = 64
+_SKILL_DESCRIPTION_MAX_LENGTH = 1024
+_SKILL_LINE_BUDGET = 500
+_MAX_REFERENCE_PATH_PARTS = 2  # one subfolder + file
 _SKILL_SCOPE_FIELDS = {"applyTo", "paths"}
 _STANDARD_SKILL_FIELDS = {
     "allowed-tools",
@@ -34,12 +39,10 @@ _COMMAND_BACKED_SKILL_ROOTS = {"frontend", "ponytail", "project"}
 _THIN_FACADE_SKILL_ROOTS = {"frontend", "ponytail"}
 _EXPECTED_NESTED_SKILL_ROOTS = (
     "frontend",
-    "gitnexus",
-    "opsx",
     "ponytail",
     "project",
 )
-_EXPECTED_FAMILY_PROMPT_ROOTS = ("gitnexus", "opsx")
+_EXPECTED_FAMILY_PROMPT_ROOTS = ()
 _RETIRED_FLAT_SKILL_IDS = {
     "accessibility": "frontend/accessibility",
     "frontend-configuration": "frontend/runtime-config",
@@ -61,10 +64,8 @@ _PROJECT_IDENTITY_PREFIX = "- Agent portability tokens:"
 _GITHUB_INSTRUCTIONS_DIR = ".github/instructions"
 _CLAUDE_RULES_DIR = ".claude/rules"
 _CLAUDE_COMMANDS_DIR = ".claude/commands"
-# Non-skill portable prose that must also stay project-agnostic: scoped
-# instructions/rules, agent profiles, and prompt/command facades. Skills get
-# their own `_SKILL_TREES` scan because they alone support a `project/`
-# subfolder carve-out; everything here has no such exemption.
+# Portable prose outside skills (skills alone allow a `project/` carve-out) and
+# the always-loaded policy files must stay project-agnostic.
 _PORTABLE_PROSE_TREES = (
     _GITHUB_INSTRUCTIONS_DIR,
     _CLAUDE_RULES_DIR,
@@ -73,103 +74,56 @@ _PORTABLE_PROSE_TREES = (
     ".github/prompts",
     _CLAUDE_COMMANDS_DIR,
 )
-# The three always-loaded policy files are portable too: they carry the
-# cross-runtime operating policy, defer every project fact to PROJECT.md, and
-# load in full on every session/request — so a project token here leaks more
-# broadly than one in a path-scoped instruction. Scanned as individual files
-# (no tree glob) alongside the prose trees above.
 _PORTABLE_ROOT_FILES = (
     "AGENTS.md",
     "CLAUDE.md",
     ".github/copilot-instructions.md",
 )
 
-# Every agent runtime this repo targets loads these files in full on every
-# session/request (VS Code: chat.useAgentsMdFile; Claude Code: CLAUDE.md +
-# its @AGENTS.md import). Each budget is a FROZEN round ceiling: the next
-# multiple of 5 above the file's current line count (guard method:
-# content.count("\n") + 1), giving a clean, stable number with a few lines of
-# natural headroom instead of an arbitrary max+1 value. Pinned by
-# tests/unit/agent_config/test_verify_agent_config.py::test_line_budgets_are_frozen
-# — NEVER raise a budget to fit new content; trim the file or relocate deep
-# worked examples into the matching on-demand skill instead (the enforced
-# rule, not a suggestion). AGENTS.md additionally must stay at or under 290:
-# it is the ONE canonical policy loaded in full on every runtime, so
-# Anthropic's <200-line CLAUDE.md guidance
-# (docs.claude.com/en/docs/claude-code/memory) is knowingly exceeded — see the
-# `agent-config` skill's "Canonical vs mirrored" section.
+# Line budgets are frozen ceilings (next multiple of 5 above the size when set).
+# Never raise one to fit new content: trim the file or move worked examples into
+# the matching on-demand skill. Memory logs rotate to memories/archive/ instead.
 _POLICY_FILE_LINE_BUDGETS = {
     "AGENTS.md": 290,
     "CLAUDE.md": 65,
     ".github/copilot-instructions.md": 165,
 }
-# The root llms.txt (llms.txt standard) is read on demand, not auto-loaded
-# every session like the policy files above, but it must stay a terse index
-# (links only) rather than growing into a second documentation tree. 45 is
-# the next multiple of 5 above its current line count — a FROZEN ceiling
-# pinned by test_line_budgets_are_frozen, same rule as the budgets above:
-# trim the file, never raise the number.
 _LLMS_TXT_LINE_BUDGET = 45
-# Scoped instructions/rules only load when an agent touches a matching path
-# (applyTo/paths glob), not on every session — a looser budget than the
-# always-loaded policy files above is warranted. 140 is the next multiple of 5
-# above the densest current file (python-conventions instructions/rules at 137
-# lines): a clean FROZEN ceiling with a few lines of headroom, pinned by
-# test_line_budgets_are_frozen. Never raise it to fit new content — trim the
-# file or move deep worked examples into the matching on-demand skill instead.
 _SCOPED_INSTRUCTION_LINE_BUDGET = 140
 _SCOPED_INSTRUCTION_GLOBS = (
     ".github/instructions/*.instructions.md",
     ".claude/rules/*.md",
 )
-# Agent profile files (`.github/agents/*.agent.md` + `.claude/agents/*.md`)
-# load once per whole mode/subagent session, not every request — but nothing
-# bounded their size before this budget, and it showed: `refactor.agent.md`
-# and `testing.agent.md` had grown to 213/185 lines by inlining full worked
-# code examples and tables already covered by their matching skill (`ddd`,
-# `sdd`, `tdd`, `testing-conventions`). After moving that duplicated content
-# to skills, the largest agent file is `refactor` at 121/122 lines; the
-# per-agent "## Diagrams" blocks were removed in favor of one canonical
-# directive in AGENTS.md's Response Format section. 125 is the next multiple
-# of 5 above that — a clean FROZEN ceiling pinned by
-# test_line_budgets_are_frozen; never raise it to fit new content, move
-# duplicated examples/tables into the matching skill instead.
 _AGENT_LINE_BUDGET = 125
-# lessons.md/decisions.md are a growing historical log, not a static policy
-# file, so this budget is a rotation trigger rather than a "never grows"
-# ceiling: once either file exceeds it, consolidate (merge near-duplicate
-# entries about the same evolving topic, move fully-resolved incident
-# narratives to memories/archive/<file>.md verbatim) instead of raising the
-# number. 500 matches the existing SKILL.md authoring limit (_check_skill_length)
-# rather than a fresh arbitrary value. Pinned by test_line_budgets_are_frozen.
 _MEMORY_LOG_LINE_BUDGET = 500
 _MEMORY_LOG_FILES = ("memories/lessons.md", "memories/decisions.md")
-_INSTRUCTION_RULE_PAIRS = {
-    "api-contracts": "api-contracts",
-    "python-conventions": "python-conventions",
-    "cognitive-load": "cognitive-load",
-    "css-conventions": "css-conventions",
-    "database": "database",
-    "ddd": "ddd",
-    "frontend-tooling": "frontend-tooling",
-    "jinja2": "jinja2",
-    "markdown": "markdown",
-    "prompt": "prompt",
-    "pyinstaller": "pyinstaller",
-    "react-conventions": "react-conventions",
-    "repository-files": "repository-files",
-    "sdd": "sdd",
-    "shell": "shell",
-    "tdd": "tdd",
-    "testing": "testing",
-    "typescript-conventions": "typescript-conventions",
-    "update-docs-on-code-change": "update-docs-on-code-change",
-    "agentic-config": "agentic-config",
-    "ci-pipelines": "ci-pipelines",
-    "containers": "containers",
-    "devops": "devops",
-    "memories": "memories",
-}
+# Each name ships as `.github/instructions/<name>.instructions.md` and `.claude/rules/<name>.md`.
+_INSTRUCTION_RULE_NAMES = (
+    "api-contracts",
+    "python-conventions",
+    "cognitive-load",
+    "css-conventions",
+    "database",
+    "ddd",
+    "frontend-tooling",
+    "jinja2",
+    "markdown",
+    "prompt",
+    "pyinstaller",
+    "react-conventions",
+    "repository-files",
+    "sdd",
+    "shell",
+    "tdd",
+    "testing",
+    "typescript-conventions",
+    "update-docs-on-code-change",
+    "agentic-config",
+    "ci-pipelines",
+    "containers",
+    "devops",
+    "memories",
+)
 _AGENT_DIRS = (".github/agents", ".claude/agents")
 _WORKER_AGENT_IDS = {
     "backend-implementer",
@@ -192,13 +146,7 @@ _EDITING_WORKER_AGENT_IDS = {
     "frontend-implementer",
     "test-author",
 }
-# Workers live in this subfolder of each agent directory; primary modes and the
-# orchestrator stay flat. Both runtimes discover agents recursively (subfolders
-# are fine) but resolve a subagent by its kebab-case identifier (file basename),
-# not its Title-Case ``name`` — verified live 2026-09-28 (`codebase-researcher`
-# resolved via runSubagent, `Codebase Researcher` did not). So ``agents``
-# allowlists and runSubagent calls must use the identifier; nesting only
-# organizes the roster.
+# Runtimes resolve subagents by file basename (kebab-case id), not Title-Case `name`.
 _WORKER_SUBFOLDER = "subagents"
 _SMALL_MODEL_MARKERS = ("haiku", "mini")
 _GITHUB_ROOT = ".github"
@@ -215,16 +163,17 @@ _PROFILE_CAPABILITIES = (
     "mcpServers",
     "assets",
 )
-_TOOL_GUARD_FILE = ".agents/guard/tool-guardian.ts"
-_HOOK_SCRIPT_PATTERN = re.compile(
-    r"([a-z0-9-]+)\.(?:mjs|ps1|sh|ts)",
-    re.IGNORECASE,
+_TOOL_GUARD_FILE = ".agents/guard/tool_guardian.py"
+_HOOK_LAUNCHER = ".agents/guard/run_hook.py"
+_HOOK_FAIL_OPEN_SUFFIX = "; exit 0"
+_HOOK_OVERRIDE_KEYS = frozenset(
+    {"args", "bash", "exec", "linux", "osx", "powershell", "windows"}
 )
+_HOOK_SCRIPT_PATTERN = re.compile(r"run_hook\.py\s+([a-z0-9_]+)", re.IGNORECASE)
 _MCP_FILES = {
     ".mcp.json": "mcpServers",
     ".vscode/mcp.json": "servers",
     ".claude/mcp.json": "mcpServers",
-    ".warp/.mcp.json": "mcpServers",
 }
 
 
@@ -444,7 +393,8 @@ def _unquote(value: str) -> str:
         str: Unquoted scalar.
     """
     value = value.strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+    quote = value[:1]
+    if quote in {'"', "'"} and len(value) > 1 and value.endswith(quote):
         return value[1:-1]
     return value
 
@@ -458,8 +408,23 @@ def _split_globs(value: str) -> set[str]:
     Returns:
         set[str]: Normalized glob patterns.
     """
-    value = _unquote(value)
     patterns: set[str] = set()
+    for part in _top_level_parts(_unquote(value)):
+        if pattern := _unquote(part.strip()):
+            patterns.update(_expand_braces(pattern))
+    return patterns
+
+
+def _top_level_parts(value: str) -> list[str]:
+    """Split a string on commas that sit outside brace expressions.
+
+    Args:
+        value (str): Comma-delimited text that may contain ``{a,b}`` groups.
+
+    Returns:
+        list[str]: Raw, unstripped parts.
+    """
+    parts: list[str] = []
     current: list[str] = []
     brace_depth = 0
     for character in value:
@@ -468,14 +433,12 @@ def _split_globs(value: str) -> set[str]:
         elif character == "}":
             brace_depth = max(0, brace_depth - 1)
         if character == "," and brace_depth == 0:
-            if pattern := _unquote("".join(current).strip()):
-                patterns.update(_expand_braces(pattern))
+            parts.append("".join(current))
             current = []
             continue
         current.append(character)
-    if pattern := _unquote("".join(current).strip()):
-        patterns.update(_expand_braces(pattern))
-    return patterns
+    parts.append("".join(current))
+    return parts
 
 
 def _expand_braces(pattern: str) -> set[str]:
@@ -544,8 +507,8 @@ def _check_instruction_rule_parity() -> list[str]:
     """
     github_dir = _REPO_ROOT / _GITHUB_INSTRUCTIONS_DIR
     claude_dir = _REPO_ROOT / _CLAUDE_RULES_DIR
-    expected_github = {f"{name}.instructions.md" for name in _INSTRUCTION_RULE_PAIRS}
-    expected_claude = {f"{name}.md" for name in _INSTRUCTION_RULE_PAIRS.values()}
+    expected_github = {f"{name}.instructions.md" for name in _INSTRUCTION_RULE_NAMES}
+    expected_claude = {f"{name}.md" for name in _INSTRUCTION_RULE_NAMES}
     actual_github = {path.name for path in github_dir.glob("*.instructions.md")}
     actual_claude = {path.name for path in claude_dir.glob("*.md")}
     violations = [
@@ -556,9 +519,9 @@ def _check_instruction_rule_parity() -> list[str]:
         f".claude/rules: unpaired rule '{name}'"
         for name in sorted(actual_claude - expected_claude)
     )
-    for github_name, claude_name in _INSTRUCTION_RULE_PAIRS.items():
-        github_path = github_dir / f"{github_name}.instructions.md"
-        claude_path = claude_dir / f"{claude_name}.md"
+    for name in _INSTRUCTION_RULE_NAMES:
+        github_path = github_dir / f"{name}.instructions.md"
+        claude_path = claude_dir / f"{name}.md"
         if not github_path.is_file():
             violations.append(f".github/instructions: missing '{github_path.name}'")
             continue
@@ -569,8 +532,7 @@ def _check_instruction_rule_parity() -> list[str]:
         claude_scope = _claude_scope(claude_path)
         if github_scope != claude_scope:
             violations.append(
-                f"{github_name}: instruction/rule scope differs "
-                f"({sorted(github_scope)} != {sorted(claude_scope)})"
+                f"{name}: instruction/rule scope differs ({sorted(github_scope)} != {sorted(claude_scope)})"
             )
     return violations
 
@@ -615,16 +577,16 @@ def _check_instruction_rule_content_parity() -> list[str]:
     github_dir = _REPO_ROOT / _GITHUB_INSTRUCTIONS_DIR
     claude_dir = _REPO_ROOT / _CLAUDE_RULES_DIR
     violations: list[str] = []
-    for github_name, claude_name in _INSTRUCTION_RULE_PAIRS.items():
-        github_path = github_dir / f"{github_name}.instructions.md"
-        claude_path = claude_dir / f"{claude_name}.md"
+    for name in _INSTRUCTION_RULE_NAMES:
+        github_path = github_dir / f"{name}.instructions.md"
+        claude_path = claude_dir / f"{name}.md"
         if not github_path.is_file() or not claude_path.is_file():
             continue
         github_body = _instruction_rule_body(github_path, strip_suffix=True)
         claude_body = _instruction_rule_body(claude_path, strip_suffix=False)
         if github_body != claude_body:
             violations.append(
-                f"{github_name}: instruction/rule body differs from "
+                f"{name}: instruction/rule body differs from "
                 f"'.claude/rules/{claude_path.name}' (keep Markdown bodies "
                 "identical; only frontmatter may differ)"
             )
@@ -642,7 +604,7 @@ def _check_agentic_config_scope_coverage() -> list[str]:
 
     Returns:
         list[str]: Human-readable violation messages; empty when every governed
-        surface is in scope.
+            surface is in scope.
     """
     instruction = _REPO_ROOT / ".github/instructions/agentic-config.instructions.md"
     if not instruction.is_file():
@@ -702,12 +664,14 @@ def _skill_identity_violations(
         violations.append(
             f"{skill_id}: skill name '{name}' must match directory '{expected_name}'"
         )
-    elif len(name) > 64 or _SKILL_NAME_PATTERN.fullmatch(name) is None:
+    elif (
+        len(name) > _SKILL_NAME_MAX_LENGTH
+        or _SKILL_NAME_PATTERN.fullmatch(name) is None
+    ):
         violations.append(f"{skill_id}: invalid Agent Skills name '{name}'")
     if existing_skill_id := skill_ids_by_name.get(name):
         violations.append(
-            f"{skill_id}: duplicate skill name '{name}' also used by "
-            f"'{existing_skill_id}'"
+            f"{skill_id}: duplicate skill name '{name}' also used by '{existing_skill_id}'"
         )
     else:
         skill_ids_by_name[name] = skill_id
@@ -726,8 +690,10 @@ def _skill_description_violations(*, skill_id: str, description: str) -> list[st
     """
     if not description:
         return [f"{skill_id}: missing required skill description"]
-    if len(description) > 1024:
-        return [f"{skill_id}: skill description exceeds 1024 characters"]
+    if len(description) > _SKILL_DESCRIPTION_MAX_LENGTH:
+        return [
+            f"{skill_id}: skill description exceeds {_SKILL_DESCRIPTION_MAX_LENGTH} characters"
+        ]
     return []
 
 
@@ -816,13 +782,7 @@ def _check_template_syntax() -> list[str]:
         skill_id = skill.parent.relative_to(canonical).as_posix()
         for path in _skill_resource_paths(skill.parent, "assets"):
             try:
-                content = path.read_text(encoding="utf-8")
-                if path.name.endswith((".py.template", ".spec.template")):
-                    ast.parse(content)
-                elif path.name.endswith(".json.template"):
-                    json.loads(content)
-                elif path.name.endswith(".toml.template"):
-                    tomllib.loads(content)
+                _parse_template(path)
             except (
                 SyntaxError,
                 json.JSONDecodeError,
@@ -832,6 +792,26 @@ def _check_template_syntax() -> list[str]:
                     f"{skill_id}: {path.name} has invalid template syntax ({error})"
                 )
     return violations
+
+
+def _parse_template(path: Path) -> None:
+    """Parse one template asset with the parser matching its suffix.
+
+    Args:
+        path (Path): Template asset; unknown suffixes are ignored.
+
+    Raises:
+        SyntaxError: Python template is invalid.
+        json.JSONDecodeError: JSON template is invalid.
+        tomllib.TOMLDecodeError: TOML template is invalid.
+    """
+    content = path.read_text(encoding="utf-8")
+    if path.name.endswith((".py.template", ".spec.template")):
+        ast.parse(content)
+    elif path.name.endswith(".json.template"):
+        json.loads(content)
+    elif path.name.endswith(".toml.template"):
+        tomllib.loads(content)
 
 
 def _check_skill_resource_references() -> list[str]:
@@ -876,10 +856,9 @@ def _check_reference_depth() -> list[str]:
         skill_id = skill.parent.relative_to(canonical).as_posix()
         for path in _skill_resource_paths(skill.parent, "references"):
             relative = path.relative_to(skill.parent / "references")
-            if len(relative.parts) > 2:
+            if len(relative.parts) > _MAX_REFERENCE_PATH_PARTS:
                 violations.append(
-                    f"{skill_id}: references/{relative.as_posix()} nested "
-                    "more than one level deep"
+                    f"{skill_id}: references/{relative.as_posix()} nested more than one level deep"
                 )
     return violations
 
@@ -1007,11 +986,6 @@ def _check_agent_line_budgets() -> list[str]:
 def _check_skill_length() -> list[str]:
     """Detect ``SKILL.md`` bodies exceeding the 500-line authoring limit.
 
-    Skills whose frontmatter declares a ``generatedBy`` field are vendored
-    from an external generator (e.g. the OpenSpec CLI's ``opsx`` skills);
-    hand-trimming vendored content causes drift from the upstream generator,
-    so those skills are exempt from this authoring limit.
-
     Returns:
         list[str]: Human-readable violation messages; empty when within limit.
     """
@@ -1019,11 +993,11 @@ def _check_skill_length() -> list[str]:
     violations: list[str] = []
     for skill in sorted(canonical.rglob(_SKILL_FILE)):
         skill_id = skill.parent.relative_to(canonical).as_posix()
-        if any(line.strip().startswith("generatedBy:") for line in _frontmatter(skill)):
-            continue
         line_count = skill.read_text(encoding="utf-8").count("\n") + 1
-        if line_count > 500:
-            violations.append(f"{skill_id}: SKILL.md is {line_count} lines (limit 500)")
+        if line_count > _SKILL_LINE_BUDGET:
+            violations.append(
+                f"{skill_id}: SKILL.md is {line_count} lines (limit {_SKILL_LINE_BUDGET})"
+            )
     return violations
 
 
@@ -1092,8 +1066,7 @@ def _check_vscode_hook_sources() -> list[str]:
         _CLAUDE_SETTINGS_FILE: "false",
     }
     return [
-        f"{_VSCODE_SETTINGS_FILE}: hook source '{source}' must be {value} "
-        "to prevent duplicate mirrored hook execution"
+        f"{_VSCODE_SETTINGS_FILE}: hook source '{source}' must be {value} to prevent duplicate mirrored hook execution"
         for source, value in expected.items()
         if re.search(rf'"{re.escape(source)}"\s*:\s*{value}\b', text) is None
     ]
@@ -1157,8 +1130,7 @@ def _check_prompt_family_roots() -> list[str]:
         return []
     expected = set(_EXPECTED_FAMILY_PROMPT_ROOTS)
     return [
-        f".github/prompts/{child.name}: unexpected prompt family root "
-        f"(expected only {sorted(expected)})"
+        f".github/prompts/{child.name}: unexpected prompt family root (expected only {sorted(expected)})"
         for child in sorted(prompts_root.iterdir())
         if child.is_dir() and child.name not in expected
     ]
@@ -1299,8 +1271,7 @@ def _check_agent_parity() -> list[str]:
             normalized_name = name.lower().replace(" ", "-")
             if normalized_name != agent_id:
                 violations.append(
-                    f"{path.relative_to(_REPO_ROOT).as_posix()}: agent name "
-                    f"'{name}' must match identifier '{agent_id}'"
+                    f"{path.relative_to(_REPO_ROOT).as_posix()}: agent name '{name}' must match identifier '{agent_id}'"
                 )
     github_paths = per_runtime[_AGENT_DIRS[0]]
     claude_paths = per_runtime[_AGENT_DIRS[1]]
@@ -1347,7 +1318,7 @@ def _frontmatter_list(path: Path, field: str) -> list[str] | None:
     if raw_value.startswith("["):
         try:
             parsed: object = ast.literal_eval(raw_value)
-        except (SyntaxError, ValueError):
+        except SyntaxError, ValueError:
             return None
         return _string_list(parsed)
     return [value.strip() for value in raw_value.split(",") if value.strip()]
@@ -1408,18 +1379,30 @@ def _worker_invocation_violations(path: Path, *, agent_id: str) -> list[str]:
         violations.append(f"{relative}: worker must prefer a small model")
     if _agent_has_tool(path, "agent"):
         violations.append(f"{relative}: worker must not include the agent tool")
+    violations.extend(_worker_tool_violations(path, agent_id=agent_id))
+    return violations
+
+
+def _worker_tool_violations(path: Path, *, agent_id: str) -> list[str]:
+    """Validate that a worker's edit/execute tools match its tier.
+
+    Args:
+        path (Path): Worker agent definition.
+        agent_id (str): Canonical worker identifier.
+
+    Returns:
+        list[str]: Human-readable violation messages; empty when valid.
+    """
+    relative = path.relative_to(_REPO_ROOT).as_posix()
     can_edit = _agent_has_any_tool(path, {"edit", "write"})
     can_execute = _agent_has_any_tool(path, {"execute", "bash", "powershell"})
     if agent_id in _EDITING_WORKER_AGENT_IDS:
-        if not can_edit or not can_execute:
-            violations.append(
-                f"{relative}: bounded implementer must include edit and execute tools"
-            )
-    elif can_edit or can_execute:
-        violations.append(
-            f"{relative}: read-only worker must not include edit/execute tools"
-        )
-    return violations
+        if can_edit and can_execute:
+            return []
+        return [f"{relative}: bounded implementer must include edit and execute tools"]
+    if can_edit or can_execute:
+        return [f"{relative}: read-only worker must not include edit/execute tools"]
+    return []
 
 
 def _primary_invocation_violations(
@@ -1457,8 +1440,7 @@ def _primary_invocation_violations(
     allowed_agents = _frontmatter_list(path, "agents")
     if not allowed_agents or "*" in allowed_agents:
         violations.append(
-            f"{relative}: primary must explicitly allow every worker it may use; "
-            "wildcards are forbidden"
+            f"{relative}: primary must explicitly allow every worker it may use; wildcards are forbidden"
         )
     else:
         unknown = set(allowed_agents) - worker_ids
@@ -1477,6 +1459,36 @@ def _primary_invocation_violations(
     return violations
 
 
+def _agent_placement_violations(
+    directory: Path,
+    paths: dict[str, Path],
+) -> list[str]:
+    """Validate that workers live in the worker subfolder and primaries stay flat.
+
+    Args:
+        directory (Path): Agent definition root for one runtime.
+        paths (dict[str, Path]): Agent definitions by canonical identifier.
+
+    Returns:
+        list[str]: Human-readable violation messages; empty when aligned.
+    """
+    worker_subfolder = directory / _WORKER_SUBFOLDER
+    violations: list[str] = []
+    for agent_id, path in paths.items():
+        relative = path.relative_to(_REPO_ROOT).as_posix()
+        is_worker = agent_id in _WORKER_AGENT_IDS
+        if is_worker and path.parent != worker_subfolder:
+            violations.append(
+                f"{relative}: worker must live in the {_WORKER_SUBFOLDER}/ subfolder"
+            )
+        elif not is_worker and path.parent != directory:
+            violations.append(
+                f"{relative}: primary agent must stay flat (only workers live in "
+                f"the {_WORKER_SUBFOLDER}/ subfolder)"
+            )
+    return violations
+
+
 def _check_agent_invocation_policy() -> list[str]:
     """Enforce the top-level coordinator and hidden-worker tier contract.
 
@@ -1492,20 +1504,7 @@ def _check_agent_invocation_policy() -> list[str]:
             for agent_id, path in paths.items()
             if agent_id in _WORKER_AGENT_IDS
         }
-        worker_subfolder = directory / _WORKER_SUBFOLDER
-        for agent_id, path in paths.items():
-            if agent_id in _WORKER_AGENT_IDS:
-                if path.parent != worker_subfolder:
-                    violations.append(
-                        f"{path.relative_to(_REPO_ROOT).as_posix()}: worker must "
-                        f"live in the {_WORKER_SUBFOLDER}/ subfolder"
-                    )
-            elif path.parent != directory:
-                violations.append(
-                    f"{path.relative_to(_REPO_ROOT).as_posix()}: primary agent must "
-                    f"stay flat (only workers live in the {_WORKER_SUBFOLDER}/ "
-                    "subfolder)"
-                )
+        violations.extend(_agent_placement_violations(directory, paths))
         worker_ids = set(workers)
         for agent_id, path in workers.items():
             violations.extend(_worker_invocation_violations(path, agent_id=agent_id))
@@ -1592,9 +1591,9 @@ def _catalog_entries(relative_path: str, key: str) -> dict[str, object]:
     if not path.is_file():
         return {}
     raw: object = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or not isinstance(raw.get(key), dict):
-        return {}
-    return {str(name): value for name, value in raw[key].items()}
+    root = _as_object_dict(raw)
+    entries = _as_object_dict(root.get(key)) if root is not None else None
+    return entries or {}
 
 
 def _check_asset_entry(name: str, entry: object) -> list[str]:
@@ -1617,8 +1616,7 @@ def _check_asset_entry(name: str, entry: object) -> list[str]:
         violations.append(f"{_SETUP_ASSETS_FILE}: asset '{name}' needs a path")
     elif not (_REPO_ROOT / _SETUP_DIR / relative_path).exists():
         violations.append(
-            f"{_SETUP_ASSETS_FILE}: asset '{name}' path "
-            f"'{relative_path}' does not exist"
+            f"{_SETUP_ASSETS_FILE}: asset '{name}' path '{relative_path}' does not exist"
         )
     if not isinstance(description, str) or not description:
         violations.append(f"{_SETUP_ASSETS_FILE}: asset '{name}' needs a description")
@@ -1703,7 +1701,7 @@ def _profile_inventory() -> dict[str, set[str]]:
     return {
         "skills": _skill_ids(_REPO_ROOT / _SKILL_TREES[-1]),
         "agents": _agent_ids(_REPO_ROOT / _AGENT_DIRS[-1]),
-        "instructions": set(_INSTRUCTION_RULE_PAIRS),
+        "instructions": set(_INSTRUCTION_RULE_NAMES),
         "mcpServers": mcp_names,
         "assets": set(_catalog_entries(_SETUP_ASSETS_FILE, "assets")),
     }
@@ -1813,16 +1811,14 @@ def _check_setup_profiles() -> list[str]:
     """
     path = _REPO_ROOT / _SETUP_PROFILES_FILE
     raw: object = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or not isinstance(raw.get("profiles"), dict):
+    root = _as_object_dict(raw)
+    profiles = _as_object_dict(root.get("profiles")) if root is not None else None
+    if profiles is None:
         return [f"{_SETUP_PROFILES_FILE}: missing profiles object"]
-    profiles = raw["profiles"]
     available = _profile_inventory()
     declared = {field: set() for field in _PROFILE_CAPABILITIES}
     violations: list[str] = []
     for name, profile in profiles.items():
-        if not isinstance(name, str):
-            violations.append(f"{_SETUP_PROFILES_FILE}: invalid profile declaration")
-            continue
         violations.extend(
             _validate_profile(name, profile, profiles, available, declared)
         )
@@ -1918,6 +1914,18 @@ def _script_ids(value: object) -> set[str]:
     return set()
 
 
+_GITHUB_HOOK_COMMAND_KEYS = (
+    "args",
+    "bash",
+    "command",
+    "exec",
+    "linux",
+    "osx",
+    "powershell",
+    "windows",
+)
+
+
 def _github_manifest_targets(path: Path) -> dict[str, set[str]]:
     """Collect event targets from one hook manifest.
 
@@ -1928,28 +1936,35 @@ def _github_manifest_targets(path: Path) -> dict[str, set[str]]:
         dict[str, set[str]]: Logical script identifiers by event.
     """
     raw: object = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or not isinstance(raw.get("hooks"), dict):
+    root = _as_object_dict(raw)
+    hooks = _as_object_dict(root.get("hooks")) if root is not None else None
+    if hooks is None:
         return {}
     targets: dict[str, set[str]] = {}
-    for event, entries in raw["hooks"].items():
-        if not isinstance(event, str) or not isinstance(entries, list):
+    for event, entries in hooks.items():
+        if not isinstance(entries, list):
             continue
         event_targets = targets.setdefault(event, set())
         for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            for key in (
-                "args",
-                "bash",
-                "command",
-                "exec",
-                "linux",
-                "osx",
-                "powershell",
-                "windows",
-            ):
-                event_targets.update(_script_ids(entry.get(key)))
+            event_targets.update(_entry_script_ids(entry))
     return targets
+
+
+def _entry_script_ids(entry: object) -> set[str]:
+    """Collect logical script identifiers from one GitHub hook entry.
+
+    Args:
+        entry (object): Parsed hook entry; non-objects yield nothing.
+
+    Returns:
+        set[str]: Script identifiers referenced by any command field.
+    """
+    if not isinstance(entry, dict):
+        return set()
+    script_ids: set[str] = set()
+    for key in _GITHUB_HOOK_COMMAND_KEYS:
+        script_ids.update(_script_ids(entry.get(key)))
+    return script_ids
 
 
 def _github_hook_targets() -> dict[str, set[str]]:
@@ -1986,9 +2001,8 @@ def _claude_group_details(group: object) -> tuple[set[str], set[str]]:
         if object_handler is None:
             continue
         targets.update(_script_ids(object_handler.get("command")))
-        targets.update(_script_ids(object_handler.get("args")))
     matcher = object_group.get("matcher")
-    if "tool-guardian" not in targets or not isinstance(matcher, str):
+    if "tool_guardian" not in targets or not isinstance(matcher, str):
         return targets, set()
     return targets, set(matcher.split("|"))
 
@@ -2020,6 +2034,87 @@ def _claude_hook_targets() -> tuple[dict[str, set[str]], set[str]]:
     return targets, guardian_matchers
 
 
+def _hook_handlers(groups: object) -> list[dict[str, object]]:
+    """Flatten GitHub handler lists and Claude matcher groups into handlers.
+
+    Args:
+        groups (object): Value of one event key in a ``hooks`` block.
+
+    Returns:
+        list[dict[str, object]]: Command handler objects.
+    """
+    if not isinstance(groups, list):
+        return []
+    handlers: list[dict[str, object]] = []
+    for group in groups:
+        object_group = _as_object_dict(group)
+        if object_group is None:
+            continue
+        nested = object_group.get("hooks")
+        if isinstance(nested, list):
+            handlers.extend(
+                h for item in nested if (h := _as_object_dict(item)) is not None
+            )
+        else:
+            handlers.append(object_group)
+    return handlers
+
+
+def _check_hook_portability() -> list[str]:
+    """Detect hook commands that error when another runtime loads them.
+
+    Copilot also loads ``.claude/settings.json`` hooks, does not set
+    ``CLAUDE_PROJECT_DIR``, and denies every tool call when a ``preToolUse``
+    command exits non-zero (including a missing ``uv`` or Python). Every
+    handler must therefore be one shell string (no per-shell or ``args``
+    overrides) that runs the fail-open launcher with a repo-relative path and
+    ends in ``; exit 0`` so the shell itself always exits zero; decisions
+    travel as stdout JSON.
+
+    Returns:
+        list[str]: Human-readable violation messages; empty when portable.
+    """
+    sources = [_REPO_ROOT / _CLAUDE_SETTINGS_FILE]
+    sources.extend(sorted((_REPO_ROOT / _GITHUB_HOOKS_DIR).glob("*.json")))
+    violations: list[str] = []
+    for path in sources:
+        root = _load_json_object(path)
+        hooks = _as_object_dict(root.get("hooks")) if root is not None else None
+        relative = path.relative_to(_REPO_ROOT).as_posix()
+        for event, groups in (hooks or {}).items():
+            for handler in _hook_handlers(groups):
+                command = handler.get("command")
+                portable = (
+                    _HOOK_OVERRIDE_KEYS.isdisjoint(handler)
+                    and isinstance(command, str)
+                    and _HOOK_LAUNCHER in command
+                    and command.endswith(_HOOK_FAIL_OPEN_SUFFIX)
+                    and "$" not in command
+                )
+                if not portable:
+                    violations.append(
+                        f"{relative}: {event} hook must be a single command string running "
+                        f"{_HOOK_LAUNCHER} and ending in '{_HOOK_FAIL_OPEN_SUFFIX}', "
+                        "without per-shell/'args' overrides or environment variables"
+                    )
+    return violations
+
+
+def _github_manifest_version_violations() -> list[str]:
+    """Validate that every GitHub hook manifest declares schema version 1.
+
+    Returns:
+        list[str]: Human-readable violation messages; empty when aligned.
+    """
+    violations: list[str] = []
+    for github_manifest in sorted((_REPO_ROOT / _GITHUB_HOOKS_DIR).glob("*.json")):
+        raw: object = json.loads(github_manifest.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict) or raw.get("version") != 1:
+            relative = github_manifest.relative_to(_REPO_ROOT).as_posix()
+            violations.append(f"{relative}: version must be 1")
+    return violations
+
+
 def _check_hook_parity() -> list[str]:
     """Detect hook engine, wiring, and matcher divergence.
 
@@ -2029,24 +2124,18 @@ def _check_hook_parity() -> list[str]:
     violations: list[str] = []
     if not (_REPO_ROOT / _TOOL_GUARD_FILE).is_file():
         violations.append(f"{_TOOL_GUARD_FILE}: shared hook policy engine is missing")
-
-    for github_manifest in sorted((_REPO_ROOT / _GITHUB_HOOKS_DIR).glob("*.json")):
-        raw: object = json.loads(github_manifest.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict) or raw.get("version") != 1:
-            relative = github_manifest.relative_to(_REPO_ROOT).as_posix()
-            violations.append(f"{relative}: version must be 1")
+    violations.extend(_github_manifest_version_violations())
 
     github_targets = _github_hook_targets()
     claude_targets, guardian_matchers = _claude_hook_targets()
     if github_targets != claude_targets:
         violations.append(
-            "hook wiring differs across runtimes "
-            f"({github_targets} != {claude_targets})"
+            f"hook wiring differs across runtimes ({github_targets} != {claude_targets})"
         )
     for script_id in sorted(set().union(*github_targets.values())):
-        script_path = _REPO_ROOT / ".agents/guard" / f"{script_id}.ts"
+        script_path = _REPO_ROOT / ".agents/guard" / f"{script_id}.py"
         if not script_path.is_file():
-            violations.append(f".agents/guard/{script_id}.ts: hook target is missing")
+            violations.append(f".agents/guard/{script_id}.py: hook target is missing")
     covers_every_tool = "*" in guardian_matchers
     covers_both_shells = {"Bash", "PowerShell"}.issubset(guardian_matchers)
     if not covers_every_tool and not covers_both_shells:
@@ -2069,7 +2158,7 @@ def _check_mcp_parity() -> list[str]:
         if not isinstance(servers, dict):
             continue
         present[rel] = {str(name) for name in servers}
-    if len(present) < 2:
+    if len(present) <= 1:
         return []
     union = set().union(*present.values())
     violations: list[str] = []
@@ -2192,6 +2281,7 @@ def main() -> None:
         + _check_instruction_rule_content_parity()
         + _check_agentic_config_scope_coverage()
         + _check_hook_parity()
+        + _check_hook_portability()
         + _check_mcp_parity()
     )
     if violations:

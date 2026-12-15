@@ -69,5 +69,5 @@ applyTo: "**/*.sql, alembic/**/*.py, src/**/infrastructure/persistence/**/*.py"
   intentionally one-shot or irreversible operations next to the statement.
 - Avoid `SELECT *` in production queries and scripts whose result shape is a
   contract; enumerate columns so schema additions cannot silently change it.
-- Run `task lint:sql` (SQLFluff) before committing standalone `sql/*.sql`
-  changes; it also runs as a pre-commit hook.
+- Lint standalone `*.sql` with SQLFluff when the repository configures it (see
+  `PROJECT.md`); ad-hoc SQL embedded in Python follows the ORM rules above.

@@ -9,19 +9,19 @@ Dependencies point inward:
 - `core` owns domain values, policies, events, and ports.
 - `ai` and `infrastructure` implement inward contracts without importing application or presentation.
 - `application` orchestrates use cases.
-- `presentation` maps REST/GraphQL transports and obtains dependencies through request-state protocols.
+- `presentation` maps REST endpoints and obtains dependencies through request-state protocols.
 - `composition` is the only layer that wires concrete implementations.
 
 ## Frontend
 
 Dependencies follow:
 
-`domain → infrastructure → application → presentation → router`
+`domain → infrastructure → application`; `presentation` imports `domain` and `application`
+but never `infrastructure`.
 
-`lib` is a shared leaf. The dependency-free checker at
-`frontend/scripts/check-architecture.mjs` enforces the boundary map.
+`lib` is a shared leaf. Biome `noRestrictedImports` overrides in `frontend/biome.json` enforce the boundary map.
 
 ## Composition roots
 
 - Backend: `ekko.composition.app_factory:create_app`
-- Frontend: `frontend/src/main.tsx`
+- Frontend: `frontend/src/bootstrap.tsx` (entry point `frontend/src/app.ts`)

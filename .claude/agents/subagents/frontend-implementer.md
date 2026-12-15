@@ -5,7 +5,7 @@ user-invocable: false
 disable-model-invocation: false
 agents: []
 model: haiku
-tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, mcp__gitnexus__*, mcp__context7__*, mcp__playwright__*, mcp__chrome-devtools__*, mcp__shadcn__*, mcp__storybook__*
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, WebSearch, mcp__context7__*, mcp__playwright__*, mcp__chrome-devtools__*, mcp__shadcn__*
 ---
 
 # Frontend Implementer

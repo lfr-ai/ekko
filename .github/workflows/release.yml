@@ -14,35 +14,88 @@ concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
+permissions: {}
 
 jobs:
   windows-release:
     name: Build, attest, and publish Windows release
     runs-on: windows-latest
     timeout-minutes: 40
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          uv-version: "0.12.5"
-          enable-cache: true
+          version: "0.13.14"
+          # Release builds never restore caches, so a poisoned cache cannot reach artifacts.
+          enable-cache: false
 
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.2
+          bun-version: 1.4.5
+          no-cache: true
+
+      - name: Validate release tag and project versions
+        id: version
+        shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          @'
+          import ast
+          import json
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          number = r"(?:0|[1-9][0-9]*)"
+          identifier = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          pattern = (
+              rf"v{number}\.{number}\.{number}(?:-{identifier}(?:\.{identifier})*)?"
+              r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+          )
+          tag = os.environ["REF_NAME"]
+          if re.fullmatch(pattern, tag) is None:
+              raise SystemExit("Release tags must be v-prefixed SemVer, for example v1.2.3.")
+          version = tag[1:]
+          package_path = Path("backend/src/ekko/__init__.py")
+          package_versions = [
+              ast.literal_eval(node.value)
+              for node in ast.parse(package_path.read_text(encoding="utf-8")).body
+              if isinstance(node, ast.Assign)
+              and any(isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets)
+          ]
+          if len(package_versions) != 1:
+              raise SystemExit("The backend package must define exactly one literal __version__.")
+          project = tomllib.loads(Path("backend/pyproject.toml").read_text(encoding="utf-8"))
+          citation = re.search(r"^version: (\S+)$", Path("CITATION.cff").read_text(encoding="utf-8"), re.MULTILINE)
+          versions = {
+              "backend/pyproject.toml": project["project"]["version"],
+              str(package_path): package_versions[0],
+              "frontend/package.json": json.loads(Path("frontend/package.json").read_text(encoding="utf-8"))["version"],
+              "CITATION.cff": citation.group(1) if citation else None,
+          }
+          mismatches = {path: value for path, value in versions.items() if value != version}
+          if mismatches:
+              raise SystemExit(f"Tag {tag} disagrees with project versions: {mismatches}")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+              output.write(f"version={version}\n")
+          '@ | uv run --no-project python -
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -50,84 +103,73 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: backend
-        run: uv sync --locked --all-extras --dev
-
-      - name: Derive release version
-        id: version
-        shell: pwsh
-        env:
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          $version = $env:REF_NAME -replace '^v', ''
-          "version=$version" >> $env:GITHUB_OUTPUT
+        run: uv sync --locked
 
       - name: Build and smoke frozen application
         shell: pwsh
-        run: ./scripts/build_exe.ps1
+        run: ./backend/scripts/build_exe.ps1
 
       # --- Code-signing plug-in point ----------------------------------
       # No Authenticode/EV code-signing certificate is available in this
-      # repo, so dist/ekko/ekko.exe (and its bundled DLLs) ship unsigned.
+      # repo, so the single-file backend/dist/ekko.exe ships unsigned.
       # To wire up real signing once a certificate is purchased, insert a
       # step here (before packaging) that imports
       # secrets.WINDOWS_CODESIGN_CERT / secrets.WINDOWS_CODESIGN_CERT_PASSWORD
       # and runs:
       #   signtool sign /fd SHA256 /tr <RFC3161 timestamp URL> /td SHA256
-      #     dist/ekko/ekko.exe
+      #     backend/dist/ekko.exe
       # -------------------------------------------------------------------
 
-      - name: Package release archive
+      - name: Name release executable
         id: package
         shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $archiveName = "ekko-$($env:VERSION)-windows-x64.zip"
-          Compress-Archive -Path "dist/ekko/*" -DestinationPath "dist/$archiveName" -Force
-          "archive-name=$archiveName" >> $env:GITHUB_OUTPUT
+          $assetName = "ekko-$($env:VERSION)-windows-x64.exe"
+          Move-Item "backend/dist/ekko.exe" "backend/dist/$assetName" -Force
+          "asset-name=$assetName" >> $env:GITHUB_OUTPUT
 
       - name: Generate SBOM
-        uses: anchore/sbom-action@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26 # v0.24.2
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          path: dist/ekko
+          # A onefile EXE hides its package metadata, so catalog the locked sources it is built from.
+          path: .
           format: spdx-json
-          output-file: dist/ekko-sbom.spdx.json
+          output-file: backend/dist/ekko-sbom.spdx.json
           upload-artifact: false
           upload-release-assets: false
 
       - name: Compute SHA256 checksums
         shell: pwsh
         env:
-          ARCHIVE_NAME: ${{ steps.package.outputs.archive-name }}
+          ASSET_NAME: ${{ steps.package.outputs.asset-name }}
         run: |
           $targets = @(
-            @{ Path = "dist/$($env:ARCHIVE_NAME)"; Label = $env:ARCHIVE_NAME },
-            @{ Path = "dist/ekko/ekko.exe"; Label = "ekko/ekko.exe" },
-            @{ Path = "dist/ekko-sbom.spdx.json"; Label = "ekko-sbom.spdx.json" }
+            @{ Path = "backend/dist/$($env:ASSET_NAME)"; Label = $env:ASSET_NAME },
+            @{ Path = "backend/dist/ekko-sbom.spdx.json"; Label = "ekko-sbom.spdx.json" }
           )
           $lines = foreach ($target in $targets) {
             $hash = (Get-FileHash -Algorithm SHA256 -Path $target.Path).Hash.ToLower()
             "$hash  $($target.Label)"
           }
-          Set-Content -Path dist/checksums.txt -Value $lines -Encoding utf8NoBOM
+          Set-Content -Path backend/dist/checksums.txt -Value $lines -Encoding utf8NoBOM
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            dist/${{ steps.package.outputs.archive-name }}
-            dist/ekko/ekko.exe
+          subject-path: backend/dist/${{ steps.package.outputs.asset-name }}
 
       - name: Publish GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
-          ARCHIVE_NAME: ${{ steps.package.outputs.archive-name }}
+          ASSET_NAME: ${{ steps.package.outputs.asset-name }}
         run: |
           $assets = @(
-            "dist/$($env:ARCHIVE_NAME)",
-            "dist/ekko-sbom.spdx.json",
-            "dist/checksums.txt"
+            "backend/dist/$($env:ASSET_NAME)",
+            "backend/dist/ekko-sbom.spdx.json",
+            "backend/dist/checksums.txt"
           )
-          gh release create $env:TAG_NAME @assets --title "Ekko $($env:TAG_NAME)" --generate-notes
+          gh release create $env:TAG_NAME @assets --title "EKKO $($env:TAG_NAME)" --generate-notes

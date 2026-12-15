@@ -5,4 +5,4 @@
 - **Security vulnerability** — do not open a public issue; follow [SECURITY.md](SECURITY.md).
 - **Contributing** — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Ekko is maintained on a best-effort basis; there is no response-time guarantee.
+EKKO is maintained on a best-effort basis; there is no response-time guarantee.

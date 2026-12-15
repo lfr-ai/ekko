@@ -1,0 +1,16 @@
+name: ekko
+version: "0.1.0"
+license: MIT
+description: EKKO development capabilities installed through APM from lfr-ai/agent-kit.
+targets: [copilot, claude]
+# Explicit and empty: apm-policy.yml requires declared includes, never auto-discovery.
+includes: []
+dependencies:
+  apm:
+    # Generated agent-kit profiles; non-starter profiles omit the graph/spec workflow bundle.
+    - "lfr-ai/agent-kit/profiles/fullstack#v0.1.0"
+    - "lfr-ai/agent-kit/profiles/ai#v0.1.0"
+    - "lfr-ai/agent-kit/profiles/bicep#v0.1.0"
+    - "lfr-ai/agent-kit/profiles/terraform#v0.1.0"
+  mcp: []
+executables: {}

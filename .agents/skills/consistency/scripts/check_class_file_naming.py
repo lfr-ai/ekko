@@ -41,10 +41,10 @@ Exit status is non-zero when any violation is found.
 from __future__ import annotations
 
 import ast
-import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
+import re
+import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -56,7 +56,6 @@ _DEFAULT_ROOTS = (
     Path("backend/alembic"),
     Path("scripts"),
     Path("tools"),
-    Path("registry"),
 )
 
 # Filenames that legitimately group a cohesive family of types (or a single
@@ -182,7 +181,9 @@ def _top_level_public_classes(tree: ast.Module) -> list[ast.ClassDef]:
         list[ast.ClassDef]: Public top-level classes, in source order.
     """
     return [
-        node for node in ast.iter_child_nodes(tree) if isinstance(node, ast.ClassDef) and not node.name.startswith("_")
+        node
+        for node in ast.iter_child_nodes(tree)
+        if isinstance(node, ast.ClassDef) and not node.name.startswith("_")
     ]
 
 
@@ -217,7 +218,9 @@ def _role_suffixed_classes(classes: list[ast.ClassDef]) -> list[ast.ClassDef]:
     return [c for c in classes if c.name.endswith(_ROLE_SUFFIXES)]
 
 
-def _single_class_filename_violation(tree: ast.Module, *, path: Path) -> Iterator[NamingViolation]:
+def _single_class_filename_violation(
+    tree: ast.Module, *, path: Path
+) -> Iterator[NamingViolation]:
     """Flag a single-public-class module whose filename doesn't match it.
 
     Args:
@@ -247,7 +250,9 @@ def _single_class_filename_violation(tree: ast.Module, *, path: Path) -> Iterato
         )
 
 
-def _multi_class_file_violation(tree: ast.Module, *, path: Path) -> Iterator[NamingViolation]:
+def _multi_class_file_violation(
+    tree: ast.Module, *, path: Path
+) -> Iterator[NamingViolation]:
     """Flag 2+ public top-level classes in a non-themed module.
 
     Args:
@@ -288,17 +293,26 @@ _PORT_FOLDER_ROLE_WORDS = {
 
 def _is_dunder_all_assignment(node: ast.Assign) -> bool:
     """Whether an assignment node targets the module-level ``__all__`` list."""
-    return any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
+    return any(
+        isinstance(target, ast.Name) and target.id == "__all__"
+        for target in node.targets
+    )
 
 
 def _private_string_elements(elts: list[ast.expr]) -> Iterator[str]:
     """Yield private (leading-underscore) string constants from a list/tuple literal."""
     for element in elts:
-        if isinstance(element, ast.Constant) and isinstance(element.value, str) and element.value.startswith("_"):
+        if (
+            isinstance(element, ast.Constant)
+            and isinstance(element.value, str)
+            and element.value.startswith("_")
+        ):
             yield element.value
 
 
-def _private_name_exported_violations(tree: ast.Module, *, path: Path) -> Iterator[NamingViolation]:
+def _private_name_exported_violations(
+    tree: ast.Module, *, path: Path
+) -> Iterator[NamingViolation]:
     """Flag a leading-underscore name listed in module-level ``__all__``.
 
     Args:
@@ -325,7 +339,9 @@ def _private_name_exported_violations(tree: ast.Module, *, path: Path) -> Iterat
             )
 
 
-def _port_missing_category_suffix_violations(tree: ast.Module, *, path: Path) -> Iterator[NamingViolation]:
+def _port_missing_category_suffix_violations(
+    tree: ast.Module, *, path: Path
+) -> Iterator[NamingViolation]:
     """Flag a `*Port` class under `ports/<folder>/` missing that folder's role word.
 
     A port class must carry its own category word before the `Port` suffix
@@ -425,7 +441,9 @@ def _report(violations: list[NamingViolation]) -> int:
         return 0
     sys.stderr.write("consistency: class/filename-naming violations found:\n")
     for violation in sorted(violations, key=lambda v: (str(v.path), v.line)):
-        sys.stderr.write(f"  - {violation.path}:{violation.line} [{violation.rule}] {violation.message}\n")
+        sys.stderr.write(
+            f"  - {violation.path}:{violation.line} [{violation.rule}] {violation.message}\n"
+        )
     return 1
 
 

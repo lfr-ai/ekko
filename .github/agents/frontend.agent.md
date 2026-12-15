@@ -4,7 +4,7 @@ description: React/TypeScript implementation specialist for Bun, Vite, Biome, sh
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'frontend-implementer', 'code-reviewer', 'security-reviewer']
 disable-model-invocation: true
 user-invocable: true
-tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'playwright/*', 'chrome-devtools/*', 'shadcn/*', 'storybook/*', 'context7/*', 'gitnexus/*']
+tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'playwright/*', 'chrome-devtools/*', 'shadcn/*', 'context7/*']
 ---
 
 # Frontend Agent

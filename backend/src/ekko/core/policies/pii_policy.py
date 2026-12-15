@@ -2,48 +2,25 @@
 
 Encodes the strict/standard decision rules for anonymizing user-provided
 text before it reaches downstream AI or persistence. Framework-independent:
-the anonymizer is consumed structurally so this module stays in the domain
-core with no dependency on the AI or infrastructure verticals.
+the anonymizer is consumed through its core port so this module has no
+dependency on the AI or infrastructure verticals.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol, TypeGuard
+from typing import TYPE_CHECKING
 
-_PII_POLICY_PROFILE_STANDARD = "standard"
-_PII_POLICY_PROFILE_STRICT = "strict"
+from ekko.core.exceptions import PIIPolicyViolationError
 
-_PII_POLICY_VIOLATION_CODE = "PII_POLICY_VIOLATION"
-_PII_POLICY_ANONYMIZER_FAILURE_CODE = "PII_ANONYMIZER_FAILURE"
-
-
-class _AnonymizerResultProtocol(Protocol):
-    """Protocol for a PII anonymizer result payload."""
-
-    anonymized_text: str
-    has_pii: bool
-    pii_matches: tuple[object, ...]
-
-
-class _PIIAnonymizerProtocol(Protocol):
-    """Protocol for a PII anonymizer dependency."""
-
-    def anonymize(self, text: str) -> _AnonymizerResultProtocol:
-        """Anonymize the provided text payload."""
-
-
-def _is_pii_anonymizer(candidate: object) -> TypeGuard[_PIIAnonymizerProtocol]:
-    """Check whether *candidate* exposes an anonymize callable."""
-    anonymize_attr = getattr(candidate, "anonymize", None)
-    return callable(anonymize_attr)
+if TYPE_CHECKING:
+    from ekko.core.ports.external.pii_anonymizer_port import PIIAnonymizerPort
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
 class PIIPolicyError:
     """PII policy error contract surfaced to callers."""
 
-    code: str
     message: str
 
 
@@ -56,69 +33,52 @@ class PIIPolicyOutcome:
     match_count: int
     errors: tuple[PIIPolicyError, ...] = ()
 
+    def raise_for_errors(self) -> None:
+        """Fail closed when the policy blocked the payload.
 
-@dataclass(frozen=True, kw_only=True, slots=True)
-class PIIPolicyConfig:
-    """Minimal PII policy configuration for a single operation."""
-
-    profile: str
-
-    @property
-    def strict(self) -> bool:
-        """Whether strict fail-closed policy should be applied."""
-        return self.profile.strip().lower() == _PII_POLICY_PROFILE_STRICT
+        Raises:
+            PIIPolicyViolationError: If the outcome carries any policy errors.
+        """
+        if self.errors:
+            raise PIIPolicyViolationError(
+                "; ".join(error.message for error in self.errors)
+            )
 
 
-def apply_pii_policy(*, text: str, anonymizer: object | None, settings: PIIPolicyConfig) -> PIIPolicyOutcome:  # noqa: PLR0911
-    """Apply strict/standard PII policy to one user-provided text payload."""
-    strict_mode = settings.strict
+def apply_pii_policy(
+    *, text: str, anonymizer: PIIAnonymizerPort, strict: bool
+) -> PIIPolicyOutcome:
+    """Apply strict/standard PII policy to one user-provided text payload.
 
-    def _strict_violation(*, message: str, code: str = _PII_POLICY_VIOLATION_CODE) -> PIIPolicyOutcome:
+    Args:
+        text (str): Raw user-provided text.
+        anonymizer (PIIAnonymizerPort): Anonymizer used to redact PII.
+        strict (bool): Fail closed when the anonymizer fails; otherwise pass
+            the text through unchanged.
+
+    Returns:
+        PIIPolicyOutcome: Anonymized text, match statistics, and policy errors.
+    """
+    try:
+        result = anonymizer.anonymize(text)
+    except Exception:  # noqa: BLE001 - anonymizer failure must fail closed under strict policy
+        if not strict:
+            return PIIPolicyOutcome(
+                anonymized_text=text, pii_found=False, match_count=0
+            )
         return PIIPolicyOutcome(
             anonymized_text="",
             pii_found=False,
             match_count=0,
             errors=(
                 PIIPolicyError(
-                    code=code,
-                    message=message,
+                    message="PII anonymizer failed while strict policy is enabled.",
                 ),
             ),
         )
 
-    if anonymizer is None:
-        if strict_mode:
-            return _strict_violation(message="PII anonymizer is required by strict policy but is unavailable.")
-
-        return PIIPolicyOutcome(
-            anonymized_text=text,
-            pii_found=False,
-            match_count=0,
-        )
-
-    candidate = anonymizer
-    if not _is_pii_anonymizer(candidate):
-        if strict_mode:
-            return _strict_violation(message="PII anonymizer in context is invalid for strict policy.")
-
-        return PIIPolicyOutcome(anonymized_text=text, pii_found=False, match_count=0)
-
-    try:
-        result = candidate.anonymize(text)
-    except Exception:  # noqa: BLE001  # anonymizer failure must fail closed under strict policy
-        if strict_mode:
-            return _strict_violation(
-                message="PII anonymizer failed while strict policy is enabled.",
-                code=_PII_POLICY_ANONYMIZER_FAILURE_CODE,
-            )
-
-        return PIIPolicyOutcome(anonymized_text=text, pii_found=False, match_count=0)
-
-    pii_matches = getattr(result, "pii_matches", ())
-    match_count = len(pii_matches) if isinstance(pii_matches, tuple) else 0
-
     return PIIPolicyOutcome(
-        anonymized_text=str(getattr(result, "anonymized_text", text)),
-        pii_found=bool(getattr(result, "has_pii", False)),
-        match_count=match_count,
+        anonymized_text=result.anonymized_text,
+        pii_found=result.has_pii,
+        match_count=len(result.pii_matches),
     )

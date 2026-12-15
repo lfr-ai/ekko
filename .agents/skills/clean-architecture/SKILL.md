@@ -92,17 +92,17 @@ The fundamental invariant: **source-code dependencies always point inward**.
 
 Ruff and ty are layer-unaware — neither catches an outward import. `import-linter`
 deterministically enforces the Dependency Rule table above via a declarative
-`layers` contract in the repo-root `.importlinter` file (the
+`layers` contract in the `backend/.importlinter` file (the
 `presentation | infrastructure` pipe marks them as independent siblings):
 
 ```shell
-task architecture
-# equivalent to: uv run --directory src lint-imports --config ../.importlinter
+task test
+# runs backend/tests/unit/test_architecture.py, which calls import-linter on backend/.importlinter
 ```
 
 Exit code `0` = no violations; non-zero prints each broken contract with the
-offending import chain. Also runs as the `architecture-boundaries` pre-commit
-hook. Run this after moving modules between layers or before finalizing a
+offending import chain. Also runs in the pre-push
+unit-test hook. Run this after moving modules between layers or before finalizing a
 change that touches more than one layer.
 
 Import direction alone does not catch a Core port and its Infrastructure
@@ -117,13 +117,10 @@ since an adapter legitimately raises infrastructure-specific exceptions its
 port never declares.
 
 ```shell
-task ports:check
-# equivalent to:
-# uv run python .agents/skills/clean-architecture/scripts/check_ports_adapters.py
+uv run python .agents/skills/clean-architecture/scripts/check_ports_adapters.py
 ```
 
-Also runs as the `ports-adapters-guard` pre-commit hook and as part of
-`task guard`. A port method an adapter never overrides (inherited from an
+A port method an adapter never overrides (inherited from an
 unrelated mixin, or satisfied only structurally without nominal inheritance)
 is out of scope by design — see the script's module docstring.
 

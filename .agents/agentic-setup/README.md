@@ -15,4 +15,4 @@ Skills remain byte-identical across `.github/skills`, `.claude/skills`, and
 where their runtimes or this project's monorepo structure require it.
 
 Validate changes with
-`uv run --project backend python tools/conventions/check_agent_customizations.py`.
+`uv run --project backend python .agents/guard/check_agent_customizations.py`.

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -25,25 +25,37 @@
         "noUselessFragments": "error",
         "noUselessTypeConstraint": "error",
         "noAdjacentSpacesInRegex": "error",
-        "noImportantStyles": "off"
+        "noImportantStyles": "off",
+        "useMaxParams": {
+          "level": "warn",
+          "options": {
+            "max": 3
+          }
+        },
+        "useLiteralKeys": "off"
       },
       "correctness": {
         "noUnusedImports": "error",
         "noUnusedVariables": "warn",
         "useExhaustiveDependencies": "warn",
-        "useHookAtTopLevel": "error"
+        "useHookAtTopLevel": "error",
+        "noUnusedFunctionParameters": "warn"
       },
       "style": {
         "useConst": "error",
-        "useImportType": "warn"
+        "useImportType": "warn",
+        "noDefaultExport": "error",
+        "noNonNullAssertion": "warn"
       },
       "suspicious": {
         "noExplicitAny": "warn",
         "noConsole": "warn",
-        "noVar": "error"
+        "noVar": "error",
+        "noImportCycles": "error",
+        "noUnusedExpressions": "warn"
       },
       "nursery": {
-        "useSortedClasses": {
+        "useTailwindSortedClasses": {
           "level": "off"
         }
       }
@@ -77,6 +89,149 @@
     }
   },
   "files": {
-    "includes": ["src/**", "tests/**", "*.ts", "*.tsx", "*.json"]
-  }
+    "includes": ["src/**", "tests/**", "e2e/**", ".storybook/**", "*.ts", "*.json"]
+  },
+  "overrides": [
+    {
+      "includes": ["src/lib/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/domain/**",
+                      "@/application/**",
+                      "@/infrastructure/**",
+                      "@/presentation/**",
+                      "@/domain",
+                      "@/application",
+                      "@/infrastructure",
+                      "@/presentation"
+                    ],
+                    "message": "Clean Architecture: 'lib' must not depend on domain, application, infrastructure, presentation."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/application/**",
+                      "@/infrastructure/**",
+                      "@/presentation/**",
+                      "@/application",
+                      "@/infrastructure",
+                      "@/presentation"
+                    ],
+                    "message": "Clean Architecture: 'domain' must not depend on application, infrastructure, presentation."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/infrastructure/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/application/**",
+                      "@/presentation/**",
+                      "@/application",
+                      "@/presentation"
+                    ],
+                    "message": "Clean Architecture: 'infrastructure' must not depend on application, presentation."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/application/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/presentation/**", "@/presentation"],
+                    "message": "Clean Architecture: 'application' must not depend on presentation."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/presentation/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/infrastructure/**", "@/infrastructure"],
+                    "message": "Clean Architecture: 'presentation' must not depend on infrastructure."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["*.config.ts", ".storybook/**", "e2e/playwright.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**", "e2e/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    }
+  ]
 }

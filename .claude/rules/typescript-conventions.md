@@ -13,9 +13,13 @@ paths:
 
 - Enable strict TypeScript settings.
 - Do not use `any`; use `unknown`, unions, narrowing, or generics.
+- Parse untrusted JSON/URL/storage data once at the boundary with a schema — a
+  type annotation does not validate runtime input — then narrow with type
+  guards instead of non-null assertions or broad `as` casts.
 - Prefer `readonly` for immutable contracts.
 - Use discriminated unions for multi-state logic.
 - Use `never` exhaustiveness checks in `switch` statements.
+- No magic numbers: name every literal except 0 and ±1 as a constant.
 
 ## Compiler baseline
 

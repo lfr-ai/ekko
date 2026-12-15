@@ -1,0 +1,67 @@
+name: Bicep validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "azure/iac/bicep/**"
+      - "azure/iac/policies/**"
+      - ".github/workflows/bicep-validation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "azure/iac/bicep/**"
+      - "azure/iac/policies/**"
+      - ".github/workflows/bicep-validation.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BICEP_VERSION: v0.49.2
+  BICEP_SHA256: 0ab9de90c2493f206f8281bae74f9ee2d5ed3605548dab1adf41fef185e1f7c5
+
+jobs:
+  bicep:
+    name: Bicep lint, build, and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: azure/iac/bicep
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Bicep CLI
+        run: |
+          release_url="https://github.com/Azure/bicep/releases/download/${BICEP_VERSION}"
+          curl -fsSLo "$RUNNER_TEMP/bicep" "${release_url}/bicep-linux-x64"
+          echo "${BICEP_SHA256}  $RUNNER_TEMP/bicep" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bicep"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Lint
+        run: |
+          bicep lint deploy.bicep
+          for file in parameters/*/*.bicepparam; do bicep lint "$file"; done
+
+      - name: Build template and parameters
+        env:
+          APIM_PUBLISHER_EMAIL: ci@example.com
+          ENTRA_TENANT_ID: 00000000-0000-0000-0000-000000000000
+          ENTRA_AUDIENCE: api://ekko-ci
+        run: |
+          bicep build deploy.bicep --stdout > /dev/null
+          for file in parameters/*/*.bicepparam; do bicep build-params "$file" --stdout > /dev/null; done
+
+      - name: Check formatting
+        run: |
+          find . -name '*.bicep' -o -name '*.bicepparam' | xargs -n1 bicep format
+          git diff --exit-code -- .

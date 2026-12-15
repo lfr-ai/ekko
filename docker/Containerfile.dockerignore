@@ -1,4 +1,17 @@
+# Send only files needed to build the image, reducing context size and exposure.
 *
-!backend/src/
 !backend/pyproject.toml
 !backend/uv.lock
+!backend/src/
+!frontend/bun.lock
+!frontend/bunfig.toml
+!frontend/index.html
+!frontend/package.json
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/public/
+!frontend/src/
+
+# Keep hidden local files and generated Python bytecode out of the image.
+**/.*
+**/__pycache__/

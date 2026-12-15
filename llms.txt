@@ -1,9 +1,9 @@
-# Ekko
+# EKKO
 
 > Local-first AI-assisted voice platform: captures desktop audio, transcribes
 > speech, runs AI pipelines (summarization, PII scrubbing), and presents
 > results through a local web UI. Package `ekko` lives in `backend/src/ekko/`;
-> environment prefix `EKKO_`; built with uv + Task (backend, SQLite) and Bun +
+> environment prefix `EKKO_`; built with uv + Task (backend, stateless) and Bun +
 > Vite (frontend), under strict Clean Architecture.
 
 This is the agent-facing entry point for the repository — the LLM analogue to a
@@ -30,8 +30,7 @@ in `PROJECT.md`; durable, synthesized codebase knowledge lives in
 
 ## Specs and conventions
 
-- [openspec/specs/](openspec/specs/): Living specification of behavior (capabilities and Given-When-Then scenarios); validate with `openspec validate --all`.
-- [openspec/changes/](openspec/changes/): In-flight change proposals with design notes and delta specs.
+- [docs/specs/](docs/specs/): Application behavior requirements; verify scenarios against focused automated tests.
 - [.github/instructions/](.github/instructions/): Path-scoped coding conventions, auto-loaded by glob and paired with `.claude/rules/`.
 - [.agents/agentic-setup/profiles.json](.agents/agentic-setup/profiles.json): Portable capability profiles for bootstrapping this setup elsewhere.
 

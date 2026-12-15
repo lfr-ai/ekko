@@ -3,15 +3,24 @@ name: Deploy Container Apps (ACR)
 on:
   push:
     branches:
-      - master
+      - main
     paths:
       - 'azure/**'
-      - '!azure/iac/terraform/**'
       - 'docker/Containerfile'
+      - 'docker/Containerfile.dockerignore'
       - 'backend/**'
+      - 'frontend/**'
       - '.github/workflows/deploy-container-apps-acr.yml'
   workflow_dispatch:
     inputs:
+      iac:
+        description: Infrastructure-as-code tool
+        required: true
+        type: choice
+        options:
+          - bicep
+          - terraform
+        default: bicep
       environment:
         description: Deployment environment
         required: true
@@ -21,7 +30,7 @@ on:
           - prod
         default: dev
       projectName:
-        description: Project/resource prefix used by Bicep
+        description: Project/resource prefix used by the IaC
         required: true
         default: ekko
       imageTag:
@@ -34,91 +43,188 @@ on:
         default: ekko
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
   group: deploy-container-apps-${{ github.event_name == 'push' && 'dev' || inputs.environment }}
   cancel-in-progress: false
 
+env:
+  IAC_TOOL: ${{ github.event_name == 'push' && 'bicep' || inputs.iac }}
+  DEPLOY_ENV: ${{ github.event_name == 'push' && 'dev' || inputs.environment }}
+  PROJECT_NAME: ${{ github.event_name == 'push' && 'ekko' || inputs.projectName }}
+  IMAGE_NAME: ${{ github.event_name == 'push' && 'ekko' || inputs.imageName }}
+
 jobs:
-  deploy:
-    name: Build, Push, Deploy
+  build:
+    name: Build, push, and attest image
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: ${{ github.event_name == 'push' && 'dev' || inputs.environment }}
+    # No environment: this job only pushes and attests. Its repository-level
+    # OIDC identity needs AcrPush; deploy rights stay with the environments.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      image-digest: ${{ steps.push.outputs.digest }}
     env:
-      AZURE_LOCATION: swedencentral
-      DEPLOY_ENV: ${{ github.event_name == 'push' && 'dev' || inputs.environment }}
-      PROJECT_NAME: ${{ github.event_name == 'push' && 'ekko' || inputs.projectName }}
       IMAGE_TAG: ${{ github.event_name == 'push' && github.sha || inputs.imageTag }}
-      IMAGE_NAME: ${{ github.event_name == 'push' && 'ekko' || inputs.imageName }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate image tag
+        run: |
+          if [[ -z "$IMAGE_TAG" || "$IMAGE_TAG" == "set-at-dispatch" || "${IMAGE_TAG,,}" == "latest" ]]; then
+            echo "Image tag must be explicit and immutable (for example: commit SHA)."
+            exit 1
+          fi
 
       - name: Azure Login (OIDC)
-        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Validate deployment input
-        run: |
-          if [[ -z "$IMAGE_TAG" || "$IMAGE_TAG" == "set-at-dispatch" ]]; then
-            echo "Image tag must be explicit. Use immutable tags (for example: commit SHA)."
-            exit 1
-          fi
-
-          if [[ "$DEPLOY_ENV" == "prod" && "${IMAGE_TAG,,}" == "latest" ]]; then
-            echo "Refusing prod deployment with mutable image tag 'latest'."
-            exit 1
-          fi
-
-      - name: Derive registry and image coordinates
+      - name: Derive registry coordinates
         run: |
           SANITIZED_PROJECT=$(echo "$PROJECT_NAME" | tr '[:upper:]' '[:lower:]')
           ACR_NAME=$(echo "${SANITIZED_PROJECT}-${DEPLOY_ENV}acr" | tr -d '-')
-          ACR_LOGIN_SERVER="${ACR_NAME}.azurecr.io"
-          IMAGE_REF="${ACR_LOGIN_SERVER}/${IMAGE_NAME}:${IMAGE_TAG}"
-
           echo "ACR_NAME=$ACR_NAME" >> "$GITHUB_ENV"
-          echo "ACR_LOGIN_SERVER=$ACR_LOGIN_SERVER" >> "$GITHUB_ENV"
-          echo "IMAGE_REF=$IMAGE_REF" >> "$GITHUB_ENV"
-
-      - name: Validate Bicep compiles
-        run: az bicep build --file azure/iac/deploy.bicep
-
-      - name: Validate IaC changes (what-if)
-        run: |
-          az deployment sub what-if \
-            --location "$AZURE_LOCATION" \
-            --template-file azure/iac/deploy.bicep \
-            --parameters "azure/iac/parameters/$DEPLOY_ENV/deploy.$DEPLOY_ENV.bicepparam" \
-            --parameters projectName="$PROJECT_NAME" \
-            --parameters imageName="$IMAGE_NAME" \
-            --parameters imageTag="$IMAGE_TAG"
+          echo "IMAGE_REPO=${ACR_NAME}.azurecr.io/${IMAGE_NAME}" >> "$GITHUB_ENV"
 
       - name: Validate ACR exists
         run: |
           if ! az acr show --name "$ACR_NAME" --query name -o tsv >/dev/null; then
-            echo "ACR '$ACR_NAME' not found. Provision infrastructure first (azure/iac/deploy.bicep)."
+            echo "ACR '$ACR_NAME' not found. Provision infrastructure first (azure/iac/bicep or azure/iac/terraform)."
             exit 1
           fi
 
       - name: Build and push image to ACR
+        id: push
         run: |
           az acr login --name "$ACR_NAME"
-          docker build -f docker/Containerfile -t "$IMAGE_REF" .
-          docker push "$IMAGE_REF"
+          docker build -f docker/Containerfile \
+            --build-arg VERSION="$IMAGE_TAG" --build-arg VCS_REF="$GITHUB_SHA" \
+            -t "$IMAGE_REPO:$IMAGE_TAG" .
+          docker push "$IMAGE_REPO:$IMAGE_TAG"
+          PUSHED_REFERENCE=$(docker image inspect "$IMAGE_REPO:$IMAGE_TAG" --format '{{index .RepoDigests 0}}')
+          IMAGE_DIGEST="${PUSHED_REFERENCE##*@}"
+          if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "The pushed image did not yield a valid SHA-256 digest."
+            exit 1
+          fi
+          echo "digest=$IMAGE_DIGEST" >> "$GITHUB_OUTPUT"
+          echo "- image: \`$IMAGE_REPO@$IMAGE_DIGEST\` (tag \`$IMAGE_TAG\`)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Roll forward Container App to pushed image
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE_REPO }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+
+  deploy:
+    name: Deploy image digest
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.event_name == 'push' && 'dev' || inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_LOCATION: swedencentral
+      IMAGE_DIGEST: ${{ needs.build.outputs.image-digest }}
+      EKKO_CHAT__DEFAULT_DEPLOYMENT: ${{ vars.EKKO_CHAT__DEFAULT_DEPLOYMENT || 'gpt-4.1-mini' }}
+      AZURE_OPENAI_MODEL_VERSION: ${{ vars.AZURE_OPENAI_MODEL_VERSION || '2025-04-14' }}
+      EKKO_LANGFUSE__PUBLIC_KEY: ${{ secrets.EKKO_LANGFUSE__PUBLIC_KEY }}
+      EKKO_LANGFUSE__SECRET_KEY: ${{ secrets.EKKO_LANGFUSE__SECRET_KEY }}
+      EKKO_LANGFUSE__BASE_URL: ${{ vars.EKKO_LANGFUSE__BASE_URL || 'https://cloud.langfuse.com' }}
+      APIM_PUBLISHER_EMAIL: ${{ vars.APIM_PUBLISHER_EMAIL }}
+      ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+      ENTRA_AUDIENCE: ${{ vars.ENTRA_AUDIENCE }}
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate deployment configuration
+        run: |
+          if [[ -n "$EKKO_LANGFUSE__PUBLIC_KEY" && -z "$EKKO_LANGFUSE__SECRET_KEY" ]] ||
+             [[ -z "$EKKO_LANGFUSE__PUBLIC_KEY" && -n "$EKKO_LANGFUSE__SECRET_KEY" ]]; then
+            echo "Configure both Langfuse keys, or omit both for bundled prompts."
+            exit 1
+          fi
+
+          if [[ "$DEPLOY_ENV" == "prod" ]] &&
+             [[ -z "$APIM_PUBLISHER_EMAIL" || -z "$ENTRA_TENANT_ID" || -z "$ENTRA_AUDIENCE" ]]; then
+            echo "Production requires APIM_PUBLISHER_EMAIL, ENTRA_TENANT_ID and ENTRA_AUDIENCE."
+            exit 1
+          fi
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Preview IaC changes (what-if)
+        if: env.IAC_TOOL == 'bicep'
+        run: |
+          az deployment sub what-if \
+            --location "$AZURE_LOCATION" \
+            --template-file azure/iac/bicep/deploy.bicep \
+            --parameters "azure/iac/bicep/parameters/$DEPLOY_ENV/deploy.$DEPLOY_ENV.bicepparam" \
+            --parameters projectName="$PROJECT_NAME" \
+            --parameters imageName="$IMAGE_NAME" \
+            --parameters imageDigest="$IMAGE_DIGEST"
+
+      - name: Roll forward Container App to the built digest
+        if: env.IAC_TOOL == 'bicep'
         run: |
           az deployment sub create \
             --location "$AZURE_LOCATION" \
-            --template-file azure/iac/deploy.bicep \
-            --parameters "azure/iac/parameters/$DEPLOY_ENV/deploy.$DEPLOY_ENV.bicepparam" \
+            --template-file azure/iac/bicep/deploy.bicep \
+            --parameters "azure/iac/bicep/parameters/$DEPLOY_ENV/deploy.$DEPLOY_ENV.bicepparam" \
             --parameters projectName="$PROJECT_NAME" \
             --parameters imageName="$IMAGE_NAME" \
-            --parameters imageTag="$IMAGE_TAG"
+            --parameters imageDigest="$IMAGE_DIGEST"
+
+      - name: Set up Terraform
+        if: env.IAC_TOOL == 'terraform'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Plan and roll forward with Terraform
+        if: env.IAC_TOOL == 'terraform'
+        working-directory: azure/iac/terraform
+        env:
+          ARM_USE_OIDC: "true"
+          ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          TF_VAR_project_name: ${{ env.PROJECT_NAME }}
+          TF_VAR_image_name: ${{ env.IMAGE_NAME }}
+          TF_VAR_image_digest: ${{ env.IMAGE_DIGEST }}
+          TF_VAR_chat_model_name: ${{ env.EKKO_CHAT__DEFAULT_DEPLOYMENT }}
+          TF_VAR_chat_model_version: ${{ env.AZURE_OPENAI_MODEL_VERSION }}
+          TF_VAR_langfuse_public_key: ${{ env.EKKO_LANGFUSE__PUBLIC_KEY }}
+          TF_VAR_langfuse_secret_key: ${{ env.EKKO_LANGFUSE__SECRET_KEY }}
+          TF_VAR_langfuse_base_url: ${{ env.EKKO_LANGFUSE__BASE_URL }}
+          TF_VAR_publisher_email: ${{ env.APIM_PUBLISHER_EMAIL }}
+          TF_VAR_entra_tenant_id: ${{ env.ENTRA_TENANT_ID }}
+          TF_VAR_entra_audience: ${{ env.ENTRA_AUDIENCE }}
+          TF_VAR_alert_email: ${{ env.ALERT_EMAIL }}
+        run: |
+          terraform init -input=false -lockfile=readonly -backend-config="environments/$DEPLOY_ENV/backend.hcl"
+          terraform plan -input=false -var-file="environments/$DEPLOY_ENV/terraform.tfvars" -out=tfplan
+          terraform apply -input=false tfplan

@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ekko.core.enums import PIIEntityType
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
 class PIIMatch:
     """A detected PII occurrence."""
 
-    entity_type: str = ""
-    start: int = 0
-    end: int = 0
-    text: str = ""
-    score: float = 0.0
+    entity_type: PIIEntityType
+    start: int
+    end: int
+    text: str
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)

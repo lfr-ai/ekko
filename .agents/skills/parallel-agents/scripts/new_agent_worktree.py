@@ -1,5 +1,6 @@
-"""Scaffold an isolated git worktree for a second, concurrently-running agent
-session — a fresh worktree directory plus a derived `.env.local` overriding
+r"""Scaffold an isolated git worktree for a concurrently running agent session.
+
+It creates a fresh worktree directory plus a derived `.env.local` overriding
 every port/name a dev server or Docker Compose stack could collide on with
 the primary worktree (or any other agent's worktree).
 
@@ -29,9 +30,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from pathlib import Path
 import subprocess
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -107,7 +108,7 @@ def _run_git(args: Sequence[str]) -> None:
     Raises:
         subprocess.CalledProcessError: If the git command exits non-zero.
     """
-    subprocess.run(["git", *args], check=True)  # noqa: S603
+    subprocess.run(["git", *args], check=True)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -157,8 +158,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     sys.stdout.write(f"Worktree ready at {worktree}\n")
     sys.stdout.write(
-        f"  COMPOSE_PROJECT_NAME={slug}  {args.port_env_var}={port}  "
-        f"{args.db_name_env_var}={slug.replace('-', '_')}\n"
+        f"  COMPOSE_PROJECT_NAME={slug}  {args.port_env_var}={port}  {args.db_name_env_var}={slug.replace('-', '_')}\n"
     )
     sys.stdout.write(
         "Next: cd into it, run the project's onboarding task to fill in "

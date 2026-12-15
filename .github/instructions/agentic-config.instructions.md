@@ -1,6 +1,6 @@
 ---
 description: Governance for editing this repo's multi-runtime agent configuration — skills, instructions/rules, agents, prompt/command façades, hooks, MCP manifests, discovery settings, the AGENTS.md/CLAUDE.md/PROJECT.md policy files, and the llms.txt index. Keeps the .github/.claude/.agents trees portable, refactor-first, and in parity.
-applyTo: ".github/skills/**, .claude/skills/**, .agents/skills/**, .github/instructions/**, .claude/rules/**, .github/agents/**, .claude/agents/**, .github/prompts/**, .claude/commands/**, .github/hooks/**, .claude/settings.json, .vscode/settings.json, .mcp.json, .vscode/mcp.json, .claude/mcp.json, .warp/.mcp.json, .agents/agentic-setup/**, .agents/guard/**, AGENTS.md, CLAUDE.md, PROJECT.md, .github/copilot-instructions.md, llms.txt"
+applyTo: ".github/skills/**, .claude/skills/**, .agents/skills/**, .github/instructions/**, .claude/rules/**, .github/agents/**, .claude/agents/**, .github/prompts/**, .claude/commands/**, .github/hooks/**, .claude/settings.json, .vscode/settings.json, .mcp.json, .vscode/mcp.json, .claude/mcp.json, .agents/agentic-setup/**, .agents/guard/**, AGENTS.md, CLAUDE.md, PROJECT.md, .github/copilot-instructions.md, llms.txt"
 ---
 
 # Agentic configuration governance

@@ -1,5 +1,7 @@
 [environment]
 root = ["."]
+# Hook scripts import their sibling `hook_io` module; resolve it so `TypeIs` narrowing applies.
+extra-paths = ["../.agents/guard"]
 python-version = "3.14"
 
 [src]

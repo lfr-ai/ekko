@@ -36,8 +36,8 @@ cover the entire `tests/` tree.
   and method signatures, value objects, enums, protocols/ports, DTOs, and routes.
 - Identify drift signals: recently renamed, moved, removed, or re-signatured
   symbols; changed defaults; relocated constants; new/removed enums.
-- Use `semantic_search`, `grep_search`, and `file_search`; if GitNexus is
-  available, use it for call-graph and impact context.
+- Use available semantic search, language-server references, and scoped source
+  searches to inspect callers and affected tests.
 
 ## Phase 2 — Deep-dive the tests folder
 

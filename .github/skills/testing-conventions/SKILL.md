@@ -129,8 +129,8 @@ def order_factory():
 
 ## Diagnosing slow tests
 
-Never guess which tests are slow — measure. `pytest --durations=25` (already
-wired into `task test:durations`, see Taskfile) ranks the slowest `call`/`setup`
+Never guess which tests are slow — measure. `pytest --durations=25` (e.g.
+`task test:backend -- tests/unit --durations=25`) ranks the slowest `call`/`setup`
 phases; a fast tier legitimately dominated by *collection* time (imports) rather
 than `call` time means the fix is import/fixture hygiene, not deleting tests.
 Investigate before assuming test *count* is the problem — a real, evidenced
@@ -144,7 +144,7 @@ guards two things ruff's `PT` rules do not cover, across every fast-tier module
 (`tests/unit`, `tests/property`): a top-level import of a heavy package
 (`langchain`, `langsmith`, `matplotlib`, `plotly`, `seaborn` — these load during
 *collection*, before deselection even applies) and a real `time.sleep()` call.
-Wired into the project's `guard` task and pre-commit; run standalone with
+Run it standalone with
 `uv run python .agents/skills/testing-conventions/scripts/check_test_hygiene.py`.
 
 ## Anti-Patterns
@@ -184,10 +184,8 @@ or block during the always-run tier):
 uv run python .agents/skills/testing-conventions/scripts/check_test_hygiene.py [dir ...]
 ```
 
-Both guards run in pre-commit (`test-hygiene-guard`) and `task guard`. Profile
-tier cost with `task test:durations` (slowest tests) and `task test:collect-time`
-(import/discovery overhead) before deleting tests — collection cost, not count,
-is usually the bottleneck. `task test:parallel` (pytest-xdist) is opt-in and
-helps only when collection is cheap (repo + venv excluded from antivirus and
-OneDrive). A `not slow` test over 8s is flagged by
-`tests/conftest.py::pytest_terminal_summary`.
+Profile tier cost with `task test:backend -- tests/unit --durations=25` (slowest tests) and
+`task test:backend -- tests/unit --collect-only -q` (import/discovery overhead) before deleting
+tests — collection cost, not count, is usually the bottleneck.
+`task test:backend -- tests/unit -n auto` (pytest-xdist) is opt-in and helps only when
+collection is cheap (repo + venv excluded from antivirus and OneDrive).

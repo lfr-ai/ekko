@@ -4,28 +4,30 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
+from ekko.presentation.api.enums import StreamStatus
+
+
+class HealthDetails(BaseModel):
+    """Audio-server diagnostics reported by the health check."""
+
+    model_config = ConfigDict(frozen=True)
+
+    sys_server_listening: bool
+    mic_server_listening: bool
+
 
 class HealthResponse(BaseModel):
-    """Health check response with status and details.
-
-    Attributes:
-        ok: Whether the health check passed.
-        details: Additional health check information.
-    """
+    """Health check response with liveness and diagnostics."""
 
     model_config = ConfigDict(frozen=True)
 
     ok: bool
-    details: dict[str, object]
+    details: HealthDetails
 
 
 class StreamResponse(BaseModel):
-    """Stream control response.
-
-    Attributes:
-        status: Current status of the stream operation.
-    """
+    """Stream control response with the resulting stream state."""
 
     model_config = ConfigDict(frozen=True)
 
-    status: str
+    status: StreamStatus

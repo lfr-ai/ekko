@@ -11,8 +11,8 @@
       "problemMatcher": []
     },
     {
-      "label": "check (pre-commit)",
-      "detail": "Run all pre-commit hooks (task check)",
+      "label": "check",
+      "detail": "Full local quality gate (task check)",
       "type": "shell",
       "command": "task check",
       "group": { "kind": "build", "isDefault": true },
@@ -47,41 +47,40 @@
       "problemMatcher": []
     },
     {
-      "label": "architecture",
-      "detail": "Verify layer boundaries (task architecture)",
+      "label": "pre-commit",
+      "detail": "Run every pre-commit hook (task pre-commit)",
       "type": "shell",
-      "command": "task architecture",
+      "command": "task pre-commit",
       "group": "build",
       "presentation": { "reveal": "always", "panel": "shared", "clear": true },
       "problemMatcher": []
     },
     {
-      "label": "guard",
-      "detail": "Agent-config + convention + hygiene guards (task guard)",
+      "label": "test: backend path",
+      "detail": "Run a test path relative to the backend project root",
       "type": "shell",
-      "command": "task guard",
-      "group": "build",
-      "presentation": { "reveal": "always", "panel": "shared", "clear": true },
-      "problemMatcher": []
-    },
-    {
-      "label": "test: current file",
-      "detail": "Run tests scoped to the active editor file",
-      "type": "shell",
-      "command": "task test:path -- \"${relativeFile}\"",
+      "command": "task test:backend -- \"${input:backendTestPath}\"",
       "group": "test",
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": []
     },
     {
-      "label": "start",
-      "detail": "Start the application (task start)",
+      "label": "dev",
+      "detail": "Start the application (task dev)",
       "type": "shell",
-      "command": "task start",
+      "command": "task dev",
       "isBackground": true,
       "group": "build",
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "backendTestPath",
+      "type": "promptString",
+      "description": "Test path relative to the backend project root",
+      "default": "tests/unit"
     }
   ]
 }

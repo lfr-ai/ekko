@@ -1,66 +1,161 @@
-# Extend the root ruff.toml configuration.
-# This file exists for when ruff is invoked directly from backend/.
-extend = "../ruff.toml"
+target-version = "py314"
+line-length = 88
+# Every invocation (`task`, pre-commit, CI) runs from backend/.
+src = ["src", "tests", "scripts"]
+# APM-installed agent-kit skill projections are generated, never edited.
+extend-exclude = ["../.agents/skills", "../.claude", "../.github"]
 
-# Override per-file-ignores with paths relative to this directory.
+[format]
+# Format code examples in docstrings like other code.
+docstring-code-format = true
+# Match .gitattributes `eol=lf` even for files created with CRLF on Windows.
+line-ending = "lf"
+
+[lint]
+# Ruff's default rule set: docs.astral.sh/ruff/default-rules
+extend-select = [
+  "W",     # pycodestyle warnings — style warnings and formatting issues
+  "I",     # isort — one deterministic, alphabetized import order and grouping
+  "N",     # pep8-naming — requires PEP 8 naming conventions
+  "D",     # pydocstyle — requires public docstrings
+  "YTT",   # flake8-2020 — prevents fragile Python-version checks
+  "ANN",   # flake8-annotations — requires type annotations
+  "ASYNC", # flake8-async — flags blocking calls inside async functions
+  "B",     # flake8-bugbear — bug-prone code patterns
+  "BLE",   # flake8-blind-except — prevents hidden failures from broad exception handlers
+  "S",     # flake8-bandit — security checks
+  "FBT",   # flake8-boolean-trap — bans positional bool args
+  "A",     # flake8-builtins — bans shadowing builtins (e.g. 'list', 'type')
+  "C4",    # flake8-comprehensions — flags non-idiomatic comprehensions
+  "C90",   # mccabe — per-function cyclomatic-complexity
+  "DTZ",   # flake8-datetimez — flags ambiguous naive datetimes
+  "T10",   # flake8-debugger — prevents committed breakpoints
+  "EXE",   # flake8-executable — checks script shebangs
+  "FAST",  # FastAPI-specific rules — e.g. redundant response_model, unused path params
+  "ISC",   # flake8-implicit-str-concat — bans accidental string concatenation
+  "ICN",   # flake8-import-conventions — enforces aliases
+  "INP",   # flake8-no-pep420 — flags packages missing '__init__.py'
+  "LOG",   # flake8-logging — e.g. deprecated .warn(), root logger calls
+  "G",     # flake8-logging-format — logging message formatting and argument usage
+  "PIE",   # flake8-pie — flags unnecessary statements and duplicate fields
+  "PT",    # flake8-pytest-style — enforces consistent fixture/assert style
+  "PYI",   # flake8-pyi — enforces typing idioms in stub files
+  "PTH",   # flake8-use-pathlib — bans 'os.path' in favor of 'pathlib.Path'
+  "PGH",   # pygrep-hooks — bans broad suppressions (e.g. '# type: ignore'/'# noqa')
+  "PL",    # Pylint derived rules — convention/error/refactor/warning checks
+  "PERF",  # Perflint — performance issues, e.g. unnecessary copies, inefficient loops
+  "RSE",   # flake8-raise — bans redundant parentheses on 'raise'
+  "RET",   # flake8-return — enforces consistent return statements
+  "SLF",   # flake8-self — bans accessing another class's private members
+  "SIM",   # flake8-simplify — e.g. collapsible ifs, dict.keys() iteration
+  "SLOT",  # flake8-slots — requires '__slots__' where it would help
+  "T20",   # flake8-print — bans stray 'print()' calls
+  "TC",    # flake8-type-checking — moves type-only imports to TYPE_CHECKING
+  "TD",    # flake8-todos — requires TODOs to cite an author/issue
+  "FIX",   # flake8-fixme — flags leftover markers, e.g. FIXME/XXX/HACK
+  "TID",   # flake8-tidy-imports — e.g. bans relative imports, banned APIs
+  "TRY",   # tryceratops — exception-handling best practices
+  "ARG",   # flake8-unused-arguments — flags unused function/method parameters
+  "FLY",   # flynt — prefers f-strings over static string joins
+  "ERA",   # eradicate — detects commented-out code
+  "FURB",  # refurb — suggests modern, idiomatic Python replacements
+  "UP",    # upgrade — enforces target-version syntax (PEP 604/585/695 generics and aliases)
+  "RUF",   # Ruff-specific — e.g. unused noqa, mutable dataclass defaults
+]
+
+[lint.pylint]
+max-args = 8
+max-branches = 8
+max-returns = 6
+max-statements = 40
+
+[lint.mccabe]
+max-complexity = 6
+
+[lint.isort]
+known-first-party = ["ekko"]
+force-sort-within-sections = true
+
+[lint.flake8-annotations]
+mypy-init-return = true # AGENTS.md Hard Rule 7: no `-> None` on `__init__`
+
+[lint.flake8-boolean-trap]
+extend-allowed-calls = ["pydantic.Field"] # exempt from the boolean-trap check
+
+[lint.flake8-bugbear]
+# safe calls allowed in argument defaults
+extend-immutable-calls = [
+  "fastapi.Depends",
+  "fastapi.Query",
+  "fastapi.Path",
+  "fastapi.Header",
+  "fastapi.Body",
+  "fastapi.Form",
+  "fastapi.File",
+]
+
+[lint.flake8-import-conventions]
+# modules for which to use 'import x', never 'from x import name'
+banned-from = [
+  "logging",
+  "logging.handlers",
+  "os",
+  "sys",
+  "json",
+  "re",
+  "asyncio",
+  "hashlib",
+  "html",
+  "shutil",
+  "inspect",
+  "argparse",
+  "httpx",
+  "litellm",
+]
+
+[lint.flake8-tidy-imports]
+# Absolute imports only (default bans only parent-relative ones).
+ban-relative-imports = "all"
+
+[lint.flake8-tidy-imports.banned-api]
+# project-wide banned symbols with custom messages
+"typing.Any".msg = "Use concrete types or object at parsing boundaries."
+"typing.cast".msg = "Do not use cast(); refactor the type boundary instead."
+
+[lint.flake8-type-checking]
+# base classes whose fields must remain runtime-evaluated, not moved into TYPE_CHECKING
+runtime-evaluated-base-classes = [
+  "pydantic.BaseModel",
+  "pydantic_settings.BaseSettings",
+  "ekko.config.settings._shared.ConfiguredSettings",
+  "ekko.config.settings._shared.NestedSettings",
+]
+
+[lint.flake8-unused-arguments]
+ignore-variadic-names = true # skip unused *args/**kwargs
+
+[lint.pydocstyle]
+convention = "google"
+property-decorators = ["functools.cached_property"]
+
 [lint.per-file-ignores]
-"tests/**/*.py" = [
-    "S101",    # assert allowed in tests
-    "S106",    # hardcoded test secrets
-    "D",       # docstrings not required in tests
-    "ANN",     # annotations not required in tests
-    "EM",      # inline exception messages fine in tests
-    "ARG",     # unused args (fixtures)
-    "PLR2004", # magic values
-    "SLF001",  # private access in tests
-    "T20",     # print in tests
-    "PLC0415", # lazy imports in test fixtures
-    "FBT",     # tests deliberately exercise boolean inputs
-    "DTZ",     # naive datetimes acceptable in tests
-    "INP001",  # test packages need no __init__
+"**/tests/**" = [
+  "S101",    # assert is the standard pytest assertion idiom
+  "SLF001",  # tests legitimately reach into private members to verify internals
+  "PLR2004", # literal expected values in assertions are not "magic"
+  "PLC0415", # deferred imports inside fixtures/parametrized helpers are deliberate
+  "INP001",  # no __init__.py needed under --import-mode=importlib
+  "FBT001",  # boolean positional args are idiomatic in parametrized tests
+  "FBT003",  # deliberate bool values in rejection tests
 ]
-"alembic/**/*.py" = [
-    "ERA001", # commented-out code in migrations
-    "I001",   # isort — alembic has its own convention
-    "UP",     # pyupgrade — alembic templates need compat
-    "D",      # migration scripts and callbacks follow Alembic signatures
-    "INP001", # namespace package
-    "T20",    # print
-    "ARG001", # Alembic callback signature includes unused context/revision
-]
-"src/ekko/infrastructure/audio_streamer/**/*.py" = [
-    "T20", # print allowed in subprocess code
-]
-"src/ekko/config/**/*.py" = [
-    "PLC0415", # lazy imports for optional dependencies
-    "TC002",   # SecretStr used at runtime
-]
-"src/ekko/composition/**/*.py" = [
-    "PLC0415", # lazy DI imports in container + app factory
-    "C901",    # lifespan inherently complex
-    "PLR0915", # lifespan has many statements
-    "SLF001",  # private state attributes on app.state
-]
-"src/ekko/presentation/api/middleware/**/*.py" = [
-    "ARG001", # FastAPI exception handlers require request/exc params
-    "ARG002", # middleware call signatures
-]
-"src/ekko/presentation/api/exception_handlers.py" = [
-    "ARG001", # FastAPI exception handlers require request/exc params
-]
-"src/ekko/presentation/api/routes/**/*.py" = [
-    "PLC0415", # lazy DI imports in route handlers
-    "S105",    # "bearer" token_type is not a password
-    "S106",    # "bearer" token_type is not a password
-]
-"src/ekko/presentation/api/schemas/**/*.py" = [
-    "S105", # "bearer" token_type default is not a password
-]
-"src/ekko/presentation/graphql/**/*.py" = [
-    "PLC0415", # lazy imports in resolvers (DI pattern)
-    "ARG002",  # strawberry permission interface requires source/kwargs
-    "TC002",   # strawberry types used at runtime
-]
-"src/ekko/ai/**/*.py" = [
-    "PLC0415", # lazy imports for optional AI deps
-]
+# CLI entry points write human-facing output and run trusted, fixed-argv
+# subprocesses (no shell).
+"scripts/**/*.py" = ["T201", "S603"]
+# Operator-run audit invokes `uv` by name from PATH by design.
+"scripts/dependency_audit.py" = ["S607"]
+# Globs resolve from backend/, so tooling outside it needs `../`-relative paths.
+# Agent-config guard scripts run by path and print validation results.
+"../.agents/guard/**" = ["T201", "INP001"]
+"../.agents/guard/tests/**" = ["S101"]
+# Devcontainer lifecycle scripts run by path and shell out to fixed toolchain commands.
+"../.devcontainer/*.py" = ["INP001", "T201", "S603"]

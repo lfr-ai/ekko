@@ -43,7 +43,7 @@ it to a package only when multiple cohesive submodules are genuinely needed.
 - **App factory** (`create_app()` returning `FastAPI`): register a `lifespan`
   (startup/shutdown + `container.dispose()`), central middleware, `app.state.container`
   and `app.state.limiter`; always mount `root.router` (bare `/`, `/favicon.ico`,
-  and the health/readiness probe below); mount docs / GraphQL / `/metrics`
+  and the health/readiness probe below); mount docs / GraphQL
   conditionally.
 
 ## Middleware ordering

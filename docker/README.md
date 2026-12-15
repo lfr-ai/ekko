@@ -1,6 +1,7 @@
 # Docker assets
 
-Local-only Docker setup. Images are never published to a registry.
+The image serves the web UI and API on port `8000`. Compose runs it locally;
+the Azure deployment workflow publishes the same image to Azure Container Registry.
 
 ## Files
 
@@ -8,38 +9,61 @@ Local-only Docker setup. Images are never published to a registry.
 | --- | --- |
 | `Containerfile` | Container build definition |
 | `Containerfile.dockerignore` | Build-context exclusions (BuildKit per-Dockerfile ignore) |
-| `compose.yaml` | Base services (app + optional caddy) with no host port exposure |
+| `compose.yaml` | Single app container; no host ports |
 | `compose.override.yaml` | Local developer override (hot-reload, host port mappings) |
-| `compose.analytics.yaml` | Optional analytics profile (Matomo + MariaDB) |
 
 ## Usage
 
 ```bash
 # Preferred (Taskfile wrapper)
-task docker:up:caddy
+task docker:up
 
-# Direct compose invocation
-docker compose --profile caddy up --build
-
-# Include analytics stack (Matomo + MariaDB)
-docker compose -f docker/compose.yaml -f docker/compose.override.yaml -f docker/compose.analytics.yaml --profile analytics up --build
-
-# Standalone image build
-docker build -f docker/Containerfile -t ekko .
+# Direct invocation (what the task runs)
+docker build -f docker/Containerfile -t ekko:local .
+docker compose -f docker/compose.yaml -f docker/compose.override.yaml up
 ```
 
-Caddy is enabled via `--profile caddy`.
-See `../caddy/README.md` for details.
+The image is built separately because Kiri can fail to load images built by
+`docker compose up --build`. The app container is stateless and runs with a
+read-only root filesystem; only a `/tmp` tmpfs is writable.
 
-Matomo analytics is enabled via `--profile analytics` with
-`compose.analytics.yaml`.
+TLS and ingress are terminated by Azure Container Apps in production; the
+container itself only serves HTTP on port `8000`.
 
 Host ports are declared in `compose.override.yaml` so the base file
-stays safer for CI and non-local runtime scenarios.
+stays safer for CI and non-local runtime scenarios. The local port binds to
+`127.0.0.1`, not every host interface.
+
+## Runtime configuration
+
+Compose reads optional root `.env` then `.env.local`; the latter wins.
+Container-specific values override those files: bind to `0.0.0.0:8000`,
+disable desktop audio capture, and log to stdout/stderr.
+Provider credentials and model deployments remain runtime environment values;
+see [`.env.example`](../.env.example). Never pass credentials as build arguments.
+
+The image does not trust arbitrary forwarded headers. Configure a restricted
+proxy-trust boundary explicitly when deploying behind a gateway.
+LiteLLM uses its bundled model-cost map (`LITELLM_LOCAL_MODEL_COST_MAP=True`)
+to avoid downloading pricing data during container startup.
+
+Use [Kiri](https://github.com/libracoder/kiri) or another compatible container
+engine; Docker Desktop is not required.
+
+On Windows, Kiri publishes ports inside its WSL 2 VM. With default NAT
+networking, `127.0.0.1:8000` on Windows is refused. Enable
+[mirrored networking](https://learn.microsoft.com/windows/wsl/networking#mirrored-mode-networking)
+in `%UserProfile%\.wslconfig`, then run `wsl --shutdown` and `kiri start`:
+
+```ini
+[wsl2]
+networkingMode=mirrored
+```
+
+Without mirrored mode, publish on all VM interfaces (`"8000:8000"`) and browse to
+the address printed by `wsl -d kiri hostname -I`.
 
 ## Build context
 
-The build context is the **project root** (not `docker/`). This allows
-copying `backend/src/` and `backend/pyproject.toml` into the image.
-The `Containerfile.dockerignore` uses an allow-list pattern to minimize
-the build context.
+Build from the repository root. The build-context allowlist includes the
+backend source and frontend build inputs, not local `.env` files.

@@ -1,159 +1,163 @@
-# Dependabot configuration for Ekko
-# Docs: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates
-
+# Dependabot owns version and security updates for every ecosystem below;
+# workflows/automerge.yml queues each PR for auto-merge once required checks pass.
+# Every ecosystem overrides the same defaults: a fixed Copenhagen morning run,
+# a 14-day cooldown (security updates are exempt), Conventional Commit
+# prefixes that `cz check` accepts (include: scope adds "(deps)" or
+# "(deps-dev)"), and only declared labels.
+# Reference: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
 version: 2
 
 updates:
-  # Backend Python dependencies (uv)
+  # Backend: pyproject.toml dependency groups and uv.lock, updated together.
   - package-ecosystem: uv
     directory: /backend
     schedule:
-      interval: cron
-      cronjob: "every 2 weeks on monday at 06:00"
+      interval: weekly
+      time: "06:00"
       timezone: Europe/Copenhagen
-    open-pull-requests-limit: 3
-    assignees:
-      - lauritsfromberg
-    labels:
-      - dependencies
-      - backend
-      - python
+    cooldown:
+      default-days: 14
     commit-message:
-      prefix: "chore(deps)"
-      prefix-development: "chore(deps-dev)"
+      prefix: build
       include: scope
+    labels: [dependencies, backend, python]
+    assignees: [lauritsfromberg]
     groups:
-      backend-dependencies:
-        patterns:
-          - "*"
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      python-development:
+        dependency-type: development
+        update-types: [minor, patch]
+        patterns: ["*"]
+      python-runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+        patterns: ["*"]
 
-  # Frontend dependencies (bun lockfile + package.json)
+  # Frontend: exact pins in package.json and bun.lock. Dependabot has no bun
+  # security updates; advisories surface through `bun audit` in CI.
   - package-ecosystem: bun
     directory: /frontend
     schedule:
-      interval: cron
-      cronjob: "every 2 weeks on monday at 06:00"
+      interval: weekly
+      time: "06:00"
       timezone: Europe/Copenhagen
-    open-pull-requests-limit: 3
-    assignees:
-      - lauritsfromberg
-    labels:
-      - dependencies
-      - frontend
-      - javascript
+    cooldown:
+      default-days: 14
     commit-message:
-      prefix: "chore(deps)"
-      prefix-development: "chore(deps-dev)"
+      prefix: build
       include: scope
+    labels: [dependencies, frontend, javascript]
+    assignees: [lauritsfromberg]
     groups:
       frontend-dependencies:
-        patterns:
-          - "*"
+        patterns: ["*"]
 
-  # GitHub Actions workflow dependencies
+  # Workflow actions stay pinned to commit SHAs; Dependabot updates SHA and comment.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: cron
-      cronjob: "every 2 weeks on monday at 06:00"
+      interval: weekly
+      time: "06:00"
       timezone: Europe/Copenhagen
-    open-pull-requests-limit: 2
-    assignees:
-      - lauritsfromberg
-    labels:
-      - dependencies
-      - ci
-      - github-actions
+    cooldown:
+      default-days: 14
     commit-message:
-      prefix: "chore(deps)"
+      prefix: ci
       include: scope
+    labels: [dependencies, ci]
+    assignees: [lauritsfromberg]
     groups:
-      github-actions-dependencies:
-        patterns:
-          - "*"
+      github-actions:
+        patterns: ["*"]
 
-  # Docker images in production/container files
+  # Frozen hook revisions in .pre-commit-config.yaml.
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: build
+      include: scope
+    labels: [dependencies, ci]
+    assignees: [lauritsfromberg]
+    groups:
+      pre-commit-hooks:
+        patterns: ["*"]
+
+  # Tag-and-digest-pinned base images of the production image.
   - package-ecosystem: docker
     directory: /docker
     schedule:
-      interval: cron
-      cronjob: "every 2 weeks on monday at 06:00"
+      interval: weekly
+      time: "06:00"
       timezone: Europe/Copenhagen
-    open-pull-requests-limit: 2
-    assignees:
-      - lauritsfromberg
-    labels:
-      - dependencies
-      - docker
+    cooldown:
+      default-days: 14
     commit-message:
-      prefix: "chore(deps)"
+      prefix: build
       include: scope
+    labels: [dependencies, docker]
+    assignees: [lauritsfromberg]
     groups:
-      docker-dependencies:
-        patterns:
-          - "*"
+      docker-images:
+        patterns: ["*"]
 
-  # Docker images used by the local devcontainer build
+  # Tag-and-digest-pinned base images of the dev container.
   - package-ecosystem: docker
     directory: /.devcontainer
     schedule:
-      interval: cron
-      cronjob: "every 2 weeks on monday at 06:00"
+      interval: weekly
+      time: "06:00"
       timezone: Europe/Copenhagen
-    open-pull-requests-limit: 2
-    assignees:
-      - lauritsfromberg
-    labels:
-      - dependencies
-      - docker
-      - devcontainer
+    cooldown:
+      default-days: 14
     commit-message:
-      prefix: "chore(deps)"
+      prefix: build
       include: scope
+    labels: [dependencies, docker, devcontainer]
+    assignees: [lauritsfromberg]
     groups:
-      devcontainer-docker-dependencies:
-        patterns:
-          - "*"
+      devcontainer-images:
+        patterns: ["*"]
 
-  # Devcontainer Features in devcontainer.json
+  # Dev container features, locked in devcontainer-lock.json.
   - package-ecosystem: devcontainers
     directory: /
     schedule:
-      interval: cron
-      cronjob: "every 2 weeks on monday at 06:00"
+      interval: weekly
+      time: "06:00"
       timezone: Europe/Copenhagen
-    open-pull-requests-limit: 2
-    assignees:
-      - lauritsfromberg
-    labels:
-      - dependencies
-      - devcontainer
+    cooldown:
+      default-days: 14
     commit-message:
-      prefix: "chore(deps)"
+      prefix: build
       include: scope
+    labels: [dependencies, devcontainer]
+    assignees: [lauritsfromberg]
     groups:
-      devcontainer-feature-dependencies:
-        patterns:
-          - "*"
+      devcontainer-features:
+        patterns: ["*"]
 
-  # Docker Compose image references
-  - package-ecosystem: docker-compose
-    directory: /docker
+  # azapi provider of the Terraform twin, locked in .terraform.lock.hcl.
+  - package-ecosystem: terraform
+    directory: /azure/iac/terraform
     schedule:
-      interval: cron
-      cronjob: "every 2 weeks on monday at 06:00"
+      interval: weekly
+      time: "06:00"
       timezone: Europe/Copenhagen
-    open-pull-requests-limit: 2
-    assignees:
-      - lauritsfromberg
-    labels:
-      - dependencies
-      - docker
-      - compose
+    cooldown:
+      default-days: 14
     commit-message:
-      prefix: "chore(deps)"
+      prefix: build
       include: scope
+    labels: [dependencies, terraform]
+    assignees: [lauritsfromberg]
     groups:
-      docker-compose-dependencies:
-        patterns:
-          - "*"
+      terraform-providers:
+        patterns: ["*"]

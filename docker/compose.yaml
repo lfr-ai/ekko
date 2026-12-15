@@ -1,87 +1,31 @@
-# Base compose -- shared service definitions.
-# Keep this file minimal (app + optional reverse proxy).
-#
-# Optional analytics stack is defined in:
-#   docker/compose.analytics.yaml
-
+# Serve the app locally as a single stateless container.
 name: ekko
 
-x-ekko-env-files: &ekko_env_files
+x-ekko-env-files: &ekko_env_files # Later files override earlier ones.
   - path: ../.env
     required: false
-  - path: ../.env.local
+  - path: ../.env.local # Let local overrides take precedence.
     required: false
 
 services:
-  app:
+  app: # Serve the API and built SPA.
     build:
-      context: ..
-      dockerfile: docker/Containerfile
-    init: true
+      context: .. # Use the repo root so the Containerfile can copy backend/ and frontend/.
+      dockerfile: docker/Containerfile # Resolve this path from the build context.
+    image: ekko:local # Reuse one local image for both Compose files.
+    init: true # Forward shutdown signals and reap child processes.
     env_file: *ekko_env_files
-    environment:
-      EKKO_DISABLE_AUDIO: "true"
-      EKKO_HOST: "0.0.0.0"
-      EKKO_REDIS_URL: "redis://redis:6379/0"
-    depends_on:
-      redis:
-        condition: service_healthy
-    networks:
-      - backend
-    healthcheck:
-      test:
-        - "CMD"
-        - "python"
-        - "-c"
-        - "import urllib.request as u;u.urlopen('http://localhost:8000/health',timeout=3)"
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
-
-  # Shared store for rate limiting and cross-replica transcript fan-out.
-  # Required for correctness once the app scales beyond one replica.
-  redis:
-    image: redis:8.8-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
-    networks:
-      - backend
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
-
-  caddy:
-    image: caddy:2.11-alpine
-    profiles: [caddy]
+    environment: # Override developer .env values that do not fit a container.
+      EKKO_SERVER__HOST: "0.0.0.0"
+      EKKO_SERVER__PORT: "8000"
+      EKKO_AUDIO__DISABLED: "true"
+      EKKO_LOG_TO_FILE: "false"
+    read_only: true # Block writes outside explicitly mounted paths.
+    tmpfs: # Keep temporary files writable without changing the image.
+      - /tmp # Clear temporary files when the container stops.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges # Prevent processes from gaining extra privileges.
+    stop_grace_period: 30s
     restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_healthy
-    env_file: *ekko_env_files
-    environment:
-      UPSTREAM: "app:8000"
-    volumes:
-      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ../caddy/snippets:/etc/caddy/snippets:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    networks:
-      - backend
-    healthcheck:
-      test: ["CMD", "caddy", "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-volumes:
-  caddy_data:
-    name: ekko_caddy_data
-  caddy_config:
-    name: ekko_caddy_config
-
-networks:
-  backend:

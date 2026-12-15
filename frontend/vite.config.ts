@@ -1,61 +1,37 @@
-import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react-swc";
 import { visualizer } from "rollup-plugin-visualizer";
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 
-const BUNDLE_ANALYZE_ENABLED = process.env.ANALYZE_BUNDLE === "true";
-const ANALYZER_OUTPUT_PATH = "dist/stats.html";
+const _BUNDLE_ANALYZE_ENABLED = process.env["ANALYZE_BUNDLE"] === "true";
+const _ANALYZER_OUTPUT_PATH = "dist/stats.html";
+const _DEV_SERVER_PORT = 3000;
+const _DEFAULT_BACKEND_PORT = "8000";
+// Server-side only: Playwright points the proxy at its isolated API instance.
+const _BACKEND_HTTP_ORIGIN = new URL(
+  `http://127.0.0.1:${process.env["EKKO_SERVER__PORT"] ?? _DEFAULT_BACKEND_PORT}`,
+).origin;
+const _API_PROXY_OPTIONS: ProxyOptions = { target: _BACKEND_HTTP_ORIGIN, changeOrigin: true };
+const _API_PROXY = {
+  "/prompts": _API_PROXY_OPTIONS,
+  "/summarize": _API_PROXY_OPTIONS,
+  "/stream": _API_PROXY_OPTIONS,
+  "/transcripts": _API_PROXY_OPTIONS,
+};
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: {
-      "@": resolve(__dirname, "./src"),
-    },
+    alias: { "@": `${import.meta.dirname}/src` },
   },
-  server: {
-    port: 3000,
-    proxy: {
-      "/api": {
-        target: "http://localhost:8000",
-        changeOrigin: true,
-      },
-      "/graphql": {
-        target: "http://localhost:8000",
-        changeOrigin: true,
-      },
-      "/ws": {
-        target: "ws://localhost:8000",
-        ws: true,
-      },
-    },
-  },
+  server: { port: _DEV_SERVER_PORT, strictPort: true, proxy: _API_PROXY },
+  preview: { proxy: _API_PROXY },
   build: {
-    outDir: "dist",
-    target: "esnext",
+    sourcemap: "hidden",
     rollupOptions: {
-      plugins: BUNDLE_ANALYZE_ENABLED
-        ? [visualizer({ filename: ANALYZER_OUTPUT_PATH, open: true })]
+      plugins: _BUNDLE_ANALYZE_ENABLED
+        ? [visualizer({ filename: _ANALYZER_OUTPUT_PATH, open: true })]
         : [],
-    },
-  },
-  test: {
-    globals: true,
-    environment: "happy-dom",
-    setupFiles: ["./tests/setup.ts"],
-    include: ["tests/unit/**/*.{test,spec}.{ts,tsx}"],
-    coverage: {
-      provider: "v8",
-      reporter: ["text", "html", "json", "lcov"],
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.d.ts", "src/**/*.stories.{ts,tsx}", "src/main.tsx", "src/vite-env.d.ts"],
-      thresholds: {
-        statements: 60,
-        branches: 60,
-        functions: 60,
-        lines: 60,
-      },
     },
   },
 });

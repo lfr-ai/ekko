@@ -18,10 +18,10 @@
 
 | Kind | Items | Runtime location(s) |
 | --- | --- | --- |
-| Skills | `api-contracts`, `backend-structure`, `configuration`, `database-migrations`, `ddd`, `jinja2`, `litellm`, `observability-stack`, `pyinstaller`, `python-conventions`, `rag`, `task-queue`, `testing-conventions` | `.github/skills/`, `.claude/skills/`, `.agents/skills/` (byte-identical) |
+| Skills | `api-contracts`, `backend-structure`, `configuration`, `database-migrations`, `ddd`, `jinja2`, `litellm`, `pyinstaller`, `python-conventions`, `rag`, `task-queue`, `testing-conventions` | `.github/skills/`, `.claude/skills/`, `.agents/skills/` (byte-identical) |
 | Agents | `ddd`, `sdd`, `tdd`, `testing` | `.github/agents/*.agent.md`, `.claude/agents/*.md` |
 | Instructions/rules | `api-contracts`, `python-conventions`, `cognitive-load`, `database`, `ddd`, `jinja2`, `prompt`, `pyinstaller`, `tdd`, `testing` | `.github/instructions/*.instructions.md` + paired `.claude/rules/*.md` |
-| Active MCP | `context7`, `gitnexus`, `microsoft-learn`, `github` (from `shared`), `postman` | root `.mcp.json` + `.vscode/mcp.json` + `.warp/.mcp.json` |
+| Active MCP | `context7`, `microsoft-learn`, `github` (from `shared`), `postman` | root `.mcp.json` + `.vscode/mcp.json` + `.claude/mcp.json` |
 
 Copy the whole skill/instruction/rule/agent **set together**; the guard
 (`.agents/guard/verify_agent_config.py`) enforces three-runtime parity and
@@ -83,7 +83,7 @@ at composition/startup; never `print()`.
   [`launch.json.template`](../../../skills/vscode-workspace/assets/launch.json.template),
   then remove entries the destination shape does not use. Keybindings are user
   preferences and are never copied as repository policy.
-- Baseline MCP: Context7, GitNexus, Microsoft Learn. Devcontainers install only
+- Baseline MCP: Context7, Microsoft Learn. Devcontainers install only
   selected runtimes, cache the package manager, and run frozen sync on create.
 
 ## Template sources & token substitution
@@ -100,7 +100,7 @@ the portability tokens (recorded in the target `PROJECT.md`):
 | Target file | Exemplar / owner |
 | --- | --- |
 | `PROJECT.md` | [`../../PROJECT.template.md`](../../PROJECT.template.md) |
-| `pyproject.toml`, `ruff.toml`, `ty.toml`, `pytest.ini`, `tox.ini` | repo root (dev-tool config) |
+| `pyproject.toml`, `ruff.toml`, `ty.toml`, `pytest.ini` | Python project root (dev-tool config); shared convention bases may live above it |
 | `.importlinter` | repo root — `clean-architecture` skill's layers contract (kept out of `pyproject.toml`; the only config format `import-linter` needs) |
 | `docs/dependency-license-policy.md` | repo root — rationale for `pyproject.toml`'s `[tool.pip-licenses]` table (that table itself cannot move: `pip-licenses` only reads `pyproject.toml`) |
 | `Taskfile.yml`, `.pre-commit-config.yaml` | repo root (`python-conventions`, `quality-gate`) |

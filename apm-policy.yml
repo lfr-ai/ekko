@@ -1,0 +1,62 @@
+name: EKKO explicit APM policy
+version: "1.0.0"
+# Fail closed: violations and an unreadable policy both stop the install (APM defaults to warn).
+enforcement: block
+fetch_failure: block
+dependencies:
+  # APM matches package identities here; manifests and locks own version pins.
+  allow:
+    # Direct profiles, then the bundles they pin.
+    - lfr-ai/agent-kit/profiles/fullstack
+    - lfr-ai/agent-kit/profiles/ai
+    - lfr-ai/agent-kit/profiles/bicep
+    - lfr-ai/agent-kit/profiles/terraform
+    - lfr-ai/agent-kit/packages/shared
+    - lfr-ai/agent-kit/packages/backend
+    - lfr-ai/agent-kit/packages/frontend
+    - lfr-ai/agent-kit/packages/coordination
+    - lfr-ai/agent-kit/packages/ai
+    - lfr-ai/agent-kit/packages/iac
+    - lfr-ai/agent-kit/packages/bicep
+    - lfr-ai/agent-kit/packages/terraform
+    # Both packages declare their native target filters.
+    - lfr-ai/agent-kit/profiles/native/copilot
+    - lfr-ai/agent-kit/profiles/native/claude
+mcp:
+  # A declaration permits review, not automatic startup or authentication.
+  allow:
+    - context7
+    - github
+    - microsoft-learn
+    - postman
+    - chrome-devtools
+    - playwright
+    - shadcn
+    - storybook
+    - langfuse-docs
+    - azure
+    - terraform
+  # The packages define their MCP servers inline in apm.yml (registry: false).
+  self_defined: allow
+  # Local servers run over stdio; remote servers use streamable HTTP.
+  transport:
+    allow:
+      - http
+      - stdio
+manifest:
+  # Every package states its identity and license.
+  required_fields:
+    - name
+    - version
+    - license
+  # Every package declares an includes: list; a missing list or includes: auto fails.
+  require_explicit_includes: true
+  # Manifests may not declare lifecycle scripts.
+  scripts: deny
+security:
+  # Every locked dependency carries a content hash.
+  integrity:
+    require_hashes: true
+  # Deployed files that differ from the lockfile fail the audit.
+  audit:
+    fail_on_drift: true

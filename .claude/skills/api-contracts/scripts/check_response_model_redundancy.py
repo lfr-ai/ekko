@@ -1,5 +1,7 @@
-"""Flag a redundant `response_model=` kwarg on a FastAPI route decorator: one
-that repeats the handler's own return-type annotation verbatim.
+r"""Flag a `response_model=` kwarg that repeats a route's return annotation.
+
+A redundant kwarg is one that repeats the handler's own return-type annotation
+verbatim.
 
 Per FastAPI's documented `response_model` priority rule, declaring both makes
 `response_model` silently override the return-type annotation for validation
@@ -22,9 +24,9 @@ violation is found.
 from __future__ import annotations
 
 import ast
-import sys
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING, TypeGuard
 
 if TYPE_CHECKING:

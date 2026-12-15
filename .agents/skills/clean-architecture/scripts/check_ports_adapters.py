@@ -1,5 +1,6 @@
-"""Verify a Core port's Protocol methods stay aligned with every Infrastructure
-adapter that nominally implements it (`class XRepository(Base, XPort): ...`,
+r"""Verify Core port Protocol methods stay aligned with their adapters.
+
+This covers every Infrastructure adapter that nominally implements it (`class XRepository(Base, XPort): ...`,
 the pattern the `clean-architecture` skill's `repository_adapter.py.template`
 establishes).
 
@@ -33,9 +34,9 @@ from __future__ import annotations
 
 import argparse
 import ast
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -323,8 +324,7 @@ def _signature_violations(
             line=adapter_method.lineno,
             rule="port-adapter-signature-drift",
             message=(
-                f"{label}: parameters drift from port "
-                f"(port={port_method.params}, adapter={adapter_method.params})"
+                f"{label}: parameters drift from port (port={port_method.params}, adapter={adapter_method.params})"
             ),
         )
     if port_method.returns != adapter_method.returns:
@@ -440,8 +440,7 @@ def _report(violations: list[AlignmentViolation]) -> int:
     sys.stderr.write("ports-adapters: violations found:\n")
     for violation in sorted(violations, key=lambda v: (str(v.file), v.line)):
         sys.stderr.write(
-            f"  - {violation.file}:{violation.line} [{violation.rule}] "
-            f"{violation.message}\n"
+            f"  - {violation.file}:{violation.line} [{violation.rule}] {violation.message}\n"
         )
     return 1
 

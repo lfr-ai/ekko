@@ -1,32 +1,41 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const E2E_DEFAULT_PORT = 4173;
-const E2E_DEFAULT_BASE_URL = `http://127.0.0.1:${E2E_DEFAULT_PORT}`;
+// Mocked browser suite: Vite only, every API call is answered by tests/browser/fixtures.ts.
+const _DEFAULT_FRONTEND_PORT = 4173;
+const _FRONTEND_PORT = Number(process.env["PLAYWRIGHT_FRONTEND_PORT"] ?? _DEFAULT_FRONTEND_PORT);
+const _IS_CI = Boolean(process.env["CI"]);
+const _BASE_URL = `http://127.0.0.1:${_FRONTEND_PORT}`;
+const _TEST_TIMEOUT_MS = 45_000;
+const _EXPECT_TIMEOUT_MS = 5_000;
+const _ACTION_TIMEOUT_MS = 10_000;
+const _FRONTEND_STARTUP_TIMEOUT_MS = 120_000;
+const _CI_RETRIES = 2;
+const _LOCAL_WORKERS = 2;
+const _VIEWPORT = { width: 1280, height: 720 };
 
 export default defineConfig({
-  testDir: "./tests/e2e",
-  timeout: 45 * 1000,
-  expect: { timeout: 5000 },
+  testDir: "./tests/browser",
+  timeout: _TEST_TIMEOUT_MS,
+  expect: { timeout: _EXPECT_TIMEOUT_MS },
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : 2,
+  forbidOnly: _IS_CI,
+  retries: _IS_CI ? _CI_RETRIES : 0,
+  workers: _IS_CI ? 1 : _LOCAL_WORKERS,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: process.env.FRONTEND_BASE_URL || E2E_DEFAULT_BASE_URL,
+    baseURL: _BASE_URL,
     headless: true,
-    viewport: { width: 1280, height: 720 },
-    actionTimeout: 10_000,
-    navigationTimeout: 45_000,
+    viewport: _VIEWPORT,
+    actionTimeout: _ACTION_TIMEOUT_MS,
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
   webServer: {
-    command: `bun run dev --host 127.0.0.1 --port ${E2E_DEFAULT_PORT}`,
-    url: E2E_DEFAULT_BASE_URL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
+    command: `bun run vite --host 127.0.0.1 --port ${_FRONTEND_PORT} --strictPort`,
+    url: _BASE_URL,
+    reuseExistingServer: !_IS_CI,
+    timeout: _FRONTEND_STARTUP_TIMEOUT_MS,
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

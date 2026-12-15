@@ -1,11 +1,10 @@
 # Clean Architecture enforcement (import-linter). Run with:
-#   task architecture
-#   (equivalent to: cd backend && PYTHONPATH=src lint-imports --config .importlinter)
+#   task test (backend/tests/unit/test_architecture.py)
 # Ruff and ty are layer-unaware, so this file is the sole deterministic guard
 # for the Dependency Rule documented in the clean-architecture skill.
 #
 # include_external_packages is required: the two "forbidden" contracts below
-# constrain imports of external SDKs (alembic, litellm, openai, sqlalchemy,
+# constrain imports of external SDKs (azure, langfuse, litellm, openai,
 # fastapi, ...), which import-linter only analyses when external packages are
 # included in the import graph.
 [importlinter]
@@ -46,18 +45,18 @@ forbidden_modules =
     ekko.infrastructure
     ekko.ai
 
-# Presentation must not import persistence or provider SDKs directly; it goes
+# Presentation must not import provider SDKs directly; it goes
 # through application services and core ports.
-[importlinter:contract:presentation-not-persistence-or-sdks]
-name = Presentation must not import persistence or provider SDKs
+[importlinter:contract:presentation-not-sdks]
+name = Presentation must not import provider SDKs
 type = forbidden
 source_modules =
     ekko.presentation
 forbidden_modules =
-    alembic
+    azure
+    langfuse
     litellm
     openai
-    sqlalchemy
 
 # The domain core stays framework-independent (stdlib + pydantic hooks only).
 [importlinter:contract:core-framework-independent]
@@ -69,7 +68,7 @@ forbidden_modules =
     fastapi
     starlette
     uvicorn
-    strawberry
-    sqlalchemy
+    azure
+    langfuse
     litellm
     openai

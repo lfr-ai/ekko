@@ -9,9 +9,9 @@ description: Render Jinja2 templates safely and idiomatically — autoescaping, 
 emails, generated reports/config) — **not** for prompt bodies. Prompt
 templates under `src/**/prompts/**/*.md` intentionally use plain
 `{placeholder}` string substitution, never Jinja2; see
-[`prompt.instructions.md`](../../instructions/prompt.instructions.md) and
-`openspec/config.yaml`. Do not introduce a Jinja `Environment` into the
-prompt-registry pipeline — this skill governs every *other* Jinja2 use.
+[`prompt.instructions.md`](../../../.github/instructions/prompt.instructions.md).
+Do not introduce a Jinja `Environment` into the
+prompt-management pipeline — this skill governs every *other* Jinja2 use.
 
 ## Environment setup
 
@@ -77,5 +77,5 @@ string (or a parsed DOM for HTML) — not on internal template mechanics.
   the plain (non-sandboxed) `Environment`.
 - Business logic, currency/date formatting math, or DB calls inside a
   template instead of on the view model passed in.
-- Reaching for Jinja2 to template a prompt body — use the prompt registry's
+- Reaching for Jinja2 to template a prompt body — use the prompt pipeline's
   plain `{placeholder}` substitution instead.

@@ -93,7 +93,7 @@ isolation.
    (`APP_PORT`/`POSTGRES_DB`) for reuse in other projects. A native worktree
    session can run the script afterward to add the runtime-env overrides.
 
-2. In the new worktree, run the project's normal onboarding (`task onboard`
+2. In the new worktree, run the project's normal onboarding (`task bootstrap`
    or equivalent) to fill in secrets `.env.local` doesn't carry, then
    `uv sync` (or the frontend equivalent) — a worktree does **not** share a
    virtual environment or `node_modules` with the primary checkout.

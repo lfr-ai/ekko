@@ -1,0 +1,133 @@
+// Agents window (Preview) personal settings for the ekko workspace.
+// https://code.visualstudio.com/docs/agents/run/agents-window-configuration
+//
+// The Agents window is a dedicated VS Code window for running and reviewing
+// multiple agent sessions across workspaces. It shares your User and
+// Workspace settings.json with the main window -- but every setting below is
+// registered with configuration scope `application` (a couple are `machine`)
+// in VS Code's Configuration Registry. That scope means VS Code can only read
+// the value from USER (or Remote) settings; a committed `.vscode/settings.json`
+// entry would be silently ignored. So, like `settings.example.jsonc`, this file
+// is a copy-paste template -- never applied automatically -- not an active
+// settings file. There is no such thing as a workspace-committed "Agents
+// window settings.json"; this is the closest equivalent.
+//
+// Copy the blocks you want into your USER settings:
+//   Ctrl+Shift+P -> "Preferences: Open User Settings (JSON)"
+// From inside the Agents window itself, Ctrl+, opens the same Settings editor
+// and labels each setting's effective scope so you can confirm the above.
+//
+// All of these features are Experimental/Preview and may change; re-check
+// against the docs link above before relying on a value long-term.
+{
+  // ── Agent Host: providers & execution environment ─────────────────────────
+  // Keep Claude Agent Host available alongside Copilot; the project maintains
+  // native Claude instructions, agents, hooks, and MCP configuration too.
+  "chat.agentHost.claudeAgent.enabled": true,
+  // Flip on only if you use a ChatGPT subscription for Codex; otherwise the
+  // Codex target stays hidden and the model picker stays shorter.
+  "chat.agentHost.codexAgent.enabled": false,
+  // BYOK models: only relevant once you've registered a bring-your-own-key
+  // model in the Language Models editor (never hardcode a key in settings --
+  // AGENTS.md Hard Rule 21).
+  "chat.agentHost.byokModels.enabled": false,
+  // This repository ships a Dev Container configuration; enable the option to
+  // run eligible Agent Host sessions with the project's container toolchain.
+  "chat.agentHost.devContainer.enabled": true,
+  // Opt in only if you intend to drive sessions from this machine while
+  // signed out of GitHub (Claude/Codex with their own credentials, or a BYOK
+  // model). Copilot-backed models and Cloud sessions still need GitHub.
+  "chat.agentHost.allowSignedOutWhenUsable": false,
+
+  // ── Sessions list & window layout ──────────────────────────────────────────
+  "chat.viewSessions.enabled": true,
+  // Matches this repo's `parallel-agents` skill, which already runs concurrent
+  // sessions in isolated git worktrees -- keep that the default here too.
+  "sessions.useWorktree": true,
+  // Hide the empty "Chats" quick-chat group until you actually start one.
+  "sessions.list.showEmptyDefaultGroups": false,
+  "sessions.showApplicationBadge": true,
+  // Surface recent sessions started from github.com / GitHub Mobile alongside
+  // local ones, without pulling in a long, noisy history.
+  "chat.agentSessions.showExternal": "recent",
+  // Recommended values per the VS Code docs: auto-mark a merged session's PR
+  // done after 15 inactive days, then purge it 15 days after that.
+  "chat.agentSessions.autoMarkAsDoneMergedSessionsAfterDays": 15,
+  "chat.agentSessions.autoDeleteArchivedMergedSessionsAfterDays": 15,
+
+  // ── Editors inside the Agents window ───────────────────────────────────────
+  // Reviewing agent-authored diffs (SQL, YAML, long log lines) benefits from
+  // wrapping rather than horizontal scrolling; this only affects the Agents
+  // window's own editors/diff views, not the main window's `editor.wordWrap`.
+  "sessions.editor.wordWrap": "on",
+  "sessions.diffEditor.wordWrap": "on",
+  // Keep Markdown Preview (stable) instead of the experimental Markdown
+  // Editor as the default for .md files opened in this window.
+  "workbench.editor.markdownDefaultEditorInAgentsWindow": false,
+
+  // ── Automations & Agent Merge (Preview/Experimental -- opt in deliberately) ─
+  // Scheduling unattended agent runs and auto-merging PRs both consume model
+  // requests and push commits on your behalf; leave off by default and enable
+  // per-workspace only once you have a concrete recurring task or a
+  // GitHub-backed repo where auto-merge is actually wanted.
+  "chat.automations.enabled": false,
+  "chat.agentMerge.enabled": false,
+
+  // ── Extension support in the Agents window ─────────────────────────────────
+  // Extensions that contribute only static content (themes, grammars,
+  // keybindings) always activate in the Agents window. Everything below
+  // contributes dynamic behavior (a language server, linter, formatter, view,
+  // or command) and is otherwise disabled there -- curated from
+  // .vscode/extensions.json down to what's actually useful when reviewing or
+  // running agent-authored changes (diagnostics on diffs, PR/CI workflow,
+  // running tasks/tests). Extension must also be installed in your default
+  // profile. See the "Use VS Code extensions in the Agents window" section of
+  // the docs link above.
+  "extensions.supportAgentsWindow": {
+    // Python toolchain -- diagnostics/formatting on reviewed diffs
+    "charliermarsh.ruff": true,
+    "astral-sh.ty": true,
+    "ms-python.python": true,
+    "ms-python.debugpy": true,
+    "ms-python.vscode-python-envs": true,
+    // Frontend toolchain
+    "biomejs.biome": true,
+    "bradlc.vscode-tailwindcss": true,
+    "vitest.explorer": true,
+    "ms-playwright.playwright": true,
+    "ms-edgedevtools.vscode-edge-devtools": true,
+    // Language servers for the repo's other config/doc formats
+    "redhat.vscode-yaml": true,
+    "tamasfe.even-better-toml": true,
+    "sqlfluff.vscode-sqlfluff": true,
+    "davidanson.vscode-markdownlint": true,
+    "graphql.vscode-graphql": true,
+    "ms-azuretools.vscode-bicep": true,
+    "ms-vscode.powershell": true,
+    // Git / PR / CI -- core to the agent review-and-ship loop
+    "github.vscode-pull-request-github": true,
+    "waderyan.gitblame": true,
+    "github.vscode-github-actions": true,
+    // Quality gates
+    "sonarsource.sonarlint-vscode": true,
+    "streetsidesoftware.code-spell-checker": true,
+    "streetsidesoftware.code-spell-checker-danish": true,
+    "gruntfuggly.todo-tree": true,
+    // Containers / infra (DevOps agent profile)
+    "docker.docker": true,
+    "ms-azuretools.vscode-containers": true,
+    "ms-azuretools.vscode-azure-mcp-server": true,
+    "ms-azuretools.vscode-azure-github-copilot": true,
+    // Data tools used by the `database`/`database-migrations` skills
+    "ms-ossdata.vscode-pgsql": true,
+    "ms-mssql.mssql": true,
+    // Agent/chat tooling itself
+    "ms-vscode.vscode-chat-customizations-evaluations": true,
+    "postman.postman-for-vscode": true,
+    "coderabbit.coderabbit-vscode": true
+    // Not included: anthropic.claude-code -- it provides the Local harness,
+    // which per the docs' Limitations section only runs in the main window.
+    // Claude support in the Agents window comes from
+    // chat.agentHost.claudeAgent.enabled above instead.
+  }
+}

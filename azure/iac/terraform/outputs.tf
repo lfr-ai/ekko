@@ -1,49 +1,55 @@
 output "resource_group_name" {
-  value       = azurerm_resource_group.main.name
-  description = "Resource group name"
-}
-
-output "resource_group_id" {
-  value       = azurerm_resource_group.main.id
-  description = "Resource group resource ID"
+  description = "Resource group holding every ekko resource."
+  value       = azapi_resource.resource_group.name
 }
 
 output "log_analytics_workspace_id" {
-  value       = module.observability.workspace_id
-  description = "Log Analytics workspace resource ID"
+  description = "Log Analytics workspace resource ID."
+  value       = azapi_resource.log_analytics.id
 }
 
 output "application_insights_connection_string" {
-  value       = module.observability.connection_string
+  description = "Application Insights connection string."
+  value       = azapi_resource.app_insights.output.properties.ConnectionString
   sensitive   = true
-  description = "Application Insights connection string"
 }
 
 output "container_apps_environment_id" {
-  value       = module.container_environment.id
-  description = "Container Apps environment resource ID"
+  description = "Container Apps environment resource ID."
+  value       = azapi_resource.container_environment.id
 }
 
 output "container_app_name" {
-  value       = module.container_app.name
-  description = "Container app name"
+  description = "Container App name."
+  value       = azapi_resource.container_app.name
 }
 
 output "container_app_fqdn" {
-  value       = module.container_app.fqdn
-  description = "Container app fully qualified domain name"
+  description = "Container App ingress FQDN."
+  value       = azapi_resource.container_app.output.properties.configuration.ingress.fqdn
+}
+
+output "api_management_gateway_url" {
+  description = "API Management gateway URL, or empty when disabled."
+  value       = try(azapi_resource.api_management[0].output.properties.gatewayUrl, "")
 }
 
 output "acr_login_server" {
-  value       = module.registry.login_server
-  description = "Azure Container Registry login server"
+  description = "Azure Container Registry login server."
+  value       = local.acr_login_server
 }
 
-output "redis_hostname" {
-  value       = module.redis_cache.hostname
-  description = "Azure Cache for Redis hostname"
+output "key_vault_name" {
+  description = "Key Vault name."
+  value       = azapi_resource.key_vault.name
 }
 
-# Note: Redis credentials (primary key) are sensitive and retrieved at runtime.
-# Use 'az redis list-keys' or Azure Portal to access when needed.
-# DO NOT export primary keys in outputs or state files.
+output "workload_identity_client_id" {
+  description = "Client ID of the app's user-assigned managed identity."
+  value       = azapi_resource.workload_identity.output.properties.clientId
+}
+
+output "azure_openai_endpoint" {
+  description = "Azure OpenAI endpoint."
+  value       = azapi_resource.openai.output.properties.endpoint
+}

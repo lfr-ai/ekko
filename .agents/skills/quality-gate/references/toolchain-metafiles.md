@@ -15,9 +15,9 @@ copies will drift the moment only one of them is edited.
 | Lockfile | `uv.lock`, `poetry.lock`, `bun.lock`, `package-lock.json` | Exact resolved dependency versions — never hand-edited |
 | Linter / formatter | `ruff.toml`, `.eslintrc*`, `biome.json` | Rule selection, per-file ignores, target version |
 | Type checker | `ty.toml`, `mypy.ini`, `tsconfig.json` | Strictness, included paths, target Python/TS version |
-| Security / dependency scan | `bandit.toml`, `.trivyignore`, `renovate.json` | Static-analysis rule selection; automated dependency-update policy |
+| Security / dependency scan | `.secrets.baseline`, `.trivyignore`, `renovate.json` | Audited secret-scan findings; automated dependency-update policy |
 | Spell check | `cspell.json` | Project-specific word allowlist for prose/docs linting |
-| Duplication detection | `jscpd.json` | Clone-detection thresholds and ignore globs (see the `jscpd` skill) |
+| Duplication detection | `.jscpd.json` | Clone-detection thresholds and ignore globs (see the `jscpd` skill) |
 | Task runner | `Taskfile.yml`, `Makefile`, npm `scripts` | Named commands that wrap the real tool invocations — the single source of truth for "how do I run X" |
 | Test runner config | `pytest.ini`, `tox.ini`, `vitest.config.*` | Test discovery, markers, coverage thresholds |
 | Pre-commit orchestration | `.pre-commit-config.yaml` | Which hooks run, in what order, on which file patterns, and at which git stage |
@@ -25,7 +25,7 @@ copies will drift the moment only one of them is edited.
 | Container build | `Containerfile` / `Dockerfile`, `.dockerignore` | Build stages, base image, and what is excluded from the build context |
 | Container orchestration | `compose.yaml` + overrides | Local multi-service wiring, profiles, and environment inputs |
 | Reverse proxy | `Caddyfile` (or `nginx.conf`) | Routing, TLS termination, security headers |
-| CI/CD | `.github/workflows/*.yml`, `azure-pipelines.yml` | Pipeline triggers, stages, and required gates |
+| CI/CD | `.github/workflows/*.yml` | Pipeline triggers, stages, and required gates |
 
 ## Adding a new tool
 

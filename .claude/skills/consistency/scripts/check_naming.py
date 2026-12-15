@@ -15,10 +15,10 @@ Exit status is non-zero when any violation is found.
 
 from __future__ import annotations
 
-import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
+import re
+import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -32,7 +32,6 @@ _DEFAULT_PYTHON_ROOTS = (
     Path("backend/alembic"),
     Path("scripts"),
     Path("tools"),
-    Path("registry"),
 )
 _DEFAULT_FRONTEND_ROOTS = (Path("frontend/src"),)
 _SNAKE_CASE = re.compile(r"^[a-z0-9_]+$")
@@ -110,7 +109,9 @@ def _frontend_naming_violations(root: Path) -> Iterator[NamingViolation]:
             )
 
 
-def check_naming(*, python_roots: Sequence[Path], frontend_roots: Sequence[Path]) -> list[NamingViolation]:
+def check_naming(
+    *, python_roots: Sequence[Path], frontend_roots: Sequence[Path]
+) -> list[NamingViolation]:
     """Run every naming check against the given Python and frontend roots.
 
     Args:
@@ -142,7 +143,9 @@ def _report(violations: list[NamingViolation]) -> int:
         return 0
     sys.stderr.write("consistency: naming violations found:\n")
     for violation in sorted(violations, key=lambda v: str(v.path)):
-        sys.stderr.write(f"  - {violation.path} [{violation.rule}] {violation.message}\n")
+        sys.stderr.write(
+            f"  - {violation.path} [{violation.rule}] {violation.message}\n"
+        )
     return 1
 
 
@@ -159,8 +162,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     args = list(argv if argv is not None else sys.argv[1:])
     if args:
-        return _report(check_naming(python_roots=[Path(arg) for arg in args], frontend_roots=[]))
-    return _report(check_naming(python_roots=_DEFAULT_PYTHON_ROOTS, frontend_roots=_DEFAULT_FRONTEND_ROOTS))
+        return _report(
+            check_naming(python_roots=[Path(arg) for arg in args], frontend_roots=[])
+        )
+    return _report(
+        check_naming(
+            python_roots=_DEFAULT_PYTHON_ROOTS, frontend_roots=_DEFAULT_FRONTEND_ROOTS
+        )
+    )
 
 
 if __name__ == "__main__":

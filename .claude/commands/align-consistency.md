@@ -16,10 +16,10 @@ three-tree agentic-setup mechanics are the `agent-config` skill and its guard.
 This prompt owns cross-cutting *uniformity* and delegates those specifics to them.
 
 **Scope (optional):** If a scope is given (a tree — `src/`, `tests/`, `docs/`,
-`openspec/`, or the agentic trees `.github`/`.claude`/`.agents` — or a single
+`docs/specs/`, or the agentic trees `.github`/`.claude`/`.agents` — or a single
 concept/term), restrict the walkthrough to it. Otherwise cover the whole repo:
 the source package (named in `PROJECT.md`), `tests/`, `scripts/`, `sql/`,
-`data/`, `alembic/`, `docs/`, `openspec/`, `docs/env-templates/`, the three
+`data/`, `alembic/`, `docs/`, `docs/env-templates/`, the three
 agentic trees, and the policy files (`AGENTS.md`, `CLAUDE.md`, `PROJECT.md`,
 `llms.txt`).
 
@@ -60,8 +60,8 @@ agentic trees, and the policy files (`AGENTS.md`, `CLAUDE.md`, `PROJECT.md`,
   façades, hooks, and MCP names across `.github`/`.claude`/`.agents`; note any
   copy that has drifted from its mirror.
 - Use `semantic_search`, `grep_search`, and `file_search` for discovery. Before
-  renaming or moving any exported symbol, run `gitnexus_impact` to assess blast
-  radius — a mandatory GitNexus Hard Requirement in `AGENTS.md`, not optional.
+  renaming or moving any exported symbol, inspect its references, callers,
+  imports, and tests to assess blast radius.
 
 ## Phase 2 — Consistency dimensions (align each)
 
@@ -117,14 +117,14 @@ checklist and tick items off.
 
 ## Phase 5 — Systematic walkthrough (execute)
 
-- Use `gitnexus_rename` (never find/replace) for every symbol rename — it
-  understands the call graph across mirrored trees; update every call site,
+- Use a language-server rename when available; otherwise make scoped edits and
+  search for stale references. Update every call site,
   `__all__`, docstring, doc, and spec in the same change-set.
 - For a per-file code-rule deviation surfaced en route, invoke `align-conventions`;
   for test drift, `align-tests`; for skill-mirror parity, follow `agent-config`
   and run `uv run .agents/skills/agent-config/scripts/sync.py --apply`.
-- After renaming, moving, or adding a module or folder, refresh the code graph
-  with the command documented in `PROJECT.md`.
+- After renaming, moving, or adding a module or folder, check imports and
+  references and run affected tests.
 - After each tree or logical group, re-check just what changed before moving on.
 
 ## Phase 6 — Full validation (iterate until clean)
@@ -135,10 +135,9 @@ checklist and tick items off.
 - **Code & tests:** `task lint`, `task typecheck`, `task test`.
 - **Agentic parity:** `uv run python .agents/guard/verify_agent_config.py`
   (skill/agent/prompt/command/hook/MCP parity, scopes, profiles, portability).
-- **Specs:** `openspec validate --all` when specs changed.
-- **Everything:** `task check` (pre-commit + `task guard`), then
-  `gitnexus_detect_changes()` to confirm only the intended symbols and execution
-  flows changed — required before any task is considered closed.
+- **Specs:** run tests covering changed scenarios and verify their spec links.
+- **Everything:** `task check` and `task pre-commit`, then inspect the IDE
+  change list and affected references for unintended changes.
 
 Introduce NO new `ty`/`ruff` diagnostics; leave pre-existing, unrelated baseline
 items untouched and report them explicitly.
@@ -153,7 +152,7 @@ items untouched and report them explicitly.
 - Documentation is uniform per the `documentation` skill; no behavior changed.
 - Validation gates green (or only pre-existing, unrelated baseline noise remains —
   reported explicitly). Zero `git` commands run.
-- `gitnexus_detect_changes()` confirms no unexpected symbol or process impact.
+- Source references and focused tests confirm no unintended behavior changes.
 - Any durable lesson or recurring gotcha this pass surfaced is recorded in
   `memories/` (decisions or lessons) before the task is reported done.
 

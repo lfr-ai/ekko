@@ -13,16 +13,16 @@ Run standalone::
 Exit status is non-zero when any step fails. By default every step runs the
 repository's fast tier (`task test`/`task check` exclude `slow`-marked tests
 and Docker/network-dependent pre-commit hooks). Pass ``--full`` to run the
-complete tier instead (`task test:all` + an added `check:slow` step) — the
+complete tier instead (`task test:all` + an added `task pre-commit` step) — the
 same checks CI runs on every build.
 """
 
 from __future__ import annotations
 
-import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
+import subprocess
+import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -40,10 +40,10 @@ _GATE_STEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("check", ("task", "check")),
 )
 
-# --full swaps the fast `test` step for the complete suite and appends the
-# manual-stage pre-commit hooks (jscpd, dependency-audit, hadolint, lychee).
+# --full swaps the fast `test` step for the complete suite and appends every
+# configured pre-commit hook.
 _FULL_TEST_STEP: tuple[str, tuple[str, ...]] = ("test", ("task", "test:all"))
-_SLOW_CHECK_STEP: tuple[str, tuple[str, ...]] = ("check:slow", ("task", "check:slow"))
+_SLOW_CHECK_STEP: tuple[str, tuple[str, ...]] = ("pre-commit", ("task", "pre-commit"))
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -75,7 +75,7 @@ def run_gate(steps: Sequence[tuple[str, tuple[str, ...]]]) -> list[GateResult]:
     results: list[GateResult] = []
     for name, command in steps:
         # Command is a fixed tuple from _GATE_STEPS, never user/network input.
-        completed = subprocess.run(command, cwd=_REPO_ROOT, check=False)  # noqa: S603
+        completed = subprocess.run(command, cwd=_REPO_ROOT, check=False)
         results.append(
             GateResult(name=name, command=command, exit_code=completed.returncode)
         )

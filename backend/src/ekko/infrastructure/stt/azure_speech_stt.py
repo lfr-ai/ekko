@@ -7,12 +7,13 @@ with continuous recognition for real-time transcription.
 from __future__ import annotations
 
 import asyncio
-import logging
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
+from functools import partial
+import logging
+from typing import TYPE_CHECKING, Final, Protocol
 
-from ekko.core.enums import AudioQueueName
+from ekko.core.enums import AudioChannel, AudioQueueName, SampleRate
+from ekko.core.exceptions import ConfigurationError, STTError
 from ekko.core.value_objects import SOURCE_MICROPHONE, SOURCE_SYSTEM, TranscriptSegment
 
 if TYPE_CHECKING:
@@ -20,158 +21,104 @@ if TYPE_CHECKING:
 
     from pydantic import SecretStr
 
+try:
+    import azure.cognitiveservices.speech as speechsdk
+
+    AZURE_SPEECH_AVAILABLE: Final[bool] = True
+except ImportError:  # pragma: no cover - native SDK wheel unavailable on this platform
+    AZURE_SPEECH_AVAILABLE: Final[bool] = False
+
 
 class _AzureSpeechConfig(Protocol):
     """Configuration fields required by Azure speech recognition."""
 
-    azure_speech_key: SecretStr | None
-    azure_speech_region: str
-    azure_speech_language: str
-    azure_speech_recognition_mode: str
+    key: SecretStr | None
+    region: str
+    language: str
 
-
-# Azure Speech SDK is a required runtime dependency for STT
-speechsdk: object = None
-try:
-    import azure.cognitiveservices.speech as speechsdk  # type: ignore[import-untyped]
-
-    AZURE_SPEECH_AVAILABLE: Final[bool] = True
-except ImportError:  # pragma: no cover - optional runtime dependency
-    AZURE_SPEECH_AVAILABLE: Final[bool] = False
 
 _logger = logging.getLogger(__name__)
 
-
-@runtime_checkable
-class _Signal(Protocol):
-    def connect(self, callback: Callable[[object], None]) -> object: ...
-
-
-class _Recognizer(Protocol):
-    recognized: _Signal
-    recognizing: _Signal
-    canceled: _Signal
-    session_stopped: _Signal
-
-    def start_continuous_recognition(self) -> object: ...
-
-    def stop_continuous_recognition(self) -> object: ...
+# Azure Speech offsets and durations are expressed in 100-nanosecond ticks.
+_TICKS_PER_SECOND = 10_000_000
+_FINALIZATION_TIMEOUT_SECONDS = 30
 
 
-class _PushStream(Protocol):
-    def write(self, data: bytes) -> object: ...
+def _ticks_to_seconds(ticks: int) -> float:
+    return ticks / _TICKS_PER_SECOND
 
-    def close(self) -> object: ...
+
+def _source_name(*, queue_name: str) -> str:
+    if queue_name == AudioQueueName.SYSTEM:
+        return SOURCE_SYSTEM
+    if queue_name == AudioQueueName.MICROPHONE:
+        return SOURCE_MICROPHONE
+    return queue_name
 
 
 class AzureSpeechSTT:
-    """Azure Cognitive Services streaming STT service.
+    """Azure Speech continuous-recognition adapter implementing ``STTPort``.
 
-    Provides real-time continuous speech recognition with low latency using
-    Azure Speech Services. Each audio queue gets its own recognizer instance
-    with dedicated push audio input stream.
-
-    **Architecture:**
-    - Implements the 'STTPort' protocol from core.ports
-    - Zero outward dependencies (infrastructure layer)
-    - Uses asyncio for concurrency, azure.cognitiveservices.speech for recognition
-
-    **Usage:**
-    ::
-
-        stt = AzureSpeechSTT(settings=config, on_transcript=callback)
-        await stt.start()
-        await stt.ensure_queue("mic")
-        await stt.accept_bytes("mic", audio_chunk)
-        # ... continuous recognition happens in background
-        await stt.stop()
-
-    **Configuration:**
-    Requires EKKO_AZURE_SPEECH_KEY and EKKO_AZURE_SPEECH_REGION env vars.
-
-    **Audio Format:**
-    - Sample rate: 16 kHz (Azure recommendation for speech)
-    - Channels: Mono (Azure requires mono)
-    - Sample width: 16-bit PCM
-    - If source audio is different, must be converted before passing to 'accept_bytes'
-
-    **Performance:**
-    - Latency: ~300ms from speech to recognized text
-    - Interim results: Partial transcriptions available (recognizing event)
-    - Continuous recognition: Automatic endpointing and segmentation
-
-    **Error Handling:**
-    - Missing credentials: Raises RuntimeError on start()
-    - Network failures: Logged, recognition continues when connection restored
-    - SDK errors: Logged via error callbacks
+    Each audio queue gets its own recognizer fed by a push stream of 16 kHz,
+    16-bit mono PCM. Requires ``EKKO_SPEECH__KEY`` and ``EKKO_SPEECH__REGION``.
     """
 
-    _SAMPLE_RATE_HZ: Final[int] = 16000
-    _CHANNELS: Final[int] = 1
-    _BITS_PER_SAMPLE: Final[int] = 16
+    _SAMPLE_RATE_HZ = SampleRate.SR_16000
+    _CHANNELS = AudioChannel.MONO
+    _BITS_PER_SAMPLE = 16
 
     def __init__(
         self,
         *,
         settings: _AzureSpeechConfig,
         on_transcript: Callable[[TranscriptSegment], object] | None = None,
-        output_queue: asyncio.Queue[TranscriptSegment] | None = None,
-        emit_interim: bool = False,
     ):
         """Initialize Azure Speech STT service.
 
         Args:
-            settings: Application configuration with Azure credentials.
-            on_transcript: Optional callback invoked on each recognized transcript.
-                          Can be sync or async function.
-            output_queue: Optional asyncio queue to push transcripts into.
-            emit_interim: If True, emit partial recognitions (recognizing event).
-                         If False, emit only final recognitions (recognized event).
+            settings (_AzureSpeechConfig): Application configuration with Azure credentials.
+            on_transcript (Callable[[TranscriptSegment], object] | None): Optional
+                callback invoked on each final transcript; sync or async.
 
         Raises:
-            RuntimeError: If Azure Speech SDK is not installed.
+            STTError: If Azure Speech SDK is not installed.
         """
         if not AZURE_SPEECH_AVAILABLE:
             msg = "azure-cognitiveservices-speech is not installed. Install with: uv add azure-cognitiveservices-speech"
-            raise RuntimeError(msg)
+            raise STTError(msg)
 
         self._settings: Final = settings
         self._on_transcript: Final = on_transcript
-        self._output_queue: Final = output_queue
-        self._emit_interim: Final = emit_interim
 
-        # Per-queue recognizer state
-        self._recognizers: dict[str, _Recognizer] = {}
-        self._push_streams: dict[str, _PushStream] = {}
+        self._recognizers: dict[str, speechsdk.SpeechRecognizer] = {}
+        self._push_streams: dict[str, speechsdk.audio.PushAudioInputStream] = {}
         self._emission_tasks: set[asyncio.Task[None]] = set()
+        self._session_finished: dict[str, asyncio.Event] = {}
+        self._failure: STTError | None = None
         self._started_at: datetime | None = None
         self._event_loop: asyncio.AbstractEventLoop | None = None
         self._running: bool = False
         self._lock: Final = asyncio.Lock()
 
     async def start(self) -> None:
-        """Start the STT service and initialize Azure Speech config.
+        """Initialize Azure Speech config; raise ``ConfigurationError`` if credentials are missing.
 
         Validates credentials and prepares for recognition. Does not start
-        recognizers immediately — those are created per-queue in 'ensure_queue'.
-
-        Raises:
-            RuntimeError: If Azure credentials are missing or invalid.
+        recognizers immediately — those are created per-queue in ``ensure_queue``.
         """
-        if self._settings.azure_speech_key is None:
-            msg = "EKKO_AZURE_SPEECH_KEY environment variable is required for Azure STT"
-            raise RuntimeError(msg)
+        if self._settings.key is None:
+            msg = "EKKO_SPEECH__KEY environment variable is required for Azure STT"
+            raise ConfigurationError(msg)
 
-        if not self._settings.azure_speech_region:
-            msg = "EKKO_AZURE_SPEECH_REGION environment variable is required for Azure STT"
-            raise RuntimeError(msg)
+        if not self._settings.region:
+            msg = "EKKO_SPEECH__REGION environment variable is required for Azure STT"
+            raise ConfigurationError(msg)
 
         _logger.info(
             "Starting Azure speech-to-text",
             extra={
-                "region": self._settings.azure_speech_region,
-                "language": self._settings.azure_speech_language,
-                "mode": self._settings.azure_speech_recognition_mode,
+                "region": self._settings.region,
+                "language": self._settings.language,
             },
         )
 
@@ -179,6 +126,7 @@ class AzureSpeechSTT:
             self._event_loop = asyncio.get_running_loop()
             self._started_at = datetime.now(UTC)
             self._running = True
+            self._failure = None
 
         _logger.info("Azure speech-to-text started")
 
@@ -186,186 +134,166 @@ class AzureSpeechSTT:
         """Stop all recognizers and clean up resources."""
         _logger.info("Stopping Azure speech-to-text")
 
-        async with self._lock:
+        try:
+            async with self._lock:
+                await self._close_recognizers()
+        finally:
+            # SDK callbacks arrive on another thread; retain the final utterances.
+            await asyncio.sleep(0)
+            while self._emission_tasks:
+                await asyncio.gather(*tuple(self._emission_tasks))
             self._running = False
-
-            # Stop all recognizers
-            for queue_name, recognizer in list(self._recognizers.items()):
-                try:
-                    stop_method = _require_method(recognizer, method_name="stop_continuous_recognition")
-                    await asyncio.to_thread(stop_method)
-                except Exception:
-                    _logger.exception("Failed to stop recognizer", extra={"queue_name": queue_name})
-
-            # Close push streams
-            for queue_name, push_stream in list(self._push_streams.items()):
-                try:
-                    push_stream.close()
-                except Exception:
-                    _logger.exception("Failed to close audio stream", extra={"queue_name": queue_name})
-
-            self._recognizers.clear()
-            self._push_streams.clear()
-
-        emission_tasks = tuple(self._emission_tasks)
-        for task in emission_tasks:
-            task.cancel()
-        if emission_tasks:
-            await asyncio.gather(*emission_tasks, return_exceptions=True)
-        self._emission_tasks.clear()
-        self._event_loop = None
-        self._started_at = None
+            self._event_loop = None
+            self._started_at = None
+        if self._failure is not None:
+            raise self._failure
 
         _logger.info("Azure speech-to-text stopped")
 
+    async def _close_recognizers(self) -> None:
+        """Stop every recognizer and close its push stream, logging individual failures."""
+        failed = False
+        for queue_name, push_stream in self._push_streams.items():
+            try:
+                push_stream.close()
+            except Exception:
+                failed = True
+                _logger.exception(
+                    "Failed to close audio stream", extra={"queue_name": queue_name}
+                )
+
+        failed = not await self._wait_for_end_of_audio() or failed
+
+        for queue_name, recognizer in self._recognizers.items():
+            try:
+                await asyncio.to_thread(recognizer.stop_continuous_recognition)
+            except Exception:
+                failed = True
+                _logger.exception(
+                    "Failed to stop recognizer", extra={"queue_name": queue_name}
+                )
+
+        self._recognizers.clear()
+        self._push_streams.clear()
+        self._session_finished.clear()
+        if failed:
+            msg = "Speech recognition did not finalize cleanly."
+            raise STTError(msg)
+
+    async def _wait_for_end_of_audio(self) -> bool:
+        """Allow final recognition results to arrive before explicitly stopping."""
+        try:
+            await asyncio.wait_for(
+                asyncio.gather(
+                    *(event.wait() for event in self._session_finished.values())
+                ),
+                timeout=_FINALIZATION_TIMEOUT_SECONDS,
+            )
+        except TimeoutError:
+            _logger.exception("Speech recognition did not reach end of audio")
+            return False
+        return True
+
     async def ensure_queue(self, queue_name: str) -> None:
-        """Ensure a recognizer exists for the named audio queue.
+        """Ensure a recognizer for the audio queue; raise ``STTError`` if the service is not started.
 
         Creates a dedicated Azure Speech recognizer with push audio stream
         for the given queue if one doesn't exist. Starts continuous recognition.
-
-        Args:
-            queue_name: Identifier for the audio source (e.g. 'mic', 'system').
-
-        Raises:
-            RuntimeError: If service not started or credentials invalid.
         """
-        if not self._running:
+        key = self._settings.key
+        if not self._running or key is None:
             msg = "STT service not started. Call start() first."
-            raise RuntimeError(msg)
+            raise STTError(msg)
 
         async with self._lock:
             if queue_name in self._recognizers:
-                return  # Already exists
+                return
 
             _logger.info("Creating recognizer", extra={"queue_name": queue_name})
 
-            sdk = _require_speech_sdk()
-            speech_config_factory = _require_callable_attr(sdk, attr_name="SpeechConfig")
-            audio_namespace = _require_attr(sdk, attr_name="audio")
-            push_stream_factory = _require_callable_attr(audio_namespace, attr_name="PushAudioInputStream")
-            stream_format_factory = _require_callable_attr(audio_namespace, attr_name="AudioStreamFormat")
-            audio_config_factory = _require_callable_attr(audio_namespace, attr_name="AudioConfig")
-            recognizer_factory = _require_callable_attr(sdk, attr_name="SpeechRecognizer")
-
-            # Create Azure Speech config
-            # start() guarantees azure_speech_key is not None before we reach here
-            assert self._settings.azure_speech_key is not None
             speech_config = await asyncio.to_thread(
-                speech_config_factory,
-                subscription=self._settings.azure_speech_key.get_secret_value(),
-                region=self._settings.azure_speech_region,
+                speechsdk.SpeechConfig,
+                subscription=key.get_secret_value(),
+                region=self._settings.region,
             )
-            _set_speech_recognition_language(speech_config=speech_config, language=self._settings.azure_speech_language)
+            speech_config.speech_recognition_language = self._settings.language
 
-            # Create push audio input stream
-            push_stream_obj = push_stream_factory(
-                stream_format=stream_format_factory(
+            push_stream = speechsdk.audio.PushAudioInputStream(
+                stream_format=speechsdk.audio.AudioStreamFormat(
                     samples_per_second=self._SAMPLE_RATE_HZ,
                     bits_per_sample=self._BITS_PER_SAMPLE,
                     channels=self._CHANNELS,
                 )
             )
-            audio_config = audio_config_factory(stream=push_stream_obj)
-
-            # Create recognizer
-            recognizer_obj = recognizer_factory(
+            recognizer = speechsdk.SpeechRecognizer(
                 speech_config=speech_config,
-                audio_config=audio_config,
+                audio_config=speechsdk.audio.AudioConfig(stream=push_stream),
             )
 
-            recognizer = _require_recognizer(recognizer_obj)
-            push_stream = _require_push_stream(push_stream_obj)
-
-            # Wire event handlers
-            self._connect_callbacks(recognizer, queue_name)
-
-            # Store state
+            recognizer.recognized.connect(partial(self._on_recognized, queue_name))
+            recognizer.canceled.connect(partial(self._on_canceled, queue_name))
+            recognizer.session_stopped.connect(
+                partial(self._on_session_stopped, queue_name)
+            )
             self._recognizers[queue_name] = recognizer
             self._push_streams[queue_name] = push_stream
-
-            # Start continuous recognition
+            self._session_finished[queue_name] = asyncio.Event()
             await asyncio.to_thread(recognizer.start_continuous_recognition)
 
             _logger.info("Recognizer started", extra={"queue_name": queue_name})
 
-    def _connect_callbacks(self, recognizer: object, queue_name: str) -> None:
-        """Wire Azure Speech recognizer event callbacks.
-
-        Args:
-            recognizer: Azure SpeechRecognizer instance.
-            queue_name: Queue name for logging context.
-        """
-
-        def _on_recognized(evt: object) -> None:
-            """Handle final recognized speech."""
-            result = _event_result(evt)
-            if result is None:
-                return
-            self._handle_recognized_result(queue_name=queue_name, result=result)
-
-        def _on_recognizing(evt: object) -> None:
-            """Handle interim recognition (partial results)."""
-            if not self._emit_interim:
-                return
-
-            result = _event_result(evt)
-            if result is None:
-                return
-            self._handle_interim_result(queue_name=queue_name, result=result)
-
-        def _on_canceled(evt: object) -> None:
-            """Handle recognition cancellation."""
-            _logger.warning(
-                "Recognition canceled",
-                extra={
-                    "queue_name": queue_name,
-                    "reason": getattr(evt, "reason", "unknown"),
-                    "error_details": getattr(evt, "error_details", None),
-                },
-            )
-
-        def _on_session_stopped(_evt: object) -> None:
-            """Handle session stopped."""
-            _logger.info("Recognition session stopped", extra={"queue_name": queue_name})
-
-        _require_signal(getattr(recognizer, "recognized", None), signal_name="recognized").connect(_on_recognized)
-        _require_signal(getattr(recognizer, "recognizing", None), signal_name="recognizing").connect(_on_recognizing)
-        _require_signal(getattr(recognizer, "canceled", None), signal_name="canceled").connect(_on_canceled)
-        _require_signal(getattr(recognizer, "session_stopped", None), signal_name="session_stopped").connect(
-            _on_session_stopped
-        )
-
-    def _handle_recognized_result(self, *, queue_name: str, result: object) -> None:
-        """Process recognized result and emit final transcript when applicable."""
-        if _result_reason_equals(result=result, reason_name="RecognizedSpeech"):
-            transcript = TranscriptSegment(
-                text=_result_text(result),
-                start_seconds=_ticks_to_seconds(_result_offset(result)),
-                end_seconds=_ticks_to_seconds(_result_offset(result) + _result_duration(result)),
-                source=_source_name(queue_name=queue_name),
-                timestamp=self._transcript_timestamp(offset_ticks=_result_offset(result)),
-            )
-            self._schedule_emit_transcript(transcript=transcript)
-            return
-
-        if _result_reason_equals(result=result, reason_name="NoMatch"):
+    def _on_recognized(
+        self, queue_name: str, evt: speechsdk.SpeechRecognitionEventArgs
+    ) -> None:
+        """Emit final recognized speech; SDK callback thread."""
+        result = evt.result
+        if result.reason == speechsdk.ResultReason.RecognizedSpeech:
+            self._emit_segment(queue_name=queue_name, result=result)
+        elif result.reason == speechsdk.ResultReason.NoMatch:
             _logger.debug("No speech recognized", extra={"queue_name": queue_name})
 
-    def _handle_interim_result(self, *, queue_name: str, result: object) -> None:
-        """Process recognizing result and emit interim transcript when text exists."""
-        transcript_text = _result_text(result)
-        if not transcript_text:
+    def _on_canceled(
+        self, queue_name: str, evt: speechsdk.SpeechRecognitionCanceledEventArgs
+    ) -> None:
+        """Log recognition cancellation; SDK callback thread."""
+        details = evt.cancellation_details
+        if details is None:
             return
-
-        transcript = TranscriptSegment(
-            text=transcript_text,
-            start_seconds=_ticks_to_seconds(_result_offset(result)),
-            end_seconds=_ticks_to_seconds(_result_offset(result) + _result_duration(result)),
-            source=_source_name(queue_name=queue_name),
-            timestamp=self._transcript_timestamp(offset_ticks=_result_offset(result)),
+        _logger.warning(
+            "Recognition canceled",
+            extra={
+                "queue_name": queue_name,
+                "reason": str(details.reason),
+                "error_details": details.error_details,
+            },
         )
-        self._schedule_emit_transcript(transcript=transcript)
+        if details.reason == speechsdk.CancellationReason.Error:
+            msg = "Speech recognition was canceled by the provider."
+            self._failure = STTError(msg)
+
+    def _on_session_stopped(
+        self, queue_name: str, _evt: speechsdk.SessionEventArgs
+    ) -> None:
+        """Log session stop; SDK callback thread."""
+        _logger.info("Recognition session stopped", extra={"queue_name": queue_name})
+        event = self._session_finished.get(queue_name)
+        loop = self._event_loop
+        if event is not None and loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(event.set)
+
+    def _emit_segment(
+        self, *, queue_name: str, result: speechsdk.SpeechRecognitionResult
+    ) -> None:
+        """Map an Azure recognition result onto a transcript segment and emit it."""
+        self._schedule_emit_transcript(
+            transcript=TranscriptSegment(
+                text=result.text,
+                start_seconds=_ticks_to_seconds(result.offset),
+                end_seconds=_ticks_to_seconds(result.offset + result.duration),
+                source=_source_name(queue_name=queue_name),
+                timestamp=self._transcript_timestamp(offset_ticks=result.offset),
+            )
+        )
 
     async def accept_bytes(self, queue_name: str, data: bytes) -> None:
         """Push raw audio bytes into the recognizer for the given queue.
@@ -374,23 +302,26 @@ class AzureSpeechSTT:
         format, it must be converted before calling this method.
 
         Args:
-            queue_name: Audio source identifier.
-            data: Raw PCM audio bytes.
+            queue_name (str): Audio source identifier.
+            data (bytes): Raw PCM audio bytes.
 
         Raises:
-            RuntimeError: If queue doesn't exist (call ensure_queue first).
+            STTError: If queue doesn't exist (call ensure_queue first).
         """
         push_stream = self._push_streams.get(queue_name)
         if push_stream is None:
             msg = f"No recognizer for queue '{queue_name}'. Call ensure_queue() first."
-            raise RuntimeError(msg)
+            raise STTError(msg)
 
-        # Push bytes to Azure Speech SDK
-        # This is non-blocking — SDK buffers internally
+        # Non-blocking: the SDK buffers internally.
         try:
             push_stream.write(data)
-        except Exception:
-            _logger.exception("Failed to push audio to recognizer", extra={"queue_name": queue_name})
+        except Exception as exc:
+            _logger.exception(
+                "Failed to push audio to recognizer", extra={"queue_name": queue_name}
+            )
+            msg = "Speech recognition could not accept audio."
+            raise STTError(msg) from exc
 
     def _transcript_timestamp(self, *, offset_ticks: int) -> datetime:
         """Resolve transcript time relative to recognition startup."""
@@ -416,171 +347,21 @@ class AzureSpeechSTT:
         """Release a completed emission task and observe unexpected failures."""
         self._emission_tasks.discard(task)
         if not task.cancelled() and (error := task.exception()) is not None:
-            _logger.error("Transcript emission task failed", extra={"error": str(error)})
+            # The message may quote transcript text, so only the type is logged.
+            _logger.error(
+                "Transcript emission task failed",
+                extra={"error_type": type(error).__name__},
+            )
 
     async def _emit_transcript(self, transcript: TranscriptSegment) -> None:
-        """Emit transcript to callback and/or output queue.
-
-        Args:
-            transcript: Recognized transcript to emit.
-        """
-        # Invoke callback if provided
-        if self._on_transcript is not None:
-            try:
-                result = self._on_transcript(transcript)
-                if asyncio.iscoroutine(result):
-                    await result
-            except Exception:
-                _logger.exception("Transcript callback error")
-
-        # Push to output queue if provided
-        if self._output_queue is not None:
-            try:
-                await self._output_queue.put(transcript)
-            except Exception:
-                _logger.exception("Transcript queue error")
-
-
-def _ticks_to_seconds(ticks: int) -> float:
-    return ticks / 10_000_000
-
-
-def _source_name(*, queue_name: str) -> str:
-    if queue_name == AudioQueueName.SYSTEM:
-        return SOURCE_SYSTEM
-    if queue_name == AudioQueueName.MICROPHONE:
-        return SOURCE_MICROPHONE
-    return queue_name
-
-
-def _require_attr(value: object, *, attr_name: str) -> object:
-    attr_value = getattr(value, attr_name, None)
-    if attr_value is None:
-        msg = f"Azure Speech SDK missing attribute '{attr_name}'"
-        raise RuntimeError(msg)
-    return attr_value
-
-
-def _require_callable_attr(value: object, *, attr_name: str) -> Callable[..., object]:
-    attr_value = _require_attr(value, attr_name=attr_name)
-    if not callable(attr_value):
-        msg = f"Azure Speech SDK attribute '{attr_name}' is not callable"
-        raise TypeError(msg)
-    return attr_value
-
-
-def _set_speech_recognition_language(*, speech_config: object, language: str) -> None:
-    language_attribute = "speech_recognition_language"
-    if not hasattr(speech_config, language_attribute):
-        msg = "Azure Speech config missing speech_recognition_language attribute"
-        raise RuntimeError(msg)
-    setattr(speech_config, language_attribute, language)
-
-
-def _require_method(value: object, *, method_name: str) -> Callable[[], object]:
-    method = getattr(value, method_name, None)
-    if method is None or not callable(method):
-        msg = f"Recognizer missing required method '{method_name}'"
-        raise RuntimeError(msg)
-    return method
-
-
-def _require_signal(value: object, *, signal_name: str) -> _Signal:
-    if not isinstance(value, _Signal):
-        msg = f"Recognizer missing required signal '{signal_name}'"
-        raise TypeError(msg)
-    return value
-
-
-def _require_recognizer(value: object) -> _Recognizer:
-    recognized_signal = _require_signal(getattr(value, "recognized", None), signal_name="recognized")
-    recognizing_signal = _require_signal(getattr(value, "recognizing", None), signal_name="recognizing")
-    canceled_signal = _require_signal(getattr(value, "canceled", None), signal_name="canceled")
-    session_stopped_signal = _require_signal(getattr(value, "session_stopped", None), signal_name="session_stopped")
-    _require_method(value, method_name="start_continuous_recognition")
-    _require_method(value, method_name="stop_continuous_recognition")
-    return _TypedRecognizer(
-        recognized=recognized_signal,
-        recognizing=recognizing_signal,
-        canceled=canceled_signal,
-        session_stopped=session_stopped_signal,
-        source=value,
-    )
-
-
-def _require_push_stream(value: object) -> _PushStream:
-    write_method = getattr(value, "write", None)
-    close_method = getattr(value, "close", None)
-    if write_method is None or close_method is None or not callable(write_method) or not callable(close_method):
-        msg = "Push stream missing required write/close methods"
-        raise RuntimeError(msg)
-    return _TypedPushStream(source=value)
-
-
-def _event_result(event: object) -> object | None:
-    return getattr(event, "result", None)
-
-
-def _require_speech_sdk() -> object:
-    if speechsdk is None:
-        msg = "Azure Speech SDK not available"
-        raise RuntimeError(msg)
-    return speechsdk
-
-
-def _result_reason_equals(*, result: object, reason_name: str) -> bool:
-    sdk = _require_speech_sdk()
-    reason_enum = getattr(sdk, "ResultReason", None)
-    expected_reason = None if reason_enum is None else getattr(reason_enum, reason_name, None)
-    if expected_reason is None:
-        return False
-    return getattr(result, "reason", None) == expected_reason
-
-
-def _result_text(result: object) -> str:
-    text_value = getattr(result, "text", "")
-    return text_value if isinstance(text_value, str) else str(text_value)
-
-
-def _result_offset(result: object) -> int:
-    offset_value = getattr(result, "offset", 0)
-    return offset_value if isinstance(offset_value, int) else 0
-
-
-def _result_duration(result: object) -> int:
-    duration_value = getattr(result, "duration", 0)
-    return duration_value if isinstance(duration_value, int) else 0
-
-
-@dataclass(frozen=True, kw_only=True, slots=True)
-class _TypedRecognizer:
-    recognized: _Signal
-    recognizing: _Signal
-    canceled: _Signal
-    session_stopped: _Signal
-    source: object
-
-    def start_continuous_recognition(self) -> object:
-        return _require_method(self.source, method_name="start_continuous_recognition")()
-
-    def stop_continuous_recognition(self) -> object:
-        return _require_method(self.source, method_name="stop_continuous_recognition")()
-
-
-@dataclass(frozen=True, kw_only=True, slots=True)
-class _TypedPushStream:
-    source: object
-
-    def write(self, data: bytes) -> object:
-        write_method = getattr(self.source, "write", None)
-        if write_method is None or not callable(write_method):
-            msg = "Push stream write method missing"
-            raise RuntimeError(msg)
-        return write_method(data)
-
-    def close(self) -> object:
-        close_method = getattr(self.source, "close", None)
-        if close_method is None or not callable(close_method):
-            msg = "Push stream close method missing"
-            raise RuntimeError(msg)
-        return close_method()
+        """Pass a transcript to the callback, awaiting it when it is async."""
+        if self._on_transcript is None:
+            return
+        try:
+            result = self._on_transcript(transcript)
+            if asyncio.iscoroutine(result):
+                await result
+        except Exception:
+            _logger.exception("Transcript callback error")
+            msg = "A transcript callback did not complete."
+            self._failure = STTError(msg)

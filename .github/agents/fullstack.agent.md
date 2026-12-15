@@ -5,7 +5,7 @@ agents: ['planner', 'plan-architect', 'codebase-researcher', 'backend-implemente
 model: 'Claude Sonnet 4.5 (copilot)'
 disable-model-invocation: true
 user-invocable: true
-tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'gitnexus/*', 'context7/*', 'microsoft-learn/*', 'playwright/*', 'chrome-devtools/*', 'shadcn/*', 'storybook/*', 'postman/*']
+tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'context7/*', 'microsoft-learn/*', 'playwright/*', 'chrome-devtools/*', 'shadcn/*', 'postman/*']
 ---
 
 # Fullstack Agent
@@ -32,11 +32,10 @@ the task narrows:
 
 ## Tool range (and why it is bounded)
 
-Carries the development-centric MCP servers: `gitnexus` (code intelligence),
+Carries the development-centric MCP servers:
 `context7` (library docs), `microsoft-learn` (Azure/Microsoft docs),
 `playwright` and `chrome-devtools` (browser validation), `shadcn` (components),
-`storybook` (component workshop), and `postman` (API contracts). The heavy
-the heavier GitHub server stays with
+and `postman` (API contracts). The heavier GitHub server stays with
 `devops`/`modernization`/`contract-iac-lint`: wildcarding every server at once
 nears VS Code's 128-tool-per-request ceiling and dilutes tool selection. Ask to
 enable one temporarily when a task needs it.
@@ -46,12 +45,12 @@ enable one temporarily when a task needs it.
 1. Identify the layers/stacks touched and the smallest correct change.
 2. Read `PROJECT.md`, the nearest existing patterns, lockfiles, and configs
    before editing; never assume a toolchain or package manager.
-3. Run `gitnexus_impact` before editing a shared symbol; heed HIGH/CRITICAL.
+3. Inspect references, callers, and tests before editing a shared symbol.
 4. Implement inward-flowing, typed changes; add or extend a focused test first
    when practical.
 5. Run the repository's fast quality-gate tier on the changed scope; reserve
    the full tier for a CI-ready hand-off.
-6. Run `gitnexus_detect_changes` before handing work back.
+6. Review the change scope and affected references before handing work back.
 
 ## Constraints
 

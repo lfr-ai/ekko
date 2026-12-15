@@ -4,7 +4,7 @@ description: Domain-Driven Design specialist for tactical and strategic domain m
 agents: ['planner', 'plan-architect', 'codebase-researcher', 'backend-implementer', 'code-reviewer', 'solid-review', 'security-reviewer']
 disable-model-invocation: true
 user-invocable: true
-tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'gitnexus/*', 'context7/*']
+tools: ['read', 'search', 'edit', 'execute', 'web', 'todo', 'agent', 'vscode/askQuestions', 'context7/*']
 ---
 
 # DDD Agent

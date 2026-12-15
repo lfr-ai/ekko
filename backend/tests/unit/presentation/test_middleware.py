@@ -1,115 +1,168 @@
-"""Tests for API middleware stack."""
+"""Tests for the outermost ASGI middleware stack built by ``CorrelatedFastAPI``."""
 
-from dataclasses import FrozenInstanceError
+from __future__ import annotations
 
-import pytest
-from fastapi import FastAPI, Request
+import logging
+from typing import TYPE_CHECKING, Never
+
+from fastapi import status
 from fastapi.testclient import TestClient
+import pytest
 
-from ekko.presentation.api.middleware.authentication import (
-    AuthenticationMiddleware,
-    UserProfile,
+from ekko.core.correlation_context import current_request_id
+from ekko.presentation.api.middleware.access_log import ACCESS_LOGGER_NAME
+from ekko.presentation.api.middleware.correlation import REQUEST_ID_HEADER
+from ekko.presentation.api.middleware.cors import setup_cors
+from ekko.presentation.api.middleware.security_headers import SECURITY_HEADERS
+from ekko.presentation.api.middleware.stack import CorrelatedFastAPI
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+pytestmark = pytest.mark.unit
+
+_VALID_ID = "client-id.123"
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    """Client for a minimal app wrapped in the production middleware stack."""
+    app = CorrelatedFastAPI()
+
+    @app.get("/items/{item_id}")
+    async def read_item(item_id: str) -> dict[str, str | None]:
+        return {"item_id": item_id, "request_id": current_request_id()}
+
+    @app.get("/boom", response_model=None)
+    async def boom() -> Never:
+        raise RuntimeError("unhandled")
+
+    with TestClient(app, raise_server_exceptions=False) as test_client:
+        yield test_client
+
+
+def test_valid_inbound_request_id_is_bound_and_echoed(client: TestClient) -> None:
+    """Keep one well-formed inbound id for the handler and the response."""
+    response = client.get("/items/1", headers={REQUEST_ID_HEADER: _VALID_ID})
+
+    assert response.headers[REQUEST_ID_HEADER] == _VALID_ID
+    assert response.json()["request_id"] == _VALID_ID
+
+
+@pytest.mark.parametrize(
+    "inbound",
+    [
+        "010190-1234",
+        "has space",
+        "x" * 129,
+    ],
 )
-from ekko.presentation.api.middleware.request_id import RequestIdMiddleware
-from ekko.presentation.api.middleware.security_headers import SecurityHeadersMiddleware
-from ekko.presentation.api.middleware.timing import TimingMiddleware
+def test_unsafe_inbound_request_id_is_replaced(
+    client: TestClient, inbound: str
+) -> None:
+    """Never echo CPR-shaped, malformed, or oversized ids."""
+    response = client.get("/items/1", headers={REQUEST_ID_HEADER: inbound})
+
+    echoed = response.headers[REQUEST_ID_HEADER]
+    assert echoed != inbound
+    assert response.json()["request_id"] == echoed
 
 
-def _make_app(*middleware_classes):
-    """Create a minimal FastAPI app with given middleware for testing."""
-    app = FastAPI()
+def test_missing_request_id_generates_one(client: TestClient) -> None:
+    """Generate a UUID4 when the client sends no id."""
+    response = client.get("/items/1")
 
-    @app.get("/test")
-    async def test_endpoint():
+    assert len(response.headers[REQUEST_ID_HEADER]) == len(
+        "00000000-0000-0000-0000-000000000000"
+    )
+
+
+def test_security_headers_are_set_on_success(client: TestClient) -> None:
+    """Apply the OWASP baseline headers to normal responses."""
+    response = client.get("/items/1")
+
+    for name, value in SECURITY_HEADERS:
+        assert response.headers[name] == value
+
+
+def test_unhandled_error_still_carries_request_id_and_security_headers(
+    client: TestClient,
+) -> None:
+    """Cover 500 responses produced by Starlette's ``ServerErrorMiddleware``."""
+    response = client.get("/boom", headers={REQUEST_ID_HEADER: _VALID_ID})
+
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert response.headers[REQUEST_ID_HEADER] == _VALID_ID
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_access_log_records_route_template_not_raw_path(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Log method, route template, status, and duration without the raw path."""
+    with caplog.at_level(logging.INFO, logger=ACCESS_LOGGER_NAME):
+        client.get("/items/secret-value?q=1")
+
+    (record,) = [r for r in caplog.records if r.name == ACCESS_LOGGER_NAME]
+    fields = record.__dict__
+    assert fields["http_method"] == "GET"
+    assert fields["http_route"] == "/items/{item_id}"
+    assert fields["http_status"] == status.HTTP_200_OK
+    assert fields["duration_ms"] >= 0
+    assert "secret-value" not in record.getMessage()
+
+
+def test_access_log_records_500_for_unhandled_error(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Log the failure status even when the handler raises."""
+    with caplog.at_level(logging.INFO, logger=ACCESS_LOGGER_NAME):
+        client.get("/boom")
+
+    (record,) = [r for r in caplog.records if r.name == ACCESS_LOGGER_NAME]
+    assert record.__dict__["http_status"] == status.HTTP_500_INTERNAL_SERVER_ERROR
+
+
+@pytest.mark.parametrize(
+    ("method", "origin", "allowed"),
+    [
+        ("POST", "http://localhost:5173", True),
+        ("DELETE", "http://localhost:5173", False),
+        ("POST", "https://evil.example", False),
+    ],
+)
+def test_cors_preflight_allows_only_local_origins_and_used_methods(
+    *, method: str, origin: str, allowed: bool
+) -> None:
+    """Answer preflights only for local frontend origins and GET/POST."""
+    app = CorrelatedFastAPI()
+    setup_cors(app)
+
+    with TestClient(app) as cors_client:
+        response = cors_client.options(
+            "/anything",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": method,
+                "Access-Control-Request-Headers": REQUEST_ID_HEADER,
+            },
+        )
+
+    is_allowed = response.status_code == status.HTTP_200_OK
+    assert is_allowed is allowed
+    assert "access-control-allow-credentials" not in response.headers
+
+
+def test_cors_exposes_request_id_to_local_origin() -> None:
+    """Let browser clients read the correlation id on cross-origin responses."""
+    app = CorrelatedFastAPI()
+    setup_cors(app)
+
+    @app.get("/ping")
+    async def ping() -> dict[str, bool]:
         return {"ok": True}
 
-    @app.get("/health")
-    async def health_endpoint():
-        return {"status": "ok"}
+    with TestClient(app) as cors_client:
+        response = cors_client.get("/ping", headers={"Origin": "http://localhost:5173"})
 
-    for mw in reversed(middleware_classes):
-        if isinstance(mw, tuple):
-            app.add_middleware(mw[0], **mw[1])
-        else:
-            app.add_middleware(mw)
-    return app
-
-
-class TestRequestIdMiddleware:
-    def test_generates_request_id(self):
-        app = _make_app(RequestIdMiddleware)
-        client = TestClient(app)
-        response = client.get("/test")
-        assert "X-Request-ID" in response.headers
-        # UUID format
-        assert len(response.headers["X-Request-ID"]) == 36
-
-    def test_forwards_existing_request_id(self):
-        app = _make_app(RequestIdMiddleware)
-        client = TestClient(app)
-        response = client.get("/test", headers={"X-Request-ID": "custom-id-123"})
-        assert response.headers["X-Request-ID"] == "custom-id-123"
-
-
-class TestSecurityHeadersMiddleware:
-    def test_security_headers_present(self):
-        app = _make_app(SecurityHeadersMiddleware)
-        client = TestClient(app)
-        response = client.get("/test")
-        assert response.headers["X-Content-Type-Options"] == "nosniff"
-        assert response.headers["X-Frame-Options"] == "DENY"
-        assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
-        assert "camera=()" in response.headers["Permissions-Policy"]
-        assert "default-src 'self'" in response.headers["Content-Security-Policy"]
-        assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
-
-
-class TestTimingMiddleware:
-    def test_timing_header_present(self):
-        app = _make_app(TimingMiddleware)
-        client = TestClient(app)
-        response = client.get("/test")
-        assert "Server-Timing" in response.headers
-        timing = response.headers["Server-Timing"]
-        assert timing.startswith("total;dur=")
-        # Duration should be a float
-        dur = float(timing.split("=")[1])
-        assert dur >= 0
-
-
-class TestAuthenticationMiddleware:
-    def test_attaches_dev_user_on_non_public_path(self):
-        app = FastAPI()
-
-        @app.get("/api/data")
-        async def data_endpoint(request: Request):
-            return {"user": request.state.user.username}
-
-        app.add_middleware(AuthenticationMiddleware)
-        client = TestClient(app)
-        response = client.get("/api/data")
-        assert response.status_code == 200
-        assert response.json()["user"] == "dev-user"
-
-    def test_custom_user_id(self):
-        app = FastAPI()
-
-        @app.get("/api/check")
-        async def check(request: Request):
-            return {"user": request.state.user.username}
-
-        app.add_middleware(AuthenticationMiddleware, default_user_id="test-user")
-        client = TestClient(app)
-        response = client.get("/api/check")
-        assert response.json()["user"] == "test-user"
-
-
-class TestUserProfile:
-    def test_defaults(self):
-        profile = UserProfile(username="alice")
-        assert profile.roles == frozenset()
-
-    def test_frozen(self):
-        profile = UserProfile(username="bob", roles=frozenset({"admin"}))
-        with pytest.raises(FrozenInstanceError):
-            profile.username = "eve"  # type: ignore[invalid-assignment]
+    assert REQUEST_ID_HEADER in response.headers["access-control-expose-headers"]

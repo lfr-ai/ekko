@@ -15,7 +15,7 @@ for wiring a newly added tool into the gate.
 ## Workflow
 
 1. Run the smallest formatter, linter, type check, and focused test that cover
-	 the changed files while iterating. A project's `test:fast`/`test:path`-style
+	 the changed files while iterating. A project's scoped test
 	 task (scoping pytest/`bun test` to the changed file or directory instead of
 	 the whole suite) is dramatically cheaper than a full run — heavy test
 	 fixtures/imports (a DB container, a browser, a full app client) are often
@@ -50,8 +50,8 @@ typically exposes both tiers through its task runner, e.g. this repository:
 
 | Tier | Tests | Repository policy hooks |
 | --- | --- | --- |
-| Fast (default) | `task test` (excludes `slow`) | `task check` (excludes Docker/network hooks) |
-| Full (CI-equivalent) | `task test:all` | `task check:slow` |
+| Fast (default) | `task test` (unit tiers) | `task check` (lint, architecture, types, complexity) |
+| Full (CI-equivalent) | `task test:all` | `task verify` (includes agent configuration), `task pre-commit` |
 
 Adapt the concrete task names to the repository's own Taskfile/`package.json`
 scripts — the fast/full split is the pattern to apply, not a literal command
@@ -60,9 +60,9 @@ to copy.
 ## Diagnosing a slow gate
 
 Do not assume test *count* is the bottleneck — measure before cutting tests.
-This repository exposes `task test:collect-time` (isolates pytest collection
-cost — heavy transitive imports — from execution) and `task test:durations`
-(ranks the 25 slowest `call`/`setup` phases). A gate dominated by collection
+In this repository, `task test:backend -- tests/unit --collect-only -q` isolates pytest
+collection cost (heavy transitive imports) from execution, and
+`task test:backend -- tests/unit --durations=25` ranks the 25 slowest `call`/`setup` phases. A gate dominated by collection
 time needs import/fixture hygiene fixes, not fewer tests; a gate with a handful
 of multi-second `call` entries usually has a genuine unmocked sleep, retry
 backoff, or per-example fixture rebuild (see the `testing-conventions` skill's
@@ -114,4 +114,4 @@ uv run python .agents/skills/quality-gate/scripts/run_gate.py [--skip-tests] [--
 ```
 
 Default invocation runs the fast tier. Pass `--full` to run the complete tier
-instead (`task test:all` + an added `check:slow` step).
+instead (`task test:all` + an added `task pre-commit` step).

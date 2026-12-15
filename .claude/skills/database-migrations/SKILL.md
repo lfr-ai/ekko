@@ -17,10 +17,10 @@ in `PROJECT.md`.
    table, paired with
    [`assets/repository_impl.py.template`](assets/repository_impl.py.template)
    implementing the `ddd` skill's repository port).
-2. Autogenerate: `task db:revision "short_message"`.
+2. Autogenerate: `task db:revision -- "short_message"`.
 3. **Review the generated file** — never trust autogenerate blindly. Check column
    types, nullability, indexes, foreign-key cascades, and constraints.
-4. Render upgrade SQL without changing a database: `task db:upgrade:sql`.
+4. Render upgrade SQL without changing a database: `uv run alembic upgrade head --sql` (run from backend/).
 5. Guard drift: `task db:check` fails when models and migrations disagree; run it
    in CI.
 6. Hand application, downgrade testing, and stamping to a human or separately
@@ -36,9 +36,6 @@ in `PROJECT.md`.
 - Add a column to a live table as nullable (or with a default), backfill in a
   separate step, then tighten to non-nullable.
 
-See the project's migration guide (`docs/database-migrations.md`) for the full
-reference.
-
 ## Templates and references
 
 - [`assets/orm_model.py.template`](assets/orm_model.py.template) — a
@@ -50,7 +47,7 @@ reference.
 - [`scripts/check_migration_safety.py`](scripts/check_migration_safety.py) —
   read-only AST scan of a migration file for destructive ops applied without a
   safeguard, a column tightened to `nullable=False` in one step, or an empty
-  `downgrade()`. Run: `uv run python scripts/check_migration_safety.py
+  `downgrade()`. Run: `uv run python .agents/skills/database-migrations/scripts/check_migration_safety.py
   alembic/versions/<file>.py`.
 - [`references/zero-downtime-patterns.md`](references/zero-downtime-patterns.md)
   — expand/contract sequences for renaming a column, adding a `NOT NULL`
