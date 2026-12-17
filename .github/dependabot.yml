@@ -25,6 +25,7 @@ updates:
     groups:
       python-security:
         applies-to: security-updates
+        patterns: ["*"]
       python-development:
         dependency-type: development
         update-types: [minor, patch]
@@ -48,7 +49,8 @@ updates:
     labels: [dependencies, frontend, javascript]
     assignees: [lauritsfromberg]
     groups:
-      frontend-dependencies: {}
+      frontend-dependencies:
+        patterns: ["*"]
 
   # Workflow actions stay pinned to commit SHAs; Dependabot updates SHA and comment.
   - package-ecosystem: github-actions
@@ -65,7 +67,8 @@ updates:
     labels: [dependencies, ci]
     assignees: [lauritsfromberg]
     groups:
-      github-actions: {}
+      github-actions:
+        patterns: ["*"]
 
   # Frozen hook revisions in .pre-commit-config.yaml.
   - package-ecosystem: pre-commit
@@ -82,7 +85,8 @@ updates:
     labels: [dependencies, ci]
     assignees: [lauritsfromberg]
     groups:
-      pre-commit-hooks: {}
+      pre-commit-hooks:
+        patterns: ["*"]
 
   # Tag-and-digest-pinned base images of the production image.
   - package-ecosystem: docker
@@ -99,7 +103,8 @@ updates:
     labels: [dependencies, docker]
     assignees: [lauritsfromberg]
     groups:
-      docker-images: {}
+      docker-images:
+        patterns: ["*"]
 
   # Tag-and-digest-pinned base images of the dev container.
   - package-ecosystem: docker
@@ -116,7 +121,8 @@ updates:
     labels: [dependencies, docker, devcontainer]
     assignees: [lauritsfromberg]
     groups:
-      devcontainer-images: {}
+      devcontainer-images:
+        patterns: ["*"]
 
   # Dev container features, locked in devcontainer-lock.json.
   - package-ecosystem: devcontainers
@@ -133,7 +139,8 @@ updates:
     labels: [dependencies, devcontainer]
     assignees: [lauritsfromberg]
     groups:
-      devcontainer-features: {}
+      devcontainer-features:
+        patterns: ["*"]
 
   # azapi provider of the Terraform twin, locked in .terraform.lock.hcl.
   - package-ecosystem: terraform
@@ -150,4 +157,5 @@ updates:
     labels: [dependencies, terraform]
     assignees: [lauritsfromberg]
     groups:
-      terraform-providers: {}
+      terraform-providers:
+        patterns: ["*"]
