@@ -64,6 +64,8 @@ dev = [
   "respx==0.23.1",
   # Starlette's TestClient transport; plain httpx is deprecated there.
   "httpx2==2.18.1",
+  # Task runner, locked so agent-kit's Delivery Python CI can run `task ci:backend`.
+  "go-task-bin==3.54.0",
   "pre-commit==4.6.0",
   "pre-commit-hooks==6.0.0",
   "ruff==0.16.10",

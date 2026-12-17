@@ -1,5 +1,5 @@
 # Dependabot owns version and security updates for every ecosystem below;
-# workflows/automerge.yml queues each PR for auto-merge once required checks pass.
+# workflows/dependabot-auto-merge.yml approves and squash-merges non-major PRs after CI passes.
 # Every ecosystem overrides the same defaults: a fixed Copenhagen morning run,
 # a 14-day cooldown (security updates are exempt), Conventional Commit
 # prefixes that `cz check` accepts (include: scope adds "(deps)" or
@@ -29,11 +29,9 @@ updates:
       python-development:
         dependency-type: development
         update-types: [minor, patch]
-        patterns: ["*"]
       python-runtime:
         dependency-type: production
         update-types: [minor, patch]
-        patterns: ["*"]
 
   # Frontend: exact pins in package.json and bun.lock. Dependabot has no bun
   # security updates; advisories surface through `bun audit` in CI.

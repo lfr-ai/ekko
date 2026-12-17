@@ -92,6 +92,15 @@ tasks:
       - task: test:e2e
       - bun run --cwd frontend build
 
+  ci:backend:
+    desc: "Python-only check gate run by agent-kit's reusable Delivery Python CI (no Bun)"
+    cmds:
+      - task: lint:backend
+      - task: typecheck:backend
+      - task: agent-config:validate
+      - task: security:backend
+      - task: test:backend:all
+
   pre-commit:
     desc: "Run commit-stage hooks on all files (pass a hook id or --hook-stage after --)"
     cmd: uv run pre-commit run --all-files {{.CLI_ARGS}}
@@ -110,11 +119,16 @@ tasks:
   lint:
     desc: "Lint Python (Ruff, Xenon), YAML, and the frontend (Biome, including layer boundaries)"
     cmds:
+      - task: lint:backend
+      - bun run --cwd frontend lint
+
+  lint:backend:
+    desc: "Check Python formatting, lint, complexity and repository YAML"
+    cmds:
       - cd backend && uv run ruff check {{.PY_PATHS}}
       - cd backend && uv run ruff format --check {{.PY_PATHS}}
       - cd backend && uv run xenon --max-absolute=B --max-modules=B --max-average=A src
       - uv run yamllint -c .yamllint.yaml .
-      - bun run --cwd frontend lint
 
   lint:api:
     desc: "Generate and lint the OpenAPI contract with Redocly"
@@ -132,15 +146,25 @@ tasks:
   typecheck:
     desc: "Type-check Python (ty) and the frontend (tsc)"
     cmds:
-      - cd backend && uv run ty check src/ekko tests scripts ../.agents/guard
+      - task: typecheck:backend
       - bun run --cwd frontend typecheck
+
+  typecheck:backend:
+    desc: "Type-check the backend, tests, scripts and agent guards"
+    dir: backend
+    cmd: uv run ty check src/ekko tests scripts ../.agents/guard
 
   security:
     desc: "Run the backend and frontend dependency audits, and the secrets scan"
     cmds:
-      - uv run python backend/scripts/dependency_audit.py
+      - task: security:backend
       - cd frontend && bun audit
-      - uv run detect-secrets scan --baseline .secrets.baseline
+
+  security:backend:
+    desc: "Audit Python dependencies and check tracked files against the secrets baseline"
+    cmds:
+      - uv run python backend/scripts/dependency_audit.py
+      - uv run pre-commit run detect-secrets --all-files
 
   agent-config:validate:
     desc: "Validate agent policy, runtime parity, MCP manifests, and skill mirrors"
@@ -159,8 +183,13 @@ tasks:
   test:all:
     desc: "Every backend (incl. API e2e), guard, and frontend test below the browser layer"
     cmds:
-      - cd backend && uv run pytest tests {{.GUARD_TESTS}} -n auto
+      - task: test:backend:all
       - bun run --cwd frontend test
+
+  test:backend:all:
+    desc: "Run every backend and agent guard test, including API E2E"
+    dir: backend
+    cmd: uv run pytest tests {{.GUARD_TESTS}} -n auto
 
   test:backend:
     desc: "Backend pytest suite, or the paths and options given after --"

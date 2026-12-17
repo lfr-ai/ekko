@@ -44,6 +44,9 @@ release, if one exists, receive security fixes.
 - Dependabot updates every pinned ecosystem (uv, Bun, Actions, pre-commit
   hooks, images, dev container features, and Terraform providers) after a
   14-day cooldown; security updates skip the cooldown. CI runs `pip-audit` and
-  `bun audit`.
+  `bun audit`, and the required `Dependency changes` check
+  (`actions/dependency-review-action`) blocks PRs that add vulnerable packages.
+  Only Dependabot-authored, non-major updates that pass CI are auto-approved
+  and merged.
 - Workflows default to `permissions: {}` or read-only `contents`, grant write
   scopes per job, and never persist checkout credentials.
