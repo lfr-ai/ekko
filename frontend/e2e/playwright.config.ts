@@ -72,7 +72,8 @@ export default defineConfig({
       timeout: _BACKEND_STARTUP_TIMEOUT_MS,
     },
     {
-      command: `bun run vite --host 127.0.0.1 --port ${_FRONTEND_PORT} --strictPort`,
+      // Vite scopes process locks by mode, not by the ports of these two proxies.
+      command: `bun run vite --mode e2e --host 127.0.0.1 --port ${_FRONTEND_PORT} --strictPort`,
       cwd: resolve(_CONFIG_DIR, ".."),
       env: { EKKO_SERVER__PORT: String(_BACKEND_PORT) },
       url: _FRONTEND_URL,
@@ -97,7 +98,7 @@ export default defineConfig({
       timeout: _BACKEND_STARTUP_TIMEOUT_MS,
     },
     {
-      command: `bun run vite --host 127.0.0.1 --port ${_RECORDING_FRONTEND_PORT} --strictPort`,
+      command: `bun run vite --mode recording --host 127.0.0.1 --port ${_RECORDING_FRONTEND_PORT} --strictPort`,
       cwd: resolve(_CONFIG_DIR, ".."),
       env: { EKKO_SERVER__PORT: String(_RECORDING_BACKEND_PORT) },
       url: _RECORDING_FRONTEND_URL,

@@ -27,7 +27,6 @@ export function SummaryTemplatePanel({
 }: SummaryTemplatePanelProps): React.JSX.Element {
   const templateId = useId();
   const descriptionId = useId();
-  const helpId = useId();
 
   return (
     <Card>
@@ -44,7 +43,7 @@ export function SummaryTemplatePanel({
       </CardHeader>
       <CardContent>
         <Textarea
-          aria-describedby={`${descriptionId} ${helpId}`}
+          aria-describedby={descriptionId}
           className="min-h-96 resize-y font-mono text-sm"
           disabled={isDisabled}
           id={templateId}
@@ -53,10 +52,6 @@ export function SummaryTemplatePanel({
           placeholder={DEFAULT_SUMMARY_TEMPLATE}
           value={template}
         />
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground" id={helpId}>
-          Leave blank to use the default. Up to 2,000 characters. Locked while recording or
-          summarizing.
-        </p>
       </CardContent>
       <CardFooter className="justify-end border-t pt-4">
         <Button

@@ -1,15 +1,21 @@
 # CodeRabbit configuration for EKKO
 # https://docs.coderabbit.ai/guides/configure-coderabbit/
 
-language: "en-US"
 early_access: true
-enable_free_tier: true
 
 reviews:
-  request_changes_workflow: true
-  high_level_summary: true
-  poem: false
+  profile: "assertive" # Prefer direct, actionable review feedback.
+  # Request changes for blocking findings; approve once they are resolved.
+  auto_approvals:
+    enabled: true
   collapse_walkthrough: false
+
+  # Review canonical skills and Copilot guidance once, not their runtime mirrors.
+  path_filters:
+    - "!.claude/agents/**"
+    - "!.claude/rules/**"
+    - "!.claude/skills/**"
+    - "!.github/skills/**"
 
   path_instructions:
     - path: "backend/src/ekko/core/**"
@@ -55,16 +61,25 @@ reviews:
         Hooks in application/hooks/ take their API functions as parameters. Install shadcn components
         via CLI only; compose app UI outside components/ui/.
 
-    - path: ".github/workflows/**"
+    - path: "{.github/**,.pre-commit-config.yaml,Taskfile.yml,**/pyproject.toml,\
+        **/package.json,.devcontainer/**,docker/**,.mcp.json}"
       instructions: |
-        Pin action versions to full SHA or semver tags — never @main or @latest. Secrets via
-        ${{ secrets.NAME }} only. Jobs must have explicit timeout-minutes.
+        Treat floating versions as blocking: actions must use full commit SHAs,
+        hooks frozen commits, images digests, and tools exact versions. Flag new
+        permissions, secrets, package runners (npx, uvx, bunx), unlocked installs,
+        and workflow jobs without timeout-minutes.
 
-chat:
-  auto_reply: true
+  # Ruff handles Python linting.
+  tools:
+    flake8:
+      enabled: false
+    pylint:
+      enabled: false
 
 knowledge_base:
-  learnings: {}
+  # Learnings from this repository's reviews are not shared elsewhere.
+  learnings:
+    scope: "local"
 
 tone_instructions: >-
   Concise, actionable reviews. Prioritize architecture, security, performance,

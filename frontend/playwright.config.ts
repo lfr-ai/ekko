@@ -32,7 +32,7 @@ export default defineConfig({
     video: "retain-on-failure",
   },
   webServer: {
-    command: `bun run vite --host 127.0.0.1 --port ${_FRONTEND_PORT} --strictPort`,
+    command: `bun run vite --mode browser --host 127.0.0.1 --port ${_FRONTEND_PORT} --strictPort`,
     url: _BASE_URL,
     reuseExistingServer: !_IS_CI,
     timeout: _FRONTEND_STARTUP_TIMEOUT_MS,

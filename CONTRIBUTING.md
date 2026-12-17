@@ -30,6 +30,20 @@ Pre-commit hooks install automatically via `task bootstrap`. They enforce format
 Run `task pre-commit -- jscpd --hook-stage manual` to check for copy-paste
 duplication across Python, JavaScript, TypeScript, and Bicep.
 
+### Agent packages
+
+`task agent-config:validate` checks the committed Copilot and Claude setup.
+CI separately validates [the APM policy](apm-policy.yml). Until the
+[agent-kit profiles](apm.yml) have a published release and a reviewed lock,
+this is **not** a package installation or an audit.
+
+After the pinned release exists, follow the [APM setup](PROJECT.md#agent-packages-apm)
+in a clean checkout. Review the generated files and commit `apm.lock.yaml`.
+Remove the temporary warning step and the lock-presence condition in
+[CI](.github/workflows/ci.yml) in that PR so subsequent lock deletion fails.
+CI installs frozen packages with scripts and binaries disabled, then audits
+them against the explicit policy.
+
 ## Conventions
 
 ### Python
@@ -53,7 +67,8 @@ See [docs/architecture.md](docs/architecture.md) for the full layer breakdown.
 - `.agents/guard/tests/`: agent-configuration validators
 - `task test:backend -- tests/unit` or `task test:frontend` for focused feedback
 - `task test:backend -- tests/e2e` for composed API flows
-- `task test:browser` for mocked browser journeys; `task test:e2e` for full-stack journeys against the real API
+- `task test:browser` for mocked browser journeys; `task test:e2e` for full-stack journeys against the real API.
+  Separate Vite modes keep the mocked, full-stack and recording servers independent.
 - `task bootstrap` installs the Playwright browsers
 - Provider calls are mocked at the external boundary; tests need no paid credentials
 
@@ -91,10 +106,49 @@ cd backend && uv run detect-secrets scan --update ../.secrets.baseline
 
 ## Repository Settings
 
-Branch and tag rulesets live in [`.github/rulesets/`](.github/rulesets/) and the
-label inventory in [`.github/labels.yml`](.github/labels.yml). Maintainers
-import a ruleset with
-`gh api -X POST repos/lfr-ai/ekko/rulesets --input .github/rulesets/main.json`.
+`main` is the only long-lived branch. Rulesets live in
+[`.github/rulesets/`](.github/rulesets/) and mirror agent-kit:
+
+| Ruleset | Enforces |
+| --- | --- |
+| `main checks` | No deletion or force-push, linear history, required checks `All checks passed`, `Conventional Commit title`, `Dependency changes`, CodeQL gate |
+| `main review` | Squash-only PRs, 1 approval after the last push, resolved threads, Copilot review |
+| `release tag protection` | `v*` tags cannot be moved or deleted |
+
+The files are templates, not automatically applied by Actions. Compare them
+with the active rules before changing a ruleset. Add a required status only
+after it reports successfully on a test PR. After editing a file, update the
+live ruleset by id
+(`gh api repos/lfr-ai/ekko/rulesets --jq '.[] | "\(.id) \(.name)"'`), for example
+`gh api -X PUT repos/lfr-ai/ekko/rulesets/<id> --input .github/rulesets/main-checks.json`.
+The label inventory lives in [`.github/labels.yml`](.github/labels.yml).
+
+Moving a local checkout does not change `origin` or require reinitializing
+GitHub Actions, GitHub Apps, or Azure OIDC. Stop local services, check for linked
+worktrees, and move the checkout with its `.git` directory. From the new path,
+move the old Python virtual environment out of the checkout, then run
+`task bootstrap` to recreate it and `task verify` to validate the new checkout.
+Check any local workspace settings or Compose mounts that use absolute paths.
+
+Once `Dependency changes` is required and reports on PRs, successful `CI` runs
+can trigger auto-merge for eligible Dependabot-only commits.
+[`dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml)
+approves the tested commit and requests a squash merge. GitHub still enforces
+the remaining checks and review rules. Major bumps and branches a
+maintainer pushed to wait for human review. This needs Actions permission to
+approve pull requests (Settings → Actions → General).
+
+After rolling out a CI or auto-merge fix, request `@dependabot rebase` on
+blocked bot PRs so the checks run against current `main`. Rerunning an old
+workflow uses the original revision and will not pick up a workflow fix.
+Verify that an automated merge starts any expected `main` push workflows:
+events created by `GITHUB_TOKEN` generally do not start another workflow.
+
+[CodeRabbit](.coderabbit.yaml) provides advisory review; verify the app has
+access to this repository before expecting reviews. [Codecov](codecov.yml)
+reports frontend and backend coverage; the
+[coverage workflow](.github/workflows/codecov.yml) uploads using OIDC for
+same-repository runs. Neither service is a required check in the rulesets.
 
 ## License
 

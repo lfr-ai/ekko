@@ -204,11 +204,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   commit SHA (with a version comment), closing a supply-chain tag-mutation gap.
 - Renamed the default branch to `main` and aligned every workflow, hook, badge,
   and doc reference with it.
-- `automerge.yml` now follows GitHub's Dependabot pattern: it checks the PR
-  author, reads the update type from `dependabot/fetch-metadata`, and no
-  longer interpolates the attacker-controlled PR title into a shell script.
-  Supported Dependabot and Renovate updates merge automatically after required
-  checks, including major updates; branch protection remains enforced.
+- Dependabot auto-merge now mirrors agent-kit (`dependabot-auto-merge.yml`):
+  it runs after `CI` succeeds, approves only the tested Dependabot-authored
+  commit, skips major bumps, and refuses to arm unless `main` requires the new
+  `Dependency changes` check (`dependency-review.yml`).
+- `All checks passed` now fails when any required CI job is skipped or
+  cancelled instead of passing silently.
+- Rulesets, CodeRabbit (assertive profile, agent-config mirrors filtered), and
+  Codecov (90% patch target) are aligned with agent-kit.
 - Added a tag-triggered `release.yml` workflow that builds the Windows EXE and
   publishes SHA256 checksums, an SPDX SBOM, and a GitHub build provenance
   attestation (SLSA, via Sigstore/OIDC) alongside the GitHub Release. Code
@@ -217,6 +220,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- CI's Linux backend and frontend gates now call agent-kit's reusable
+  `delivery-python-ci.yml` (`task ci:backend`) and `delivery-bun-ci.yml`
+  (`bun run check`) at a pinned commit, replacing five hand-rolled jobs.
+  `go-task-bin` is locked in the backend dev group for that contract.
+  Terraform validation calls agent-kit's `delivery-terraform-check.yml`.
+- The PR title check mirrors agent-kit: `pull_request` plus the locked
+  `cz check`, replacing a third-party action on `pull_request_target`.
+  CodeQL also scans GitHub Actions workflows.
 - Standardized EKKO branding across the UI, API metadata, managed prompts,
   tooling, and docs; renamed the base domain exception to `EKKOError`.
 - Simplified recording-page copy and removed the character counter, promotional

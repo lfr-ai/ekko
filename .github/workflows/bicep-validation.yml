@@ -1,5 +1,7 @@
 name: Bicep validation
 
+# Not agent-kit's delivery-bicep-check.yml: the prod .bicepparam requires CI-only env
+# inputs (reusable workflows cannot receive env), and this install verifies the CLI checksum.
 on:
   push:
     branches: [main]
@@ -47,21 +49,20 @@ jobs:
           chmod +x "$RUNNER_TEMP/bicep"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
-      - name: Lint
-        run: |
-          bicep lint deploy.bicep
-          for file in parameters/*/*.bicepparam; do bicep lint "$file"; done
-
-      - name: Build template and parameters
+      - name: Lint and build template and parameters
         env:
           APIM_PUBLISHER_EMAIL: ci@example.com
           ENTRA_TENANT_ID: 00000000-0000-0000-0000-000000000000
           ENTRA_AUDIENCE: api://ekko-ci
         run: |
+          bicep lint deploy.bicep
           bicep build deploy.bicep --stdout > /dev/null
-          for file in parameters/*/*.bicepparam; do bicep build-params "$file" --stdout > /dev/null; done
+          for file in parameters/*/*.bicepparam; do
+            bicep lint "$file"
+            bicep build-params "$file" --stdout > /dev/null
+          done
 
       - name: Check formatting
         run: |
-          find . -name '*.bicep' -o -name '*.bicepparam' | xargs -n1 bicep format
+          find . -type f \( -name '*.bicep' -o -name '*.bicepparam' \) -print0 | xargs -0 -n1 bicep format
           git diff --exit-code -- .

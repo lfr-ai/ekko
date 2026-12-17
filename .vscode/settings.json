@@ -45,8 +45,8 @@
     "**/.import_linter_cache": true,
     "**/.benchmarks": true
   },
-  // Repo lives under OneDrive sync; excluding generated/cache dirs from the
-  // watcher and search index avoids double-churn with the cloud sync client.
+  // Excluding generated/cache dirs from the watcher and search index keeps
+  // file watching and search fast.
   "files.watcherExclude": {
     "**/.venv/**": true,
     "**/.git/objects/**": true,

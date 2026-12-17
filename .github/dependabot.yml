@@ -1,5 +1,5 @@
 # Dependabot owns version and security updates for every ecosystem below;
-# workflows/automerge.yml queues each PR for auto-merge once required checks pass.
+# workflows/dependabot-auto-merge.yml approves and squash-merges non-major PRs after CI passes.
 # Every ecosystem overrides the same defaults: a fixed Copenhagen morning run,
 # a 14-day cooldown (security updates are exempt), Conventional Commit
 # prefixes that `cz check` accepts (include: scope adds "(deps)" or
@@ -25,15 +25,12 @@ updates:
     groups:
       python-security:
         applies-to: security-updates
-        patterns: ["*"]
       python-development:
         dependency-type: development
         update-types: [minor, patch]
-        patterns: ["*"]
       python-runtime:
         dependency-type: production
         update-types: [minor, patch]
-        patterns: ["*"]
 
   # Frontend: exact pins in package.json and bun.lock. Dependabot has no bun
   # security updates; advisories surface through `bun audit` in CI.
@@ -51,8 +48,7 @@ updates:
     labels: [dependencies, frontend, javascript]
     assignees: [lauritsfromberg]
     groups:
-      frontend-dependencies:
-        patterns: ["*"]
+      frontend-dependencies: {}
 
   # Workflow actions stay pinned to commit SHAs; Dependabot updates SHA and comment.
   - package-ecosystem: github-actions
@@ -69,8 +65,7 @@ updates:
     labels: [dependencies, ci]
     assignees: [lauritsfromberg]
     groups:
-      github-actions:
-        patterns: ["*"]
+      github-actions: {}
 
   # Frozen hook revisions in .pre-commit-config.yaml.
   - package-ecosystem: pre-commit
@@ -87,8 +82,7 @@ updates:
     labels: [dependencies, ci]
     assignees: [lauritsfromberg]
     groups:
-      pre-commit-hooks:
-        patterns: ["*"]
+      pre-commit-hooks: {}
 
   # Tag-and-digest-pinned base images of the production image.
   - package-ecosystem: docker
@@ -105,8 +99,7 @@ updates:
     labels: [dependencies, docker]
     assignees: [lauritsfromberg]
     groups:
-      docker-images:
-        patterns: ["*"]
+      docker-images: {}
 
   # Tag-and-digest-pinned base images of the dev container.
   - package-ecosystem: docker
@@ -123,8 +116,7 @@ updates:
     labels: [dependencies, docker, devcontainer]
     assignees: [lauritsfromberg]
     groups:
-      devcontainer-images:
-        patterns: ["*"]
+      devcontainer-images: {}
 
   # Dev container features, locked in devcontainer-lock.json.
   - package-ecosystem: devcontainers
@@ -141,8 +133,7 @@ updates:
     labels: [dependencies, devcontainer]
     assignees: [lauritsfromberg]
     groups:
-      devcontainer-features:
-        patterns: ["*"]
+      devcontainer-features: {}
 
   # azapi provider of the Terraform twin, locked in .terraform.lock.hcl.
   - package-ecosystem: terraform
@@ -159,5 +150,4 @@ updates:
     labels: [dependencies, terraform]
     assignees: [lauritsfromberg]
     groups:
-      terraform-providers:
-        patterns: ["*"]
+      terraform-providers: {}

@@ -159,6 +159,7 @@ Prompt publishing and rollback are described in the
 | `task test:all` | Backend unit, integration, property, API E2E, and frontend unit tests |
 | `task check` | Fast inner loop: format, lint, architecture, types, fast unit tests |
 | `task verify` | Full gate including browser and full-stack journeys and the production build |
+| `task ci:backend` | Python-only gate that CI runs through agent-kit's reusable workflow |
 | `task lint:api` | Regenerate and lint the OpenAPI contract |
 | `task test:browser` | Run mocked Playwright browser journeys (no backend) |
 | `task test:e2e` | Run full-stack Playwright journeys against the real backend |
