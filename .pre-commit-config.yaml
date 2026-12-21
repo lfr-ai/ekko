@@ -55,7 +55,7 @@ repos:
   # Commit Quality
   # ---------------------------------------------------------------
   - repo: https://github.com/commitizen-tools/commitizen
-    rev: 286da5488db79f4cf5261e14a3c8976d89b5aa70  # frozen: v4.16.3
+    rev: fb3d172721d67324b2b85cce07abe9caa3cea492  # frozen: v4.20.1
     hooks:
       - id: commitizen
         stages: [commit-msg]
@@ -96,7 +96,7 @@ repos:
   # Dockerfile Linting
   # ---------------------------------------------------------------
   - repo: https://github.com/hadolint/hadolint
-    rev: 57e1618d78fd469a92c1e584e8c9313024656623  # frozen: v2.14.0
+    rev: 2eece55955ced00200be9729e9728cb7dacca505  # frozen: v2.15.1
     hooks:
       - id: hadolint-docker
         args: [-c, .hadolint.yaml]
@@ -118,7 +118,7 @@ repos:
   # ---------------------------------------------------------------
   # GitHub Actions security audit; zizmor picks the files to scan.
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: 06a39750ec31860bb44f2acf67182c40016cd1e7  # frozen: v1.32.0
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
     hooks:
       - id: zizmor
         pass_filenames: false
@@ -139,7 +139,7 @@ repos:
   # Configuration Schemas
   # ---------------------------------------------------------------
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: a76b92851fc9eede9f9bc4073eb55202f34eb0df  # frozen: 0.39.0
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c  # frozen: 0.40.0
     hooks:
       - id: check-github-workflows
       - id: check-dependabot
