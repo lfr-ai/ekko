@@ -7,7 +7,7 @@ ARG TASK_VERSION=v3.48.0
 # Base images are pinned by tag and digest; Dependabot bumps both.
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS bun
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
-FROM ghcr.io/hadolint/hadolint:v2.17.0-debian@sha256:60a367c4f6679361127a2ab02bf783bbcea8f08bc6abc244416824423861c92b AS hadolint
+FROM ghcr.io/hadolint/hadolint:v2.18.0-debian@sha256:ddba402a69425c5b8f2a39e341b37cac51a461a67bce5a78b3f395eb762e515f AS hadolint
 FROM mcr.microsoft.com/devcontainers/python:3.15-bookworm@sha256:b8311f1315c58c26a06e05fb44fe3f649e1df1ecceb86646d8b9f6a95c94ad07
 
 # BuildKit supplies the CPU architecture for the pinned Task release.
